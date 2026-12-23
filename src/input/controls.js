@@ -1,6 +1,7 @@
 import { audio } from '../audio/audio.js';
 import { SAVE } from '../core/save.js';
 import { revive } from '../game/powerups.js';
+import { charm } from '../game/charm.js';
 import { act } from '../game/rules.js';
 import { G, go, p, start, state } from '../game/state.js';
 import { ui } from '../ui/ui.js';
@@ -10,6 +11,7 @@ export const SWIPE_MS = 170;
 export const input = {
   pts: new Map(),
   twin: false,
+  tap: null,
   init() {
     const o = { passive: false };
     addEventListener('pointerdown', (e) => this.down(e), o);
@@ -45,6 +47,7 @@ export const input = {
       KeyR: 'q',
       KeyF: 'f',
       KeyC: 'c',
+      KeyQ: 't',
       KeyE: 'f',
       Enter: 'f'
     };
@@ -62,6 +65,7 @@ export const input = {
       if (k === 'd') act.slide();
       if (k === 'x') act.dash();
       if (k === 'f') act.toss();
+      if (k === 't') charm.use();
       if (k === 'c' && state === 'gameover') revive.use();
       if (k === 's') {
         if (state === 'menu') start();
@@ -142,6 +146,15 @@ export const input = {
     const q = this.pts.get(e.pointerId);
     if (!q) return;
     this.pts.delete(e.pointerId);
+    /* two quick taps on the road, close together: the talisman. A single tap does nothing at all */
+    if (!cancel && !q.ui && !q.moved && state === 'playing' && e.timeStamp - q.t0 < 230) {
+      const l = this.tap;
+      this.tap = { t: e.timeStamp, x: e.clientX, y: e.clientY };
+      if (l && e.timeStamp - l.t < 340 && Math.hypot(e.clientX - l.x, e.clientY - l.y) < 90) {
+        this.tap = null;
+        charm.use();
+      }
+    } else this.tap = null;
     if (![...this.pts.values()].some((k) => k.last === 'u')) act.release();
   },
   /* press and hold = sprint */

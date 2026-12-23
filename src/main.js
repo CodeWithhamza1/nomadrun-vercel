@@ -16,10 +16,16 @@ import { warden } from './game/jinn.js';
 import { blade } from './game/khanjar.js';
 import { Nomad } from './game/nomad.js';
 import { buildTrack } from './game/obstacles.js';
+import { charm } from './game/charm.js';
+import { events } from './game/events.js';
 import { coins, powers, revive } from './game/powerups.js';
-import { act, simulate } from './game/rules.js';
+import { quests } from './game/quests.js';
+import { tickets } from './game/tickets.js';
+import { act, overPit, simulate } from './game/rules.js';
 import { G, go, p, resetRun, state } from './game/state.js';
+import { simurgh } from './game/simurgh.js';
 import { HIT, track } from './game/track.js';
+import { twins } from './game/twins.js';
 import { input } from './input/controls.js';
 import { motion } from './input/motion.js';
 import { session } from './account/session.js';
@@ -39,6 +45,7 @@ import { buildScenery } from './world/scenery.js';
 import { buildSilhouettes, buildSky } from './world/sky.js';
 import { buildGround, groundMats, groundMesh, scenery, silMeshes, zone } from './world/terrain.js';
 import { WEATHER, buildStorm, cardMesh, particleMesh } from './world/weather.js';
+import { buildMood } from './world/mood.js';
 import { buildLights, updateWorld } from './world/world.js';
 
 export function update(dt) {
@@ -87,10 +94,11 @@ export function update(dt) {
     G.speed = damp(G.speed, 0, G.cause === 'storm' ? 1.4 : 2.6, dt);
     dz = G.speed * dt;
     G.dist += dz;
-    if (p.y > 0 || p.vy > 0) {
+    const hole = p.y <= 0.3 && overPit();
+    if (p.y > 0 || p.vy > 0 || hole || p.y < 0) {
       p.vy -= 24 * dt;
-      p.y += p.vy * dt;
-      if (p.y <= 0) {
+      p.y = Math.max(-12, p.y + p.vy * dt);
+      if (p.y <= 0 && !hole && p.y > -0.6) {
         p.y = 0;
         p.vy = p.vy < -3 ? -p.vy * 0.32 : 0;
         if (p.vy > 0) {
@@ -106,6 +114,7 @@ export function update(dt) {
   }
   const near = state === 'menu' ? 0.25 : state === 'gameover' && G.cause === 'storm' ? 1 : clamp(1 - G.gap / 42, 0, 1);
   G.stormK = damp(G.stormK || 0, near, 2.5, dt);
+  events.update(dt);
   track.update(dt, G.dist);
   warden.update(dt);
   blade.update(dt);
@@ -124,6 +133,9 @@ export function update(dt) {
   if (p.dash > 0 && !REDUCED)
     for (let i = 0; i < 2; i++)
       stage.fx.add(p.x + (i ? 1 : -1) * rand(0.8, 1.9), rand(0.2, 2.4), rand(-3, 0), 0, 0, 14, 0.07, 0.35, 0x9fe4ff, 0, 0.6, 1);
+  /* past 30 m/s the wind draws lines at the edges of the road */
+  if (state === 'playing' && G.speed > 30 && !REDUCED && Math.random() < dt * (G.speed - 30) * 1.5)
+    stage.fx.add((Math.random() < 0.5 ? -1 : 1) * rand(3, 5.5), rand(0.3, 3), rand(-22, -8), 0, 0, 16, 0.045, 0.7, 0xf2e6d2, 0, 0.6, 1);
   /* storm presentation: distance, lightning, thunder */
   const sz = state === 'menu' ? 16 : 6 + G.gap * 0.5;
   stage.stormWall.position.z = damp(stage.stormWall.position.z, sz, 2, dt);
@@ -149,7 +161,7 @@ export function update(dt) {
   post.vig = damp(post.vig, p.dash > 0 ? 0.9 : p.haze > 0 ? 0.6 : 0, 6, dt);
   audio.setStorm(state === 'gameover' ? 0 : G.stormK);
   audio.setWind(state === 'playing' ? clamp((G.speed - 8) / 60, 0, 1) : state === 'menu' ? 0.12 : 0, p.y > 0.1);
-  audio.tick(clamp((G.speed - 13) / 24, 0, 1), state === 'playing');
+  audio.tick(clamp((G.speed - 13) / 34, 0, 1), state === 'playing');
   updateCamera(real);
   if (state === 'playing' || state === 'gameover') ui.hud();
 }
@@ -217,6 +229,7 @@ export async function boot() {
   warden.build();
   blade.build();
   buildGear();
+  buildMood();
   debris.init();
   stage.nomad = new Nomad();
   post.init();
@@ -256,10 +269,16 @@ export async function boot() {
   stage.stormSides.forEach((m) => (m.visible = true));
   for (const k in TEX) for (const q of ['map', 'normal', 'orm']) if (TEX[k][q]) stage.renderer.initTexture(TEX[k][q]);
   for (const k in iconTex) stage.renderer.initTexture(iconTex[k]);
-  groundMesh.material = groundMats[1];
-  post.render();
+  for (const m of groundMats) {
+    groundMesh.material = m;
+    post.render();
+  }
   groundMesh.material = groundMats[0];
   for (let b = 0; b < NB; b++) for (const t of ['topple', 'boulder', 'slider', 'swing', 'drop', 'geyser']) track.add(b, t, 1, G.dist + 20);
+  for (let b = 0; b < NB; b++) {
+    track.add(b, 'spire', 1, G.dist + 20);
+    track.pit(b, 0, 2, G.dist + 20, 3);
+  }
   for (let b = 0; b < NB; b++)
     for (const t of ['low', 'over', 'block']) {
       track.add(b, t, 1, G.dist + 20);
@@ -299,6 +318,8 @@ export async function boot() {
   gf.forEach((o) => (o.visible = true));
   for (const o of [coinMesh, pick3d, carpet, guardMesh, falcon]) o.visible = true;
   carpet.scale.setScalar(1);
+  twins.dress();
+  for (const o of [twins.group, simurgh.root, ...stage.lamps, stage.rain]) o.visible = true;
   coinMesh.count = 1;
   guardMesh.material.uniforms.uA.value = 0.5;
   for (const k in stage.nomad.hg) stage.nomad.hg[k].visible = true;
@@ -361,6 +382,13 @@ export async function boot() {
       setBiome,
       audio,
       input,
+      charm,
+      events,
+      quests,
+      tickets,
+      simurgh,
+      twins,
+      stage,
       get state() {
         return state;
       },

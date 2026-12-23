@@ -56,7 +56,12 @@ export const DEFAULTS = {
   tips: true,
   jinn: 1,
   autoThrow: false,
-  mind: {}
+  mind: {},
+  charm: 'shield',
+  tickets: {},
+  quest: {},
+  daily: {},
+  week: {}
 };
 /* old, damaged or hand-edited saves must never break the game: keep a stored value only if it is sane */
 export const LIMITS = {

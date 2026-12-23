@@ -17,5 +17,5 @@ export const SAVE_KEY = 'nomads-run.v1';
 export const BAND = 60,
   LOOK_IN = 190,
   LOOK_OUT = 130;
-/* collision band for each type: [half depth, lowest y that hits, highest y that hits] */
+/* every moving hazard has made up its mind this many seconds before the runner arrives */
 export const SETTLE = 1.1;

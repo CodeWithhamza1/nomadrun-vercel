@@ -1,6 +1,7 @@
 import { audio } from '../audio/audio.js';
 import { $ } from '../core/helpers.js';
 import { SAVE, persist } from '../core/save.js';
+import { charm } from '../game/charm.js';
 import { revive } from '../game/powerups.js';
 import { act } from '../game/rules.js';
 import { go, start, state } from '../game/state.js';
@@ -57,6 +58,16 @@ export const ui = {
       e.preventDefault();
       act.dash();
     });
+    $('nrsw-charm').addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      charm.use();
+    });
+    for (const b of document.querySelectorAll('[data-stall]'))
+      b.addEventListener('click', () => {
+        audio.play('tap');
+        this.stall = b.dataset.stall;
+        this.souk();
+      });
     $('nrsw-calib').addEventListener('click', () => {
       audio.play('tap');
       this.calibrateNow();
@@ -100,6 +111,7 @@ export const ui = {
     if (s !== 'playing') {
       this.hint('');
     }
+    if (s === 'paused') this.missionBox('nrsw-pausemiss');
     if (s === 'calibrating') this.cine(2.3);
     if (s === 'gameover') this.cine(60);
     else if (s === 'menu') this.cine(0);
@@ -122,6 +134,8 @@ export const ui = {
       this.wardrobe();
     }
     if (n === 'jinn') this.codex();
+    if (n === 'quests') this.questSheet();
+    if (n === 'souk') this.souk();
     if (n === 'account') this.openAccount();
     if (n === 'ranks') this.openRanks();
     if (n === 'profile') {

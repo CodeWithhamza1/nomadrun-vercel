@@ -5,7 +5,9 @@ import { SAVE, persist } from '../core/save.js';
 import { hero } from '../data/heroes.js';
 import { ICON, POWERS } from '../data/powers.js';
 import { blade } from '../game/khanjar.js';
+import { charm } from '../game/charm.js';
 import { powers } from '../game/powerups.js';
+import { scoreMul } from '../game/rules.js';
 import { G, p, state } from '../game/state.js';
 import { motion } from '../input/motion.js';
 
@@ -102,6 +104,10 @@ export const hudUi = {
         beam: 'Beam: jump when low, slide when high',
         twister: 'Whirlwind: stay clear or be thrown',
         snap: 'Snapper: jump while it lies open',
+        gap: touch ? 'Gap: swipe up to jump it' : 'Gap: jump it',
+        broken: 'Broken road: take the solid lane',
+        spire: 'Spires: change lane between them',
+        charm: touch ? 'Double tap: talisman' : 'Q: talisman',
         foeBolt: 'Lightning: leave the marked lane',
         foeLow: 'Low wave: jump it',
         foeHigh: 'High wave: slide under',
@@ -146,7 +152,8 @@ export const hudUi = {
       this.cache.near = near;
       $('nrsw-gap').dataset.near = near;
     }
-    this.set('nrsw-lvmini', 'Level ' + G.level);
+    const mul = scoreMul();
+    this.set('nrsw-lvmini', 'Level ' + G.level + (mul > 1 ? '  score ×' + mul : ''));
     const low = G.winded > 0 || G.stamina < 18;
     if (this.cache.low !== low) {
       this.cache.low = low;
@@ -170,6 +177,15 @@ export const hudUi = {
       if (this.cache.gd !== q.done) {
         this.cache.gd = q.done;
         $('nrsw-goal').dataset.done = q.done;
+      }
+    }
+    if (this.cache.charm !== charm.ready) {
+      this.cache.charm = charm.ready;
+      const b = $('nrsw-charm');
+      b.dataset.ready = charm.ready;
+      if (charm.ready) {
+        $('nrsw-charmicon').setAttribute('d', ICON[charm.kind]);
+        this.teach('charm');
       }
     }
     this.set('nrsw-lvtxt', 'Level ' + G.level);

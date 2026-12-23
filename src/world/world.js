@@ -7,7 +7,8 @@ import { U, stage } from '../render/stage.js';
 import { updateLife } from './life.js';
 import { look, syncZone } from './look.js';
 import { CELL, _v, updateScenery } from './scenery.js';
-import { groundMesh, silMeshes, zone } from './terrain.js';
+import { updateMood } from './mood.js';
+import { groundMats, groundMesh, silMeshes, zone } from './terrain.js';
 import { BOX, updateCards } from './weather.js';
 
 export function buildLights() {
@@ -76,6 +77,7 @@ export function updateWorld(dt, dist, dz, fogMul, stormK) {
   stage.sun.target.position.set(0, 0, -20);
   U.uRefl.value.copy(look.refl);
   U.uIce.value = look.ice;
+  groundMesh.material = groundMats[(zone.on ? 1 : 0) + (stage.pits ? 2 : 0)];
   /* winding road */
   const cx = (Math.sin(dist * 0.0061) * 0.62 + Math.sin(dist * 0.0137 + 2) * 0.38) * 0.0021;
   U.uBend.value.set(cx, -0.00062 + Math.sin(dist * 0.0043) * 0.00034);
@@ -85,14 +87,6 @@ export function updateWorld(dt, dist, dz, fogMul, stormK) {
   U.uBase.value = base;
   U.uUvS.value = (base / 8) % 64;
   groundMesh.position.z = dist - base;
-  for (const m of silMeshes) {
-    const d = m.userData,
-      a = wt(d.b);
-    m.visible = a > 0.002;
-    m.material.uniforms.uA.value = a;
-    m.material.uniforms.uO.value = heading * (d.l ? 0.5 : 0.28);
-    m.material.uniforms.uHaze.value.copy(look.haze);
-  }
   updateScenery(dist);
   stage.weather.forEach((m, b) => {
     const a = wt(b),
@@ -105,6 +99,15 @@ export function updateWorld(dt, dist, dz, fogMul, stormK) {
     o.y = (((o.y + w.vel[1] * g * dt) % BOX.y) + BOX.y) % BOX.y;
     o.z = (o.z + w.vel[2] * g * dt + dz) % BOX.z;
   });
+  updateMood(dt, dz);
+  for (const m of silMeshes) {
+    const d = m.userData,
+      a = wt(d.b);
+    m.visible = a > 0.002;
+    m.material.uniforms.uA.value = a;
+    m.material.uniforms.uO.value = heading * (d.l ? 0.5 : 0.28);
+    m.material.uniforms.uHaze.value.copy(stage.sky.material.uniforms.uHaze.value);
+  }
   const wo = stage.wisps.material.uniforms;
   wo.uA.value = stormK * 0.55;
   stage.wisps.visible = stormK > 0.02;

@@ -1246,8 +1246,8 @@ export class Nomad {
       dead = mode === 'dead',
       k = clamp((speed - 9) / 34, 0, 1),
       rot = Math.PI / 2;
-    P.fly = damp(P.fly, p.fly > 0 && !dead ? 1 : 0, 8, dt);
-    P.jump = damp(P.jump, air && !dead && !(p.fly > 0) ? 1 : 0, 15, dt);
+    P.fly = damp(P.fly, (p.fly > 0 || p.ride) && !dead ? 1 : 0, 8, dt);
+    P.jump = damp(P.jump, air && !dead && !(p.fly > 0 || p.ride) ? 1 : 0, 15, dt);
     P.slide = damp(P.slide, p.slide > 0 && !dead ? 1 : 0, 19, dt);
     P.dash = damp(P.dash, p.dash > 0 ? 1 : 0, 10, dt);
     P.fall = damp(P.fall, dead ? 1 : 0, 9, dt);
@@ -1256,7 +1256,7 @@ export class Nomad {
     this.sq = clamp(this.sq + this.sqv * dt, -0.22, 0.1);
     this.lean = damp(this.lean, clamp(p.vx * 0.03, -0.42, 0.42), 12, dt);
     this.tumble = dead ? damp(this.tumble, G.fallDir * 1.45, 6, dt) : 0;
-    this.phase += dt * (7.4 + Math.min(speed, 40) * 0.1) * (1 - P.fall);
+    this.phase += dt * (7.4 + Math.min(speed, 48) * 0.1) * (1 - P.fall);
     const a = this.phase,
       run = (1 - P.jump) * (1 - P.slide) * (1 - P.fall) * (1 - P.fly),
       S = Math.sin(a),
@@ -1380,6 +1380,7 @@ export class Nomad {
       this.cloak.step(d, F, wind, balls);
       this.scarf.step(d, F, wind * 1.15, [balls[0]]);
     }
+    this.blob.visible = p.y > -0.05 && !p.ride;
     this.blob.position.x = p.x;
     this.blob.position.z = 0.1;
     this.blob.material.opacity = clamp(1 - p.y * 0.3, 0.25, 1);

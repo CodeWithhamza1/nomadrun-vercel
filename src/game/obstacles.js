@@ -340,6 +340,7 @@ export function railTexture() {
   g.stroke();
   return (_rail = new THREE.CanvasTexture(c));
 }
+const SPIRE = [0xc98556, 0x8f7a9e, 0xe8f7ff, 0xd0c0bc, 0xb9a06c, 0xffffff, 0xaab6c2];
 export function hazardMesh(type, b) {
   if (type === 'tumble') return solid(GEO.tumble, OBMAT.tumble)();
   if (type === 'shard') return solid(GEO.shard, OBMAT[2])();
@@ -352,6 +353,14 @@ export function hazardMesh(type, b) {
       g.add(o);
       return o;
     };
+  if (type === 'spire') {
+    sub(GEO[b + 'block0'], OBMAT[b], 0).castShadow = true;
+    sub(
+      GEO[b + 'spire'] || (GEO[b + 'spire'] = part(rock(1.15, 0.16, 190 + b, 2), SPIRE[b], M4(0, -5.4, 0, 0, 0, 0, 1, 5.2, 1))),
+      OBMAT[b],
+      0
+    );
+  }
   if (type === 'slider') {
     sub(GEO[b + 'block0'], OBMAT[b], 0).castShadow = true;
     g.userData.rail = sub(
@@ -419,6 +428,7 @@ export function hazardMesh(type, b) {
   return g;
 }
 export function shatter(o) {
+  if (o.type === 'pit') return; // a hole stays a hole
   const z = G.dist - o.s;
   debris.spray(
     o.x,

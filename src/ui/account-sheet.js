@@ -381,5 +381,7 @@ export const accountUi = {
     this.menuLine();
     if (this.sheet === $('nrsw-sheet-cloaks')) this.wardrobe();
     if (this.sheet === $('nrsw-sheet-profile')) this.profile();
+    if (this.sheet === $('nrsw-sheet-quests')) this.questSheet();
+    if (this.sheet === $('nrsw-sheet-souk')) this.souk();
   }
 };

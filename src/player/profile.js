@@ -2,8 +2,11 @@ import { SAVE, persist, sane } from '../core/save.js';
 import { BIOMES, NB } from '../data/biomes.js';
 import { HEROES } from '../data/heroes.js';
 import { JINN } from '../data/jinn.js';
+import { MISSIONS } from '../data/missions.js';
 import { POWERS } from '../data/powers.js';
+import { TRAINING } from '../data/souk.js';
 import { warden } from '../game/jinn.js';
+import { quests } from '../game/quests.js';
 import { G } from '../game/state.js';
 import { HIT } from '../game/track.js';
 import { countryCode } from '../data/countries.js';
@@ -44,7 +47,14 @@ export const STAT0 = () => ({
   power: 0,
   khanjar: 0,
   jinnMet: 0,
-  jinnBeaten: 0
+  jinnBeaten: 0,
+  gap: 0,
+  cross: 0,
+  night: 0,
+  rain: 0,
+  charm: 0,
+  /* training bought in the Souk */
+  ...Object.fromEntries(TRAINING.map((t) => ['up_' + t.k, 0]))
 });
 export const MAPS = {
   powers: () => POWERS.map((q) => q.k),
@@ -54,6 +64,8 @@ export const MAPS = {
   heroes: () => HEROES.map((_, i) => String(i)),
   ends: () => ['storm', 'quit', ...Object.keys(HIT)]
 };
+/* the first eight; later power-ups do not move this badge's goal */
+const FIRST_EIGHT = ['magnet', 'shield', 'carpet', 'slow', 'double', 'gust', 'fire', 'horn'];
 /* id, name, what it asks, coins, progress [have, need] */
 export const BADGES = [
   ['first', 'First steps', 'Finish a run', 20, (s) => [s.stats.runs, 1]],
@@ -69,9 +81,9 @@ export const BADGES = [
   [
     'powers',
     'Eight gifts',
-    'Use all eight shared power-ups',
+    'Use the eight classic power-ups',
     120,
-    (s) => [POWERS.filter((q) => !q.only && s.maps.powers[q.k] > 0).length, POWERS.filter((q) => !q.only).length]
+    (s) => [FIRST_EIGHT.filter((k) => s.maps.powers[k] > 0).length, FIRST_EIGHT.length]
   ],
   ['goals', 'Goal keeper', 'Finish 25 level goals', 120, (s) => [s.stats.goals, 25]],
   ['heroes', 'Whole caravan', 'Unlock every hero', 300, () => [SAVE.heroes.length, HEROES.length]],
@@ -116,7 +128,9 @@ export const profile = {
       out.maps[k] = {};
       for (const q of MAPS[k]()) out.maps[k][q] = num(r.maps && r.maps[k] && r.maps[k][q]);
     }
-    for (const [id] of BADGES) if (r.badges && num(r.badges[id])) out.badges[id] = num(r.badges[id]);
+    /* finished missions are kept next to the badges */
+    for (const id of [...BADGES.map((b) => b[0]), ...MISSIONS.map((m) => m.id)])
+      if (r.badges && num(r.badges[id])) out.badges[id] = num(r.badges[id]);
     const run = (q) =>
       q && typeof q === 'object' && okId(q.id)
         ? {
@@ -179,7 +193,10 @@ export const profile = {
   },
   add(k, n = 1) {
     const s = this.run.s;
-    if (k in s) s[k] += n;
+    if (!(k in s)) return;
+    s[k] += n;
+    /* coins are counted where they are picked up: rewards do not count towards a mission */
+    if (k !== 'coins') quests.count(k, n);
   },
   tally(m, k, n = 1) {
     const q = this.run.m[m];

@@ -11,7 +11,8 @@ import { debris } from './debris.js';
 import { mind } from './jinn-mind.js';
 import { GEO, OBMAT } from './obstacles.js';
 import { coins, powers } from './powerups.js';
-import { comboUp } from './rules.js';
+import { events } from './events.js';
+import { comboUp, slip } from './rules.js';
 import { G, p, state } from './state.js';
 import { track } from './track.js';
 import { profile } from '../player/profile.js';
@@ -1451,11 +1452,11 @@ export const warden = {
     audio.play('foeCue');
   },
   hurt(k) {
-    if (p.dash > 0 || p.safe > 0 || p.fly > 0) return false;
+    if (p.dash > 0 || p.safe > 0 || p.fly > 0 || p.ride) return false;
     if (powers.absorb()) return false;
     p.stumble = 0.5;
     p.safe = 1.2;
-    G.hitThisLevel = true;
+    slip();
     G.gap -= [0, 5, 9, 14][SAVE.jinn];
     if (G.gap < 8) G.gap = 8;
     G.chain *= 0.5;
@@ -1547,7 +1548,8 @@ export const warden = {
     if (playing) {
       mind.watch(dt);
       const into = G.run % BIOME_LEN;
-      if (this.st === 'away' && SAVE.jinn && G.run > this.nextAt && into > 60 && into < 480 && p.dash <= 0) this.begin();
+      if (this.st === 'away' && SAVE.jinn && G.run > this.nextAt && into > 60 && into < 480 && p.dash <= 0 && !track.ride && !events.k)
+        this.begin();
     }
     if (this.st === 'away') {
       this.runShots(dt, playing);

@@ -51,10 +51,10 @@ update public.players set banned = true, listed = false where lower(username) = 
 |---|---|
 | `src/main.js` | Start-up and the main loop |
 | `src/core` | Constants, device checks, saved settings, quality presets |
-| `src/data` | Biomes, heroes, cloaks, jinn, powers, levels, countries |
+| `src/data` | Biomes, heroes, cloaks, jinn, powers, levels, missions, Souk prices, countries |
 | `src/render` | Textures, shaders, geometry, camera, effects, frame pacing |
 | `src/world` | Terrain, sky, scenery, weather, biome blending |
-| `src/game` | Runner, track, obstacles, rules, jinn, khanjar, power-ups |
+| `src/game` | Runner, track, obstacles, rules, jinn, khanjar, power-ups, missions, night and rain |
 | `src/input` | Touch, keyboard, tilt and shake |
 | `src/audio` | Synthesised sound and music |
 | `src/player` | Player profile and the online save |
@@ -68,6 +68,17 @@ update public.players set banned = true, listed = false where lower(username) = 
 | `supabase` | Database schema and rules |
 
 `src/render/stage.js` holds the few objects many files share and replace: renderer, scene, camera, runner.
+
+## Tuning the game
+
+| To change | Edit |
+|---|---|
+| Speed | `START_V`, `TOP_V`, `CLIMB` in `src/data/levels.js`. A larger `CLIMB` speeds up more slowly |
+| Missions, daily, weekly | `src/data/missions.js`. Add a row; never change an existing id |
+| Prices, training, talismans | `src/data/souk.js` |
+| Power-ups | `src/data/powers.js` |
+
+Keep every speed under 66 m/s: the database does not rank faster runs.
 
 ## How saving works
 

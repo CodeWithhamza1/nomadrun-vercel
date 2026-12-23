@@ -59,6 +59,9 @@
           <path d="M24 35C31 33 38 27 43 16C45 27 38 37 28 39Z" fill="#fff6e2" />
         </svg>
       </button>
+      <button class="nrsw-charm" id="nrsw-charm" data-ready="false" aria-label="Use talisman" tabindex="-1">
+        <svg viewBox="0 0 60 60" aria-hidden="true"><path id="nrsw-charmicon" /></svg>
+      </button>
       <button class="nrsw-dash" id="nrsw-dash" data-ready="true" aria-label="Storm Dash">
         <svg viewBox="0 0 60 60" aria-hidden="true">
           <circle cx="30" cy="30" r="26" />
@@ -94,6 +97,7 @@
         </div>
         <div class="nrsw-trio nrsw-wide">
           <button class="nrsw-btn" data-sheet="profile">Profile</button><button class="nrsw-btn" data-sheet="cloaks">Wardrobe</button>
+          <button class="nrsw-btn" data-sheet="quests">Challenges</button><button class="nrsw-btn" data-sheet="souk">Souk</button>
           <button class="nrsw-btn" data-sheet="jinn">Jinn</button>
           <button class="nrsw-btn" data-sheet="settings">Settings</button>
         </div>
@@ -104,12 +108,14 @@
         <li><b>Hold</b> sprint</li>
         <li><b>Dagger</b> attack</li>
         <li><b>Shake</b> Storm Dash</li>
+        <li><b>Double tap</b> talisman</li>
       </ul>
     </main>
 
     <div class="nrsw-screen nrsw-panel" data-screen="paused">
       <div class="nrsw-box">
         <h2>Paused</h2>
+        <div class="nrsw-missbox" id="nrsw-pausemiss"></div>
         <button class="nrsw-btn nrsw-btn-main" id="nrsw-resume">Resume</button>
         <button class="nrsw-btn" data-sheet="settings">Settings</button>
         <button class="nrsw-btn" id="nrsw-restart">Restart</button>
@@ -122,6 +128,7 @@
         <h2 id="nrsw-cause"></h2>
         <p class="nrsw-newbest" id="nrsw-newbest" hidden>New best score</p>
         <p class="nrsw-badge" id="nrsw-badge" hidden></p>
+        <p class="nrsw-badge" id="nrsw-questdone" hidden></p>
         <button class="nrsw-btn nrsw-btn-main" id="nrsw-revive"></button>
         <p class="nrsw-revnote" id="nrsw-revnote"></p>
         <dl class="nrsw-stats">
@@ -146,12 +153,14 @@
           <dt>Biome reached</dt>
           <dd id="nrsw-r-biome"></dd>
         </dl>
+        <div class="nrsw-missbox" id="nrsw-overmiss"></div>
         <div class="nrsw-pair">
           <button class="nrsw-btn" id="nrsw-retry">Run again</button><button class="nrsw-btn" id="nrsw-home">Menu</button>
         </div>
-        <div class="nrsw-pair">
+        <div class="nrsw-pair nrsw-pair-more">
           <button class="nrsw-btn" id="nrsw-overranks" data-sheet="ranks" hidden>Leaderboard</button
-          ><button class="nrsw-btn nrsw-overwear" data-sheet="cloaks">Wardrobe</button>
+          ><button class="nrsw-btn nrsw-overwear" data-sheet="cloaks">Wardrobe</button
+          ><button class="nrsw-btn" data-sheet="souk">Souk</button>
         </div>
         <p class="nrsw-touchtip">Two-finger swipe down to retry</p>
       </div>
@@ -183,6 +192,35 @@
               <span id="nrsw-syncnote" role="status"></span><button type="button" id="nrsw-syncnow">Sync now</button>
             </div>
           </div>
+        </div>
+        <button class="nrsw-btn nrsw-btn-main nrsw-setdone" data-close>Done</button>
+      </div>
+    </section>
+
+    <section class="nrsw-sheet" id="nrsw-sheet-quests" aria-label="Challenges" inert>
+      <div class="nrsw-setbox">
+        <div class="nrsw-wardhead">
+          <h2>Challenges</h2>
+          <span class="nrsw-misscount" id="nrsw-misscount"></span>
+        </div>
+        <div class="nrsw-panes nrsw-scroll" id="nrsw-questlist"></div>
+        <button class="nrsw-btn nrsw-btn-main nrsw-setdone" data-close>Done</button>
+      </div>
+    </section>
+
+    <section class="nrsw-sheet" id="nrsw-sheet-souk" aria-label="Souk" inert>
+      <div class="nrsw-setbox">
+        <div class="nrsw-wardhead">
+          <h2>Souk</h2>
+          <span class="nrsw-coin" id="nrsw-soukpurse"></span>
+        </div>
+        <div class="nrsw-tabs">
+          <button data-stall="tickets">Next run</button><button data-stall="training">Training</button
+          ><button data-stall="charms">Talisman</button>
+        </div>
+        <div class="nrsw-panes nrsw-scroll">
+          <p class="nrsw-souknote" id="nrsw-souknote"></p>
+          <div id="nrsw-souklist"></div>
         </div>
         <button class="nrsw-btn nrsw-btn-main nrsw-setdone" data-close>Done</button>
       </div>

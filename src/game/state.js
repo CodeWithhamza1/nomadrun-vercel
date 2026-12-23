@@ -1,10 +1,14 @@
 import { audio } from '../audio/audio.js';
 import { buzz } from '../core/helpers.js';
 import { SAVE, persist } from '../core/save.js';
+import { charm } from './charm.js';
+import { events } from './events.js';
 import { warden } from './jinn.js';
 import { blade } from './khanjar.js';
 import { powers } from './powerups.js';
+import { quests } from './quests.js';
 import { setGoal } from './rules.js';
+import { tickets } from './tickets.js';
 import { track } from './track.js';
 import { motion } from '../input/motion.js';
 import { profile } from '../player/profile.js';
@@ -51,6 +55,8 @@ export function resetPlayer() {
     haze: 0,
     fly: 0,
     shield: 0,
+    ride: false,
+    twins: 0,
     air: 0
   });
 }
@@ -86,6 +92,7 @@ export function resetRun() {
     cause: '',
     dead: 0,
     near: 0,
+    pact: false,
     slow: 1
   });
   track.clear(G.dist + 48);
@@ -116,7 +123,10 @@ export function go(next, data) {
   }
   if (next === 'playing') {
     if (from === 'paused' || from === 'gameover') G.slow = 0.15;
-    else audio.play('go');
+    else {
+      audio.play('go');
+      tickets.use();
+    }
   }
   if (next === 'paused') {
     audio.duck(true);
@@ -135,6 +145,9 @@ export function go(next, data) {
     warden.reset();
     blade.reset();
     powers.reset();
+    charm.reset();
+    events.reset();
+    quests.begin();
   }
   ui.show(state);
   return true;
@@ -145,6 +158,8 @@ export function endRun(cause) {
   G.dead = 0;
   const s = Math.floor(G.score),
     d = Math.floor(G.run);
+  quests.wait = 0;
+  quests.tick(0);
   G.newBest = s > SAVE.best;
   SAVE.best = Math.max(SAVE.best, s);
   SAVE.bestDist = Math.max(SAVE.bestDist, d);
@@ -154,8 +169,11 @@ export function endRun(cause) {
   persist();
   profile.bank(cause);
   /* trips throw the runner forward, solid hits throw them back */
-  G.fallDir = cause === 'low' || cause === 'topple' ? -1 : 1;
-  if (cause !== 'storm') {
+  G.fallDir = cause === 'low' || cause === 'topple' || cause === 'pit' ? -1 : 1;
+  if (cause === 'pit') {
+    p.vy = 1.5;
+    G.speed *= 0.16;
+  } else if (cause !== 'storm') {
     p.vy = cause === 'low' ? 4 : 5.2;
     p.y = Math.max(p.y, 0.04);
     G.speed *= G.fallDir < 0 ? 0.55 : -0.28;
@@ -164,7 +182,7 @@ export function endRun(cause) {
   audio.duck(false);
   stage.shake = 1;
   p.dash = 0;
-  if (cause !== 'storm') stage.fx.burst(p.x, 1, -0.3, 26, look.dust, 5, 0.22, 0.9);
+  if (cause !== 'storm' && cause !== 'pit') stage.fx.burst(p.x, 1, -0.3, 26, look.dust, 5, 0.22, 0.9);
   buzz(90);
 }
 /* reconnect sensors inside the Run tap (iOS only allows it there), then start */

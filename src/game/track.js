@@ -1,9 +1,10 @@
+import * as THREE from 'three';
 import { audio } from '../audio/audio.js';
 import { BIOME_LEN, LANE, LEVEL_LEN, SETTLE } from '../core/constants.js';
 import { clamp, damp, lerp, pick, rand, smooth } from '../core/helpers.js';
 import { BIOMES, biomeAt } from '../data/biomes.js';
 import { hero } from '../data/heroes.js';
-import { LEVELS, NATIVE, baseSpeed, levelOf } from '../data/levels.js';
+import { LEVELS, NATIVE, baseSpeed, levelOf, since } from '../data/levels.js';
 import { debris } from './debris.js';
 import { coinMesh } from './gear-effects.js';
 import {
@@ -21,8 +22,11 @@ import {
   solid,
   take
 } from './obstacles.js';
+import { coinValue } from './coin-value.js';
+import { pitMesh, shapePit, showPits } from './pits.js';
 import { powers } from './powerups.js';
 import { G, state } from './state.js';
+import { train } from './train.js';
 import { U, stage } from '../render/stage.js';
 import { look } from '../world/look.js';
 import { _e, _m, _q, _s, _v } from '../world/scenery.js';
@@ -43,7 +47,9 @@ export const HIT = {
   drop: [0.5, 0, 9],
   beam: [0.2, 0, 9],
   twister: [0.6, 0, 3],
-  snap: [0.4, 0, 1]
+  snap: [0.4, 0, 1],
+  spire: [0.42, 0, 9],
+  pit: [0, 0, 0] // see inPit() in rules.js
 };
 export const STAGGER = { tumble: 1, shard: 1, swing: 1, twister: 1 };
 export const HW = {
@@ -58,8 +64,11 @@ export const HW = {
   drop: 0.8,
   beam: 3.9,
   twister: 0.75,
-  snap: 0.9
+  snap: 0.9,
+  spire: 0.95
 };
+/* gold, blue (worth 2), red (worth 3) */
+const COIN_TINT = [null, new THREE.Color(1, 1, 1), new THREE.Color(0.12, 0.62, 2.6), new THREE.Color(1.15, 0.16, 0.3)];
 export const track = {
   obs: [],
   motes: [],
@@ -70,6 +79,8 @@ export const track = {
     this.obs.forEach((o) => give(o.mesh));
     this.obs.length = 0;
     this.motes.length = 0;
+    this.ride = null;
+    this.rideAt = start + rand(850, 1150);
     this.relic = null;
     this.item = null;
     this.itemAt = start + rand(60, 120);
@@ -82,7 +93,7 @@ export const track = {
     const hz = type in HW,
       shared = ['tumble', 'spore', 'shard', 'beam', 'twister', 'snap'].includes(type),
       key = hz ? (shared ? '' : b) + type + '*' : b + type + (wide ? 1 : 0),
-      mesh = take(key, hz ? () => hazardMesh(type, b) : solid(GEO[key], OBMAT[b]));
+      mesh = take(key, type === 'pit' ? () => pitMesh(b, OBMAT.soft) : hz ? () => hazardMesh(type, b) : solid(GEO[key], OBMAT[b]));
     const x = wide || type === 'beam' ? 0 : (lane - 1) * LANE,
       o = {
         b,
@@ -129,11 +140,37 @@ export const track = {
     this.obs.push(o);
     return o;
   },
+  /* a hole in the road, centred on x, half a width w and half a length hd */
+  pit(b, x, w, s, hd) {
+    const o = this.add(b, 'pit', 1, s);
+    Object.assign(o, { x, bx: x, w, hw: w, hd });
+    shapePit(o);
+    return o;
+  },
+  /* A ravine too wide to jump: a carpet carries the runner over it, between spires and along a trail of coins */
+  crossing(s, v, run) {
+    const b = biomeAt(run),
+      len = v * 4.6,
+      o = this.pit(b, 0, 4.7, s + len / 2, len / 2);
+    o.ravine = true;
+    this.ride = { s0: s, s1: s + len };
+    let free = 1;
+    for (let i = 0; i < 4; i++) {
+      const at = s + v * (1.15 + i * 0.85),
+        next = free === 1 ? pick([0, 2]) : 1,
+        shut = [0, 1, 2].filter((l) => l !== next);
+      for (const l of levelOf(run) > 9 ? shut : [free]) this.add(b, 'spire', l, at);
+      for (let j = -2; j < 3; j++) this.motes.push({ s: at + j * v * 0.09, x: (next - 1) * LANE, y: 1.95, c: coinValue(run) });
+      free = next;
+    }
+    return len;
+  },
   /* one pattern; every pattern leaves at least one clean answer. Returns the safe lane and any extra length used. */
   row(s, run, v) {
     const b = biomeAt(run),
       n = levelOf(run),
       at = (k, w) => (n >= k ? w : 0),
+      from = (k, w) => [k, at(since(k), w)],
       L = Math.floor(rand(3)),
       others = [0, 1, 2].filter((l) => l !== L),
       side = Math.random() < 0.5 ? 0 : 2;
@@ -149,19 +186,21 @@ export const track = {
       ['overAll', at(2, 1.1)],
       ['gate', at(3, 1.5)],
       ['mix', at(3, 1.3)],
-      ['topple', at(4, 1.3)],
-      ['slider', at(5, 1.4)],
-      ['swing', at(6, 1.2)],
-      ['boulder', at(7, 1.3)],
-      ['combo', at(8, 1.5)],
-      ['twin', at(9, 1.4)],
-      ['gauntlet', at(10, 1.3)],
-      ['cross', at(11, 1.2)],
-      ['chain', at(12, 1.2)],
-      ['rain', at(13, 1.3)],
-      ['hammers', at(14, 1.1)],
-      ['weave', at(15, 1.3)],
-      ['stampede', at(16, 1.2)]
+      from('gap', 1.7),
+      from('topple', 1.3),
+      from('slider', 1.4),
+      from('swing', 1.2),
+      from('boulder', 1.3),
+      from('combo', 1.5),
+      from('broken', 1.4),
+      from('twin', 1.4),
+      from('gauntlet', 1.3),
+      from('cross', 1.2),
+      from('chain', 1.2),
+      from('rain', 1.3),
+      from('hammers', 1.1),
+      from('weave', 1.3),
+      from('stampede', 1.2)
     ]
       .map((k) => [k[0], k[0] === intro ? k[1] * 3.2 : k[1]])
       .filter((k) => k[0] !== this.last && (!this.duel || ['one', 'native', 'lowAll', 'overAll', 'two'].includes(k[0])));
@@ -198,6 +237,17 @@ export const track = {
       case 'overAll':
         this.add(b, 'over', 1, s, true);
         break;
+      case 'gap':
+        this.pit(b, 0, 4.7, s, v * 0.18);
+        arc = true;
+        break;
+      case 'broken': {
+        const hd = v * 0.32;
+        if (L === 1) for (const k of [-1, 1]) this.pit(b, k * 3.02, 1.68, s + hd, hd);
+        else this.pit(b, L ? -1.72 : 1.72, 2.98, s + hd, hd);
+        extra = hd * 2;
+        break;
+      }
       case 'gate': {
         others.forEach((l) => this.add(b, 'block', l, s));
         const t = pick(['low', 'over']);
@@ -337,19 +387,28 @@ export const track = {
         }
         continue;
       }
+      if (!this.ride && !this.duel && s > this.rideAt) {
+        const need = v * 5.8;
+        if (into > 70 && into + need < BIOME_LEN - 30) {
+          const len = this.crossing(s + v * 0.3, v, run);
+          this.next = s + v * 1.35 + len;
+          this.rideAt = this.next + rand(1500, 2300);
+          continue;
+        }
+      }
       const { lane, arc, extra } = this.row(s, run, v),
         x = (lane - 1) * LANE;
       if (arc) {
-        const c = Math.random() < 0.5 ? 1 : 0;
+        const c = Math.random() < 0.5 ? coinValue(run) : 0;
         for (let i = -2; i <= 2; i++) this.motes.push({ s: s + i * v * 0.115, x, y: 0.85 + 1.35 * (1 - (i * i) / 4.6), c });
       } else if (this.last !== 'gauntlet' && Math.random() < 0.62) {
         const k = 3 + Math.floor(rand(4));
-        const c = Math.random() < 0.68 ? 1 : 0;
-        for (let i = 0; i < k + c * 2; i++) this.motes.push({ s: s + extra + v * 0.3 + i * v * 0.075, x, y: 0.85, c });
+        const c = Math.random() < 0.68 ? coinValue(run) : 0;
+        for (let i = 0; i < k + (c ? 2 : 0); i++) this.motes.push({ s: s + extra + v * 0.3 + i * v * 0.075, x, y: 0.85, c });
       }
       if (!this.item && s > this.itemAt) {
         this.item = { s: s + extra + gap * 0.72, x, k: powers.roll() };
-        this.itemAt = s + v * rand(11, 17) * (hero().often || 1);
+        this.itemAt = s + v * rand(11, 17) * (hero().often || 1) * (1 - 0.06 * train('often'));
       }
       if (!this.relic && s > this.relicAt) {
         const l = pick([0, 1, 2]);
@@ -676,11 +735,13 @@ export const track = {
       }
       m.position.set(o.type === 'topple' ? o.bx : o.type === 'swing' ? 0 : o.x, y, z);
       m.visible = k > 0.02 && !o.gone;
-      if (z > 12) {
+      if (z > 12 + (o.hd || 0)) {
         give(m);
         this.obs.splice(i, 1);
       }
     }
+    showPits(this.obs, dist);
+    if (this.ride && dist > this.ride.s1 + 12) this.ride = null;
     {
       const show = state !== 'menu',
         z = G.dist - (G.start + Math.ceil((G.run - 8) / LEVEL_LEN || 1) * LEVEL_LEN);
@@ -704,6 +765,7 @@ export const track = {
         if (nc < 110) {
           _e.set(0, t * 3.4 + o.s * 0.35, 0);
           _m.compose(_v.set(o.x, o.y, z), _q.setFromEuler(_e), _s.setScalar(1.12));
+          coinMesh.setColorAt(nc, COIN_TINT[o.c] || COIN_TINT[1]);
           coinMesh.setMatrixAt(nc++, _m);
         }
         continue;
@@ -714,7 +776,7 @@ export const track = {
       motesMesh.setMatrixAt(n++, _m);
     }
     coinMesh.count = nc;
-    coinMesh.instanceMatrix.needsUpdate = true;
+    coinMesh.instanceMatrix.needsUpdate = coinMesh.instanceColor.needsUpdate = true;
     motesMesh.count = n;
     motesMesh.instanceMatrix.needsUpdate = true;
     const r = this.relic;

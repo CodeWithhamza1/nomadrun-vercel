@@ -67,14 +67,15 @@ export function buildSilhouettes() {
             uT: { value: silhouette(b, l) },
             uC: { value: new THREE.Color(BIOMES[b].sil) },
             uHaze: { value: new THREE.Color() },
+            uDim: U.uDim,
             uG: { value: new THREE.Color(BIOMES[b].glow) },
             uA: { value: 0 },
             uO: { value: 0 },
             uL: { value: l ? 0.42 : 0.7 }
           },
           vertexShader: 'varying vec2 vU; void main(){ vU=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-          fragmentShader: `uniform sampler2D uT; uniform vec3 uC,uHaze,uG; uniform float uA,uO,uL; varying vec2 vU;
-        void main(){ vec4 t=texture2D(uT,vec2(vU.x*3.0+uO,vU.y)); vec3 c=mix(uC*(0.55+0.45*t.r),uHaze,uL+(1.0-uL)*(1.0-smoothstep(0.0,0.5,vU.y))); c+=uG*t.g*0.9; gl_FragColor=vec4(c,t.a*uA);
+          fragmentShader: `uniform sampler2D uT; uniform vec3 uC,uHaze,uG; uniform float uA,uO,uL,uDim; varying vec2 vU;
+        void main(){ vec4 t=texture2D(uT,vec2(vU.x*3.0+uO,vU.y)); vec3 c=mix(uC*uDim*(0.55+0.45*t.r),uHaze,uL+(1.0-uL)*(1.0-smoothstep(0.0,0.5,vU.y))); c+=uG*t.g*0.9; gl_FragColor=vec4(c,t.a*uA);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         }`

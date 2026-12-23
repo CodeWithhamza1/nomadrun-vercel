@@ -1,0 +1,135 @@
+/* souk: tickets, training, talismans */
+.nrsw-souknote {
+  margin: 4px 0 0;
+  font-size: 16px;
+  color: #cfc8e4;
+}
+.nrsw-ware {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: 12px;
+  width: 100%;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 2px solid transparent;
+  border-radius: 5px;
+  background: #272b5f;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.nrsw-ware[data-on='true'] {
+  border-color: #ffcf5e;
+}
+.nrsw-ware:disabled {
+  cursor: default;
+}
+.nrsw-ware:disabled:not([data-on='true']) {
+  color: #bdb6d8;
+}
+.nrsw-warename {
+  grid-column: 1;
+  font-size: 21px;
+  font-weight: 600;
+}
+.nrsw-waretip {
+  grid-column: 1/-1;
+  font-size: 17px;
+  line-height: 1.25;
+  color: #ffe9bd;
+}
+.nrsw-wareline {
+  grid-column: 1/-1;
+  margin-top: 2px;
+  font-size: 16px;
+  color: #cfc8e4;
+}
+.nrsw-ware:not(:disabled) .nrsw-wareline {
+  color: #7fe3d3;
+}
+.nrsw-warepips {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: center;
+  display: flex;
+  gap: 4px;
+}
+.nrsw-warepips i {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  background: #14163a;
+}
+.nrsw-warepips .nrsw-pip {
+  background: #ffcf5e;
+}
+.nrsw-wareiconed {
+  grid-template-columns: 52px 1fr;
+}
+.nrsw-wareiconed .nrsw-warename,
+.nrsw-wareiconed .nrsw-waretip,
+.nrsw-wareiconed .nrsw-wareline {
+  grid-column: 2;
+}
+.nrsw-wareicon {
+  grid-column: 1;
+  grid-row: 1/4;
+  align-self: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+}
+.nrsw-wareicon svg {
+  width: 52px;
+  height: 52px;
+}
+.nrsw-wareicon path,
+.nrsw-charm path {
+  fill: #fffaf0;
+  stroke: #fffaf0;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.nrsw-wareicon path {
+  transform: scale(0.72);
+  transform-origin: 30px 30px;
+}
+.nrsw-ware:disabled:not([data-on='true']) .nrsw-wareicon {
+  opacity: 0.45;
+}
+/* the talisman shows itself only when it is charged */
+.nrsw-charm {
+  pointer-events: none;
+  position: absolute;
+  right: calc(20px + env(safe-area-inset-right));
+  bottom: calc(96px + env(safe-area-inset-bottom));
+  width: 56px;
+  height: 56px;
+  border: 3px solid #ffcf5e;
+  border-radius: 50%;
+  background: rgba(118, 62, 10, 0.8);
+  padding: 0;
+  opacity: 0;
+  transform: scale(0.6);
+  transition:
+    opacity 0.25s,
+    transform 0.25s;
+  cursor: pointer;
+  touch-action: none;
+}
+.nrsw-charm svg {
+  width: 38px;
+  height: 38px;
+  display: block;
+  margin: auto;
+}
+.nrsw-charm[data-ready='true'] {
+  pointer-events: auto;
+  opacity: 0.92;
+  transform: none;
+}
+body[data-lefty='true'] .nrsw-charm {
+  right: auto;
+  left: calc(20px + env(safe-area-inset-left));
+}

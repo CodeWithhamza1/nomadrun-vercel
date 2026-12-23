@@ -3,6 +3,7 @@ import { SAVE } from '../core/save.js';
 import { BIOMES } from '../data/biomes.js';
 import { warden } from '../game/jinn.js';
 import { revive } from '../game/powerups.js';
+import { quests } from '../game/quests.js';
 import { G } from '../game/state.js';
 import { profile } from '../player/profile.js';
 import { biome } from '../world/look.js';
@@ -28,7 +29,9 @@ export const resultsUi = {
         'Hit by a falling rock'
       ][biome],
       beam: 'Cut by a crystal beam',
-      snap: 'Bitten by a snapper'
+      snap: 'Bitten by a snapper',
+      pit: 'You fell into a gap',
+      spire: 'You flew into a spire'
     };
     if (biome === 6) c.geyser = 'Struck by lightning';
     if (biome === 4 || biome === 2) c.geyser = 'Caught by a water jet';
@@ -52,6 +55,12 @@ export const resultsUi = {
         e = $('nrsw-badge');
       e.hidden = !f.length;
       e.textContent = f.map(([n, c]) => `${n}  +${c} coins`).join('\n');
+    }
+    {
+      const e = $('nrsw-questdone');
+      e.hidden = !quests.done.length;
+      e.textContent = quests.done.map(([n, c]) => `${n}  +${c} coins`).join('\n');
+      this.missionBox('nrsw-overmiss');
     }
     for (const k of ['goals', 'foe', 'dash', 'relic']) {
       const e = $('nrsw-r-' + k),

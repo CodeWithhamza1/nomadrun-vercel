@@ -68,7 +68,6 @@ export function syncZone(dist) {
     setGround('A', a);
     setGround('B', b);
     U.uMix.value = on ? 1 : 0;
-    groundMesh.material = groundMats[on ? 1 : 0];
     lookT = -1;
   }
   zone.a = a;

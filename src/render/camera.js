@@ -37,7 +37,7 @@ export function updateCamera(dt) {
     orbit = dead ? Math.min(1, G.dead * 0.5) * (REDUCED ? 0 : 0.75) : 0;
   camX = damp(camX, p.x * 0.62, 9, dt);
   viewB = damp(viewB, stage.viewBack === 1 ? 1 : 0, 5, dt);
-  camFly = damp(camFly, p.fly > 0 ? 1.9 : 0, 3, dt);
+  camFly = damp(camFly, p.fly > 0 ? 1.9 : p.ride ? 1 : 0, 3, dt);
   const prev = stage.viewBack >= 0 && state === 'menu';
   const az = lerp(Math.PI + 0.5 + idle - viewB * 2.7, sw * 0.34 + orbit, t),
     rad = sw * 1.1 + lerp(tall ? 4.7 : 3.9, dead ? 5.6 : tall ? 7.6 : 7.1, t),
@@ -67,7 +67,7 @@ export function updateCamera(dt) {
     fov,
     (tall ? 66 : 54) +
       SAVE.fov +
-      ((p.dash > 0 ? (F ? 9 : 17) : G.sprinting ? (F ? 3 : 6) : 0) + clamp(G.speed - 12, 0, 34) * 0.22 + G.kick * (F ? 0 : 7)) * t,
+      ((p.dash > 0 ? (F ? 9 : 17) : G.sprinting ? (F ? 3 : 6) : 0) + clamp(G.speed - 12, 0, 46) * 0.24 + G.kick * (F ? 0 : 7)) * t,
     6,
     dt
   );

@@ -176,7 +176,7 @@ export const profileUi = {
       });
     }
     if (this.card === 'badges') {
-      box.append(el('p', 'nrsw-jinnnote', `${Object.keys(D.badges).length} of ${BADGES.length} earned`));
+      box.append(el('p', 'nrsw-jinnnote', `${BADGES.filter((b) => D.badges[b[0]]).length} of ${BADGES.length} earned`));
       for (const [id, name, ask, pay, f] of BADGES) {
         const [a, n] = f(D),
           done = !!D.badges[id];

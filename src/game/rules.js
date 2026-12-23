@@ -6,10 +6,13 @@ import { SAVE, persist } from '../core/save.js';
 import { BIOMES, biomeAt } from '../data/biomes.js';
 import { hero } from '../data/heroes.js';
 import { GOALS, LEVELS, baseSpeed, levelOf } from '../data/levels.js';
+import { charm } from './charm.js';
 import { debris } from './debris.js';
+import { events } from './events.js';
 import { blade } from './khanjar.js';
 import { shatter } from './obstacles.js';
 import { coins, powers } from './powerups.js';
+import { quests } from './quests.js';
 import { G, go, p, state } from './state.js';
 import { HIT, STAGGER, track } from './track.js';
 import { motion } from '../input/motion.js';
@@ -33,7 +36,7 @@ export const act = {
     audio.play('swish', 0, { pan: d * 0.6 });
   },
   jump() {
-    if (state !== 'playing' || p.fly > 0) return;
+    if (state !== 'playing' || p.fly > 0 || p.ride) return;
     p.held = true;
     if (p.y > 0.02 && hero().air && !p.air) {
       p.air = 1;
@@ -49,7 +52,7 @@ export const act = {
       return;
     }
     p.slide = 0;
-    p.vy = 11.2;
+    p.vy = powers.on('feather') ? 12.6 : 11.2;
     p.y = 0.03;
     p.jumpAge = 0;
     audio.play('jump');
@@ -59,7 +62,7 @@ export const act = {
     p.held = false;
   },
   slide() {
-    if (state !== 'playing' || p.fly > 0) return;
+    if (state !== 'playing' || p.fly > 0 || p.ride) return;
     if (p.y > 0.02) {
       p.vy = -24;
       p.qslide = true;
@@ -89,6 +92,19 @@ export const act = {
     buzz(40);
   }
 };
+/* is there a hole under the runner? A little of each edge still carries, so a late jump and a short landing count */
+export function overPit(slack = 0) {
+  for (const o of track.obs)
+    if (o.type === 'pit' && !o.gone && Math.abs(G.dist - o.s) < o.hd - slack && Math.abs(p.x - o.x) < o.w - 0.3) return o;
+  return null;
+}
+/* everything that multiplies score, held to three times so that no mix of extras can run away */
+export const scoreMul = () => Math.min(3, (powers.on('double') ? 2 : 1) * (events.k ? 1.5 : 1) * (G.pact ? 2 : 1));
+/* a mistake that did not end the run */
+export function slip() {
+  G.hitThisLevel = true;
+  quests.mark('hit');
+}
 export function setGoal(lv) {
   const [k, n, t] = GOALS[(lv - 1) % GOALS.length];
   G.goal = { k, n, t, have: 0, done: false };
@@ -123,7 +139,7 @@ export function simulate(dt) {
   const sprinting = p.sprint && G.stamina > 0 && G.winded <= 0 && p.dash <= 0;
   if (sprinting) {
     G.stamina -= 21 * (hero().drain || 1) * dt;
-    want = Math.min(56, want * 1.22);
+    want = Math.min(60, want * 1.22);
     if (G.stamina <= 0) {
       G.stamina = 0;
       G.winded = 1.6;
@@ -140,8 +156,9 @@ export function simulate(dt) {
     want *= 0.88;
   }
   if (p.stumble > 0) want *= 0.62;
-  if (p.dash > 0) want = Math.min(66, v0 * 1.55);
-  G.speed = damp(G.speed, want, p.dash > 0 ? 7 : 3.5, dt);
+  if (p.dash > 0) want = Math.min(65, v0 * 1.55);
+  if (powers.on('rush')) want = Math.min(63, Math.max(v0 * 1.5, v0 + 13));
+  G.speed = damp(G.speed, want, p.dash > 0 || powers.on('rush') ? 7 : 3.5, dt);
   const dz = G.speed * dt,
     prev = G.dist;
   G.dist += dz;
@@ -151,11 +168,12 @@ export function simulate(dt) {
     R.total += dt;
     R.s.time += dt;
     R.s.dist += dz;
+    quests.count('dist', dz);
     const b = biomeAt(G.run);
     R.m.biomes[b] = (R.m.biomes[b] || 0) + dz;
   }
   if (sprinting) goal('sprint', dz);
-  G.score += dz * G.combo * (powers.on('double') ? 2 : 1);
+  G.score += dz * G.combo * scoreMul();
   /* --- storm --- */
   if (run > 160) {
     const storm = v0 + Math.min(2.6, 1 + run / 4200) * diff().storm;
@@ -195,14 +213,28 @@ export function simulate(dt) {
     p.to = p.x;
     p.lt = 1;
   } else if (p.lt < 1) {
-    p.lt = Math.min(1, p.lt + dt / LANE_EASE);
+    p.lt = Math.min(1, p.lt + dt / (LANE_EASE * (1 + 0.55 * events.rain)));
     const e = p.lt * p.lt * (3 - 2 * p.lt) * 0.45 + (1 - Math.pow(1 - p.lt, 3)) * 0.55;
     p.x = lerp(p.from, p.to, e);
   } else p.x = p.to;
   p.vx = damp(p.vx, (p.x - ox) / dt, 18, dt);
   /* --- vertical: holding the swipe lowers gravity on the way up --- */
+  const wasRiding = p.ride;
+  p.ride = !!track.ride && G.dist > track.ride.s0 - 1.5 && G.dist < track.ride.s1 + 1;
+  if (p.ride !== wasRiding) {
+    audio.play('whoosh', 0, { rate: 0.75, vol: 1.2 });
+    if (p.ride) ui.hint('');
+    else {
+      p.vy = Math.min(p.vy, 0);
+      p.safe = Math.max(p.safe, 0.5);
+      profile.add('cross');
+      coins.add(10, 'Across the ravine');
+    }
+  }
   if (p.fly > 0) {
     p.fly -= dt;
+    if (p.fly <= 0 && !p.ride && track.obs.some((o) => o.type === 'pit' && Math.abs(G.dist + G.speed * 0.25 - o.s) < o.hd + G.speed * 0.3))
+      p.fly = 0.03;
     p.vy = 0;
     p.y = damp(p.y, 3.3 + Math.sin(U.uTime.value * 2.2) * 0.12, 4.5, dt);
     if (p.fly <= 0) {
@@ -210,10 +242,16 @@ export function simulate(dt) {
       p.safe = Math.max(p.safe, 1.6);
       for (const o of track.obs) if (!o.gone && !o.passed && o.s - G.dist > -2 && o.s - G.dist < G.speed * 0.95) shatter(o);
     }
+  } else if (p.ride) {
+    p.vy = p.slide = 0;
+    p.qslide = false;
+    p.y = damp(p.y, 1.1 + Math.sin(U.uTime.value * 2.2) * 0.08, 7, dt);
   } else if (p.y > 0 || p.vy > 0) {
     const apex = Math.abs(p.vy) < 2.2 && p.vy > -2.2 ? 0.72 : 1;
     const fell = p.vy;
-    p.vy -= (p.vy > 0 && p.held ? 23 : p.vy < 0 ? 42 : 38) * lerp(0.76, 1, clamp((G.speed - 14) / 20, 0, 1)) * apex * dt;
+    const slow = lerp(0.76, 1, clamp((G.speed - 14) / 20, 0, 1)),
+      pull = powers.on('feather') && p.vy > -8 ? 27 : (p.vy > 0 && p.held ? 23 : p.vy < 0 ? 42 : 38) * slow;
+    p.vy -= pull * apex * dt;
     p.y += p.vy * dt;
     if (p.y <= 0) {
       stage.nomad.land(-fell);
@@ -242,7 +280,7 @@ export function simulate(dt) {
   collide(prev, dt);
   if (state !== 'playing') return dz;
   /* --- footsteps --- */
-  if (p.y === 0 && p.slide <= 0) {
+  if (p.y === 0 && p.slide <= 0 && !p.ride) {
     const n = Math.floor(stage.nomad.phase / Math.PI + 0.5);
     if (n !== G.foot) {
       G.foot = n;
@@ -263,6 +301,7 @@ export function simulate(dt) {
     ui.levelCard(lv, LEVELS[lv] ? LEVELS[lv].t : 'Faster and denser');
     buzz(25);
   }
+  quests.tick(dt);
   /* --- biome --- */
   const reach = Math.floor(G.run / BIOME_LEN);
   if (reach > G.reach) {
@@ -281,6 +320,10 @@ export function collide(prev, dt) {
       o.passed = true;
       continue;
     }
+    if (o.type === 'pit') {
+      if (!o.passed && !o.ravine && fell(o, prev)) return;
+      continue;
+    }
     let [hd, y0, y1] = HIT[o.type];
     if (o.type === 'swing') y0 = o.yb;
     if (o.type === 'beam') {
@@ -289,6 +332,7 @@ export function collide(prev, dt) {
     }
     if (o.type === 'snap') y1 = o.yt;
     if (o.type === 'topple' && o.a < 0.95) y1 = 9;
+    if (y1 > 2.1 && y0 === 0 && o.type !== 'beam' && powers.on('feather')) y1 = 2.1;
     const a = o.s - hd - 0.22,
       b = o.s + hd + 0.22,
       gx = Math.abs(p.x - o.x) - o.hw - 0.24;
@@ -348,11 +392,11 @@ export function collide(prev, dt) {
       p.lt < 1 &&
       (p.to - p.from) * (p.x - o.x) >= 0 &&
       Math.abs(p.to - o.x) > o.hw + 0.1 &&
-      ['block', 'slider', 'low', 'over', 'drop', 'boulder', 'geyser'].includes(o.type);
+      ['block', 'slider', 'low', 'over', 'drop', 'boulder', 'geyser', 'spire'].includes(o.type);
     if (leaving) {
       o.hit = o.passed = true;
       if (p.safe <= 0) {
-        G.hitThisLevel = true;
+        slip();
         p.stumble = 0.35;
         p.safe = 0.5;
         G.gap -= 8;
@@ -369,7 +413,13 @@ export function collide(prev, dt) {
       continue;
     }
     /* clipping the side of something solid shoves the runner back instead of ending the run */
-    if (o.out && p.laneAge < 0.28 && p.y < 0.3 && ['block', 'low', 'over', 'slider'].includes(o.type) && !(SAVE.tilt && motion.live)) {
+    if (
+      o.out &&
+      p.laneAge < 0.28 &&
+      (p.y < 0.3 || p.ride) &&
+      ['block', 'low', 'over', 'slider', 'spire'].includes(o.type) &&
+      !(SAVE.tilt && motion.live)
+    ) {
       const back = p.prevLane;
       p.prevLane = p.lane;
       p.lane = back;
@@ -377,7 +427,7 @@ export function collide(prev, dt) {
       p.to = (back - 1) * LANE;
       p.lt = 0;
       p.laneAge = 1;
-      G.hitThisLevel = true;
+      slip();
       p.stumble = 0.4;
       p.safe = 0.5;
       G.gap -= 8;
@@ -391,7 +441,7 @@ export function collide(prev, dt) {
     if (p.safe > 0) continue;
     if (o.type === 'spore') {
       G.stamina = Math.max(0, G.stamina - 35);
-      G.hitThisLevel = true;
+      slip();
       p.haze = 3;
       G.chain = 0;
       G.combo = 1;
@@ -400,7 +450,7 @@ export function collide(prev, dt) {
       ui.toast('Spore haze  -35 stamina', 'warn');
       stage.fx.burst(p.x, 1.3, 0, 14, 0xb26bff, 2.5, 0.3, 1, 0);
     } else if (STAGGER[o.type]) {
-      G.hitThisLevel = true;
+      slip();
       p.stumble = 0.55;
       p.safe = 1.1;
       G.gap -= 18;
@@ -437,18 +487,9 @@ export function collide(prev, dt) {
     } else if (powers.absorb()) {
       if (!['geyser', 'beam'].includes(o.type)) shatter(o);
       else o.passed = true;
-    } else if (hero().rise && !G.risen) {
-      G.risen = 1;
-      G.hitThisLevel = true;
+    } else if (secondWind()) {
       if (['geyser', 'beam'].includes(o.type)) o.passed = true;
       else shatter(o);
-      p.safe = 2.6;
-      p.stumble = 0.5;
-      G.gap = Math.max(G.gap, 40);
-      audio.play('relic');
-      buzz(60);
-      ui.toast('Second wind', 'power');
-      stage.fx.burst(p.x, 1, 0, 18, 0xff7fa6, 4, 0.1, 0.9, -1);
     } else {
       go('gameover', o.type);
       return;
@@ -458,11 +499,14 @@ export function collide(prev, dt) {
     if (m.s > d + 1 || m.dead) continue;
     if (m.c && d - m.s < 1.4 && Math.abs(m.x - p.x) < 1.05 && Math.abs(m.y - (p.y + 0.85)) < 1.2) {
       m.dead = true;
-      coins.add(1);
-      goal('coins', 1);
+      coins.add(m.c);
+      goal('coins', m.c);
+      quests.count('coins', m.c);
+      quests.mark('coin');
+      charm.add(m.c);
       audio.play('coin', 0, { rate: 1 + Math.min(0.5, (G.coinRun = d - (G.coinAt || 0) < 9 ? (G.coinRun || 0) + 1 : 0) * 0.035) });
       G.coinAt = d;
-      stage.fx.burst(m.x, m.y, -0.2, 4, 0xffd765, 2.2, 0.045, 0.3, 0);
+      stage.fx.burst(m.x, m.y, -0.2, 4, [0, 0xffd765, 0x6fb8ff, 0xff7a6a][m.c], 2.2, 0.045, 0.3, 0);
       continue;
     }
     if (m.c) continue;
@@ -496,6 +540,56 @@ export function collide(prev, dt) {
     stage.fx.burst(r.x, 1.2, 0, 22, 0xffe2a0, 4, 0.16, 1, -2);
     ui.toast(BIOMES[r.b].shard + '  +1', 'relic');
   }
+}
+/* returns true when the run ended */
+function fell(o, prev) {
+  const d = G.dist,
+    late = Math.min(o.hd * 0.4, 0.45 + G.speed * 0.035),
+    over = Math.abs(p.x - o.x) < o.w - 0.35;
+  if (!o.taught && o.s - o.hd - d < G.speed * 1.1 && o.s > d) {
+    o.taught = 1;
+    ui.teach(o.w > 4 ? 'gap' : 'broken');
+  }
+  if (prev > o.s + o.hd - late) {
+    o.passed = true;
+    if (o.crossed) {
+      profile.add('gap');
+      comboUp(0.5);
+      G.score += 25 * G.combo;
+    }
+    return false;
+  }
+  if (d < o.s - o.hd + late || !over) return false;
+  if (p.y > 0.03 || p.fly > 0) {
+    o.crossed = p.fly <= 0;
+    return false;
+  }
+  if (p.dash > 0 || p.safe > 0 || powers.on('veil')) return false;
+  /* whatever saves a runner from a wall also throws him clear of a hole */
+  const saved = powers.absorb() || secondWind();
+  if (!saved) {
+    go('gameover', 'pit');
+    return true;
+  }
+  p.vy = 12;
+  p.y = 0.05;
+  p.slide = 0;
+  o.passed = true;
+  return false;
+}
+/* Zynep's gift: once in a run, a fall is not the end */
+function secondWind() {
+  if (!hero().rise || G.risen) return false;
+  G.risen = 1;
+  slip();
+  p.safe = 2.6;
+  p.stumble = 0.5;
+  G.gap = Math.max(G.gap, 40);
+  audio.play('relic');
+  buzz(60);
+  ui.toast('Second wind', 'power');
+  stage.fx.burst(p.x, 1, 0, 18, 0xff7fa6, 4, 0.1, 0.9, -1);
+  return true;
 }
 export function smashObstacle(o) {
   goal('smash', 1);

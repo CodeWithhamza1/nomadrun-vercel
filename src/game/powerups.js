@@ -2,6 +2,7 @@ import { audio } from '../audio/audio.js';
 import { LANE } from '../core/constants.js';
 import { buzz, clamp, pick, rand } from '../core/helpers.js';
 import { SAVE, persist } from '../core/save.js';
+import { BIOMES, biomeAt } from '../data/biomes.js';
 import { hero } from '../data/heroes.js';
 import { baseSpeed } from '../data/levels.js';
 import { POWERS, powerOf } from '../data/powers.js';
@@ -9,8 +10,11 @@ import { gearFx } from './gear-effects.js';
 import { warden } from './jinn.js';
 import { blade } from './khanjar.js';
 import { give, shatter } from './obstacles.js';
+import { quests } from './quests.js';
+import { charm } from './charm.js';
 import { G, go, p, state } from './state.js';
 import { track } from './track.js';
+import { train } from './train.js';
 import { profile } from '../player/profile.js';
 import { stage } from '../render/stage.js';
 import { ui } from '../ui/ui.js';
@@ -35,17 +39,18 @@ export const coins = {
 /* --- continue from the game-over point --- */
 export const revive = {
   get cost() {
-    return 50 * Math.pow(2, Math.min(8, G.revives || 0));
+    return Math.round((50 * Math.pow(2, Math.min(8, G.revives || 0)) * (1 - 0.1 * train('grit'))) / 5) * 5;
   },
   use() {
     if (state !== 'gameover' || G.dead < 0.6 || !coins.spend(this.cost)) return false;
     G.revives++;
     profile.add('continues');
+    quests.mark('continue');
     /* a clean stretch to land on, a head start on the storm, and a few safe seconds */
     for (let i = track.obs.length - 1; i >= 0; i--) {
       const o = track.obs[i],
         d = o.s - G.dist;
-      if (d > -14 && d < 26 + baseSpeed(G.run) * 1.4) {
+      if (o.type === 'pit' ? !o.ravine && Math.abs(d) < o.hd + 12 + baseSpeed(G.run) : d > -14 && d < 26 + baseSpeed(G.run) * 1.4) {
         give(o.mesh);
         track.obs.splice(i, 1);
       }
@@ -108,6 +113,7 @@ export const powers = {
     p.shield = hero().guard ? 1 : 0;
     p.fly = 0;
     p.air = 0;
+    p.twins = 0;
   },
   on(k) {
     return (this.live[k] || 0) > 0;
@@ -125,11 +131,12 @@ export const powers = {
     ui.toast(SAVE.focus ? q.name : q.name + '\n' + q.tip, 'power');
     profile.add('power');
     profile.tally('powers', k);
+    quests.mark('power');
     this.fire(k);
   },
   fire(k) {
     const q = powerOf(k),
-      sec = q.sec * (hero().last || 1);
+      sec = q.sec * (hero().last || 1) * (1 + 0.1 * train('long'));
     audio.play('powerUse');
     buzz(30);
     if (sec) {
@@ -151,6 +158,15 @@ export const powers = {
         });
       audio.play('whoosh', 0, { rate: 0.7, vol: 1.4 });
     }
+    if (k === 'rush') {
+      p.fly = this.live.rush;
+      p.slide = 0;
+      p.vy = 0;
+      p.safe = Math.max(p.safe, 0.5);
+      audio.play('dash');
+    }
+    if (k === 'mirage') p.twins = 2;
+    if (k === 'chest') this.open();
     if (k === 'gust') {
       G.gap = Math.min(100, G.gap + 40);
       G.stamina = 100;
@@ -163,7 +179,7 @@ export const powers = {
       audio.play('horn');
       audio.play('smash');
       for (const o of track.obs)
-        if (!o.gone && !o.passed && o.s - G.dist > 1 && o.s - G.dist < Math.max(48, G.speed * 1.9)) {
+        if (o.type !== 'pit' && !o.gone && !o.passed && o.s - G.dist > 1 && o.s - G.dist < Math.max(48, G.speed * 1.9)) {
           if (['beam', 'twister', 'geyser', 'spore'].includes(o.type)) o.passed = o.gone = true;
           else shatter(o);
         }
@@ -175,7 +191,7 @@ export const powers = {
   },
   /* a hit was about to land: does a shield take it? */
   absorb() {
-    if (!p.shield) return false;
+    if (!p.shield) return this.twin();
     p.shield = 0;
     this.live.shield = 0;
     this.guardT = 0;
@@ -187,11 +203,50 @@ export const powers = {
     stage.fx.burst(p.x, 1.2, 0, 26, 0xffc93f, 5, 0.12, 0.8, -3);
     return true;
   },
+  /* a twin steps in front */
+  twin() {
+    if (!p.twins || !this.on('mirage')) return false;
+    if (!--p.twins) this.live.mirage = 0;
+    p.safe = Math.max(p.safe, 1.3);
+    stage.shake = Math.max(stage.shake, 0.4);
+    audio.play('shieldBreak');
+    buzz(40);
+    ui.toast(p.twins ? 'A twin took it, one left' : 'The last twin took it', 'warn');
+    stage.fx.burst(p.x, 1.1, 0, 22, 0x8fd8ff, 4, 0.1, 0.8, 0);
+    return true;
+  },
+  /* caravan chest: one of five surprises */
+  open() {
+    const r = Math.random(),
+      say = (t) => ui.toast(t, 'relic');
+    audio.play('relic');
+    if (r < 0.4) {
+      const n = Math.min(60, 20 + G.level * 2);
+      coins.add(n, 'Chest');
+    } else if (r < 0.6) {
+      G.score += 200 * G.level;
+      say('Chest  +' + 200 * G.level + ' score');
+    } else if (r < 0.78) {
+      charm.add(charm.need);
+      say('Chest  talisman charged');
+    } else if (r < 0.9) {
+      G.gap = 100;
+      G.stamina = 100;
+      say('Chest  the storm falls back');
+    } else {
+      const b = biomeAt(G.run);
+      SAVE.shards[b]++;
+      G.relics++;
+      profile.add('relics');
+      say('Chest  ' + BIOMES[b].shard);
+    }
+  },
   tick(dt) {
     for (const k in this.live)
       if (this.live[k] > 0 && (this.live[k] -= dt) <= 0) {
         this.live[k] = 0;
         if (k === 'shield' && p.shield === 2) p.shield = 0;
+        if (k === 'mirage') p.twins = 0;
         if (k === 'veil') p.safe = Math.max(p.safe, 0.8);
         audio.play('powerEnd');
       }
@@ -213,6 +268,16 @@ export const powers = {
           0.2
         );
     }
+    /* golden touch: whatever stands in the way becomes a handful of coins just before it matters */
+    if (this.on('gold'))
+      for (const o of track.obs) {
+        const d = o.s - G.dist;
+        if (o.type === 'pit' || o.gone || o.passed || d < 0 || d > G.speed * 0.6 + 4 || Math.abs(o.x - p.x) > o.hw + 0.4) continue;
+        if (['geyser', 'beam', 'spore', 'twister'].includes(o.type)) o.passed = o.gone = true;
+        else shatter(o);
+        stage.fx.burst(p.x, 1.1, -d, 16, 0xffd21f, 4, 0.1, 0.7, -2);
+        for (let i = 0; i < 4; i++) track.motes.push({ s: o.s + (i - 1) * 1.6, x: p.x, y: p.y + 0.85, c: 1 });
+      }
     /* war drum: one beat every .8 s breaks the nearest thing standing in the runner's way */
     if (this.on('drum') && (this.beat = (this.beat || 0) - dt) <= 0) {
       this.beat = 0.8;
@@ -221,6 +286,7 @@ export const powers = {
       for (const o of track.obs) {
         const d = o.s - G.dist;
         if (
+          o.type !== 'pit' &&
           !o.gone &&
           !o.passed &&
           d > 1.5 &&
@@ -245,12 +311,13 @@ export const powers = {
       ui.toast('Shield ready', 'near');
     }
     /* coins and motes drift to the runner */
-    const R = this.on('magnet') ? 9 : h.pull || 0;
+    const mag = this.on('magnet') || this.on('rush'),
+      R = mag ? 9 : h.pull || 0;
     if (R)
       for (const m of track.motes) {
         const dz = m.s - G.dist;
-        if (m.dead || dz > (this.on('magnet') ? 36 : 20) || dz < -1 || Math.abs(m.x - p.x) > R || (!this.on('magnet') && m.y > 3)) continue;
-        const k = 1 - Math.exp(-(this.on('magnet') ? 9 : 7) * dt);
+        if (m.dead || dz > (mag ? 36 : 20) || dz < -1 || Math.abs(m.x - p.x) > R || (!mag && m.y > 3)) continue;
+        const k = 1 - Math.exp(-(mag ? 9 : 7) * dt);
         m.x += (p.x - m.x) * k;
         m.y += (p.y + 0.9 - m.y) * k;
         m.s -= Math.max(0, dz) * k * 0.5;

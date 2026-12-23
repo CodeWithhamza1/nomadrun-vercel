@@ -114,10 +114,13 @@ export function buildGround() {
   g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array((P.length / 3) * 2), 2));
   g.setIndex(idx);
   const t = TEX.salt;
-  /* two builds of the ground shader: a light one, and one that weaves two biomes together near a border */
-  groundMats = [0, 1].map((blend) => {
+  /* four builds of the ground shader: plain, weaving two biomes near a border, and both again with holes cut out.
+     Cutting costs speed on phones, so it is only used while a hole is in view */
+  groundMats = [0, 1, 2, 3].map((i) => {
+    const blend = i & 1,
+      holes = i > 1;
     const gm = new THREE.MeshStandardMaterial({ map: t.map, normalMap: t.normal, roughnessMap: t.orm, roughness: 1, metalness: 0 });
-    gm.defines = Object.assign(gm.defines || {}, { DETAIL: 2 }, blend ? { BLEND: 1 } : {});
+    gm.defines = Object.assign(gm.defines || {}, { DETAIL: 2 }, blend ? { BLEND: 1 } : {}, holes ? { HOLES: 1 } : {});
     gm.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, U);
       s.vertexShader = s.vertexShader
@@ -143,6 +146,9 @@ export function buildGround() {
           '#include <common>',
           `#include <common>
       uniform float uCalm; uniform sampler2D uMapB,uNrmB,uOrmB; uniform vec3 uPathB,uStrCB,uDustB; uniform vec2 uRipB; uniform float uTime,uIce,uLavaA,uLavaB,uWatA,uWatB; uniform vec3 uGlowA,uGlowB,uPath,uStrC; uniform sampler2D uNoise,uStrata,uGrit,uGritN; uniform float uWet,uWind,uDet; uniform vec2 uRip; uniform vec3 uDustC; varying vec2 vG; varying vec2 vT; varying float vSl,vBm; ${CINE_GLSL}
+#ifdef HOLES
+uniform vec4 uPits[4];
+#endif
 #ifdef BLEND
 #define MIX2(a,b) mix(a,b,mx)
 #else
@@ -155,6 +161,9 @@ export function buildGround() {
         .replace(
           '#include <map_fragment>',
           `
+        #ifdef HOLES
+        { float rag=(texture2D(uGrit,vG*0.5).g-0.5)*0.35; for(int i=0;i<4;i++){ vec4 q=uPits[i]; float ds=abs(mod(vG.y*8.0-q.x+256.0,512.0)-256.0); if(ds<q.y+rag*0.6&&abs(vT.x-q.z)<q.w+rag) discard; } }
+        #endif
         vec3 nz=texture2D(uNoise,vG*0.0625).rgb;
         #ifdef BLEND
         /* the new land arrives in patches that grow and join up, not as a line */

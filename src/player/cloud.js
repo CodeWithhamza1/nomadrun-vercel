@@ -298,6 +298,7 @@ export const cloud = {
     this.store();
     const clear = blank();
     for (const k of ['coins', 'shards', ...OWNED, ...WORN, ...BEST]) SAVE[k] = clear[k];
+    for (const k of ['charm', 'tickets', 'quest', 'daily', 'week']) SAVE[k] = copy(DEFAULTS[k]);
     profile.data = profile.shape(null);
     persist();
     profile.write();

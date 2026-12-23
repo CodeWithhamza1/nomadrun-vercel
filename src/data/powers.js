@@ -1,4 +1,10 @@
 export const ICON = {
+  rush: 'M8 22c9 0 15 5 19 12l3-9 3 9c4-7 10-12 19-12-3 10-9 17-17 19l-5 9-5-9C17 39 11 32 8 22z',
+  mirage:
+    'M23 12a5 5 0 1 0 0 10a5 5 0 1 0 0-10zM15 48c0-14 3-22 8-22s8 8 8 22zM40 17a4 4 0 1 0 0 8a4 4 0 1 0 0-8zM35 48c1-12 2-19 5-19 4 0 6 8 6 19z',
+  feather: 'M45 10c-16 1-27 9-28 24l-5 14 4 1 4-11c14 0 24-9 25-28zM21 36L38 18',
+  gold: 'M13 34v-9a3 3 0 0 1 6 0v-9a3 3 0 0 1 6 0v-3a3 3 0 0 1 6 0v3a3 3 0 0 1 6 0v18l5-5a3 3 0 0 1 5 4L37 47H20zM45 9l2 5 5 2-5 2-2 5-2-5-5-2 5-2z',
+  chest: 'M10 27c0-9 6-14 20-14s20 5 20 14zM10 30h16v6h8v-6h16v18H10zM28 27h4v6h-4z',
   magnet: 'M16 13v19a14 14 0 0 0 28 0V13h-9v19a5 5 0 0 1-10 0V13zM16 13h9v6h-9zM35 13h9v6h-9z',
   shield: 'M30 9l18 6v15c0 11-8 17-18 21-10-4-18-10-18-21V15z',
   carpet: 'M7 33c8-9 14 3 23-3s15-4 23 1l-4 11c-8-5-12 3-20 2s-13 2-19-2zM9 45l-3 5M17 46l-2 5M44 43l3 5M36 45l2 5',
@@ -20,6 +26,11 @@ export const POWERS = [
   { k: 'gust', name: 'Storm breaker', tip: 'Throws the storm back', sec: 0, col: 0x8fe0c8, w: 0.9 },
   { k: 'fire', name: 'Fire khanjar', tip: 'Daggers burn and recharge fast', sec: 9, col: 0xff6a1f, w: 0.9 },
   { k: 'horn', name: 'Thunder horn', tip: 'Shatters the road ahead', sec: 0, col: 0xf4e7c6, w: 0.8 },
+  { k: 'rush', name: 'Simurgh rush', tip: 'Fly through everything at full speed', sec: 5, col: 0xff8a3a, w: 0.55 },
+  { k: 'mirage', name: 'Mirage twins', tip: 'Two twins, each takes one hit', sec: 30, col: 0x8fd8ff, w: 0.9 },
+  { k: 'feather', name: 'Roc feather', tip: 'Jump over walls', sec: 10, col: 0xbfe88a, w: 0.8 },
+  { k: 'gold', name: 'Golden touch', tip: 'What blocks you turns to coins', sec: 8, col: 0xffd21f, w: 0.7 },
+  { k: 'chest', name: 'Caravan chest', tip: 'A surprise inside', sec: 0, col: 0xe0a060, w: 0.7 },
   /* signature powers: only their own hero ever finds these */
   { k: 'veil', name: 'Rose veil', tip: 'Pass through anything', sec: 7, col: 0xff7fa6, w: 2.6, only: 1 },
   { k: 'drum', name: 'War drum', tip: 'Every beat breaks what is ahead', sec: 8, col: 0xe8973a, w: 2.6, only: 1 }

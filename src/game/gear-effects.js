@@ -6,8 +6,10 @@ import { hero } from '../data/heroes.js';
 import { ICON, POWERS } from '../data/powers.js';
 import { OBMAT } from './obstacles.js';
 import { powers } from './powerups.js';
+import { simurgh } from './simurgh.js';
 import { G, p, state } from './state.js';
 import { track } from './track.js';
+import { twins } from './twins.js';
 import { M4, cone, cyl, lathe, merge, part } from '../render/geometry.js';
 import { patch, stdMat } from '../render/shaders.js';
 import { U, stage } from '../render/stage.js';
@@ -72,6 +74,7 @@ export function buildGear() {
     ao: 0
   });
   coinMesh = new THREE.InstancedMesh(merge([disc(1), disc(-1), part(rimG, 0xffc64a, M4(0, 0, 0, Math.PI / 2), 0.15)]), cm, 110);
+  for (let i = 0; i < 110; i++) coinMesh.setColorAt(i, new THREE.Color(1, 1, 1));
   coinMesh.frustumCulled = false;
   coinMesh.count = 0;
   stage.scene.add(coinMesh);
@@ -98,7 +101,7 @@ export function buildGear() {
     x.stroke(P);
     x.fillStyle = '#fffaf0';
     x.fill(P);
-    if (['carpet', 'horn', 'drum'].includes(q.k)) {
+    if (['carpet', 'horn', 'drum', 'feather'].includes(q.k)) {
       x.lineWidth = 3;
       x.strokeStyle = '#fffaf0';
       x.stroke(P);
@@ -321,6 +324,8 @@ export function buildGear() {
   stage.scene.add(falcon);
   falcon.position.set(1, 2.4, 0.5);
   gearFx.build();
+  simurgh.build();
+  twins.build();
 }
 /* One look for each power. Everything is prebuilt and only switched on, so a pick-up costs nothing at the moment it happens. */
 export const gearFx = {
@@ -534,7 +539,7 @@ export const gearFx = {
   calm(dt, on, L, show, blink, x, y, t) {
     for (const m of [this.magnet, this.flame, this.gust, this.plates, this.dial, ...this.hands, this.crown, this.knives, this.pillar])
       m.visible = false;
-    const act = on ? POWERS.filter((q) => L[q.k] > 0 && q.k !== 'shield' && q.k !== 'carpet') : [];
+    const act = on ? POWERS.filter((q) => L[q.k] > 0 && !['shield', 'carpet', 'rush', 'mirage'].includes(q.k)) : [];
     this.discs.forEach((d, i) => {
       const q = act[i];
       if (!show(d, !!q)) return;
@@ -686,11 +691,16 @@ export function updateGear(dt) {
     D.halo.material.opacity = 0.45 + Math.sin(t * 5) * 0.15;
     if (z > 9) track.item = null;
   }
-  const fly = p.fly > 0 && state !== 'menu';
+  simurgh.update(dt);
+  twins.update();
+  /* at the edge of a ravine the carpet is already waiting */
+  const wait = track.ride && G.dist < track.ride.s0 && track.ride.s0 - G.dist < 90,
+    fly = ((p.fly > 0 && !powers.on('rush')) || p.ride || wait) && state !== 'menu';
   carpet.visible = fly || carpet.scale.x > 0.06;
   const cs = damp(carpet.scale.x, fly ? 1 : 0.001, fly ? 9 : 14, dt);
   carpet.scale.setScalar(Math.max(0.001, cs));
-  carpet.position.set(p.x, Math.max(0.1, p.y - 0.05), -0.05);
+  if (wait && !(p.fly > 0)) carpet.position.set(p.x, 0.85, G.dist - track.ride.s0 - 1.2);
+  else carpet.position.set(p.x, Math.max(0.1, p.y - 0.05), -0.05);
   carpet.rotation.set(Math.sin(t * 2) * 0.04, 0, -clamp(p.vx * 0.05, -0.4, 0.4));
   const sh = p.shield && state !== 'menu' && state !== 'gameover',
     u = guardMesh.material.uniforms.uA;

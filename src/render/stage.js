@@ -25,6 +25,8 @@ export const stage = {
   shake: 0,
   flash: 0,
   nextFlash: 3,
+  pits: 0,
+  rain: null,
   last: 0
 };
 
@@ -73,6 +75,9 @@ export const U = {
   uWind: { value: 0 },
   uMapB: { value: null },
   uNrmB: { value: null },
-  uOrmB: { value: null }
+  uOrmB: { value: null },
+  uDim: { value: 1 },
+  /* holes in the road: track distance (mod 512), half length, centre x, half width */
+  uPits: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, -1, 0, 0)) }
 };
 export const _white = new THREE.Color(1, 1, 1);
