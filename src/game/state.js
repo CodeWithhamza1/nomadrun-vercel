@@ -1,0 +1,174 @@
+import { audio } from '../audio/audio.js';
+import { buzz } from '../core/helpers.js';
+import { SAVE, persist } from '../core/save.js';
+import { warden } from './jinn.js';
+import { blade } from './khanjar.js';
+import { powers } from './powerups.js';
+import { setGoal } from './rules.js';
+import { track } from './track.js';
+import { motion } from '../input/motion.js';
+import { profile } from '../player/profile.js';
+import { stage } from '../render/stage.js';
+import { ui } from '../ui/ui.js';
+import { look, setBiome } from '../world/look.js';
+
+export const FLOW = {
+  menu: ['calibrating'],
+  calibrating: ['playing', 'menu'],
+  playing: ['paused', 'gameover'],
+  paused: ['playing', 'calibrating', 'menu'],
+  gameover: ['calibrating', 'menu', 'playing']
+};
+export let state = 'menu';
+export const p = {};
+// player
+export const G = { dist: 0, start: 0, score: 0, run: 0 };
+// run
+export function resetPlayer() {
+  Object.assign(p, {
+    lane: 1,
+    x: 0,
+    from: 0,
+    to: 0,
+    lt: 1,
+    laneAge: 9,
+    prevX: 0,
+    prevLane: 1,
+    y: 0,
+    vy: 0,
+    vx: 0,
+    slide: 0,
+    slideAge: 9,
+    jumpAge: 9,
+    held: false,
+    buffer: 0,
+    sprint: false,
+    dash: 0,
+    cool: 0,
+    stumble: 0,
+    safe: 0,
+    chill: 0,
+    haze: 0,
+    fly: 0,
+    shield: 0,
+    air: 0
+  });
+}
+export function resetRun() {
+  resetPlayer();
+  Object.assign(G, {
+    start: G.dist + 16.2,
+    run: 0,
+    score: 0,
+    combo: 1,
+    comboT: 0,
+    chain: 0,
+    stamina: 100,
+    winded: 0,
+    gap: 60,
+    order: [
+      0,
+      ...[1, 2, 3, 4, 5, 6]
+        .map((v) => [Math.random(), v])
+        .sort((a, c) => a[0] - c[0])
+        .map((v) => v[1])
+    ],
+    coins: 0,
+    revives: 0,
+    risen: 0,
+    level: 1,
+    kick: 0,
+    fallDir: -1,
+    dashes: 0,
+    speed: 9,
+    reach: 0,
+    relics: 0,
+    cause: '',
+    dead: 0,
+    near: 0,
+    slow: 1
+  });
+  track.clear(G.dist + 48);
+  G.goals = 0;
+  setGoal(1);
+}
+export function go(next, data) {
+  if (!FLOW[state].includes(next)) return false;
+  const from = state;
+  state = next;
+  if (from === 'gameover') {
+    stage.nomad.pose.fall = 0;
+    stage.nomad.tumble = 0;
+    stage.nomad.cloak.fresh = stage.nomad.scarf.fresh = true;
+  }
+  if (from === 'paused' && (next === 'calibrating' || next === 'menu')) profile.bank('quit');
+  if (next === 'calibrating' || next === 'menu') profile.begin();
+  if (next === 'calibrating') {
+    document.body.classList.remove('nrsw-cine');
+    if (from !== 'menu') ui.wipe();
+    audio.ambient(0);
+    resetRun();
+    setBiome(0, from !== 'menu');
+    G.calib = 0;
+    G.samples = [];
+    G.beep = 0;
+    stage.camT = from === 'menu' ? 0 : 0.55;
+  }
+  if (next === 'playing') {
+    if (from === 'paused' || from === 'gameover') G.slow = 0.15;
+    else audio.play('go');
+  }
+  if (next === 'paused') {
+    audio.duck(true);
+  }
+  if (from === 'paused') audio.duck(next === 'playing' && p.dash > 0);
+  if (next === 'menu') {
+    ui.wipe();
+    audio.ambient(0);
+    resetRun();
+    setBiome(0, true);
+    track.clear(1e12);
+    stage.camT = 0;
+  }
+  if (next === 'gameover') endRun(data);
+  if (next === 'calibrating' || next === 'menu') {
+    warden.reset();
+    blade.reset();
+    powers.reset();
+  }
+  ui.show(state);
+  return true;
+}
+export function endRun(cause) {
+  G.endCause = cause;
+  G.cause = cause;
+  G.dead = 0;
+  const s = Math.floor(G.score),
+    d = Math.floor(G.run);
+  G.newBest = s > SAVE.best;
+  SAVE.best = Math.max(SAVE.best, s);
+  SAVE.bestDist = Math.max(SAVE.bestDist, d);
+  SAVE.bestLevel = Math.max(SAVE.bestLevel, G.level);
+  profile.run.s.score += Math.max(0, s - (profile.run.sc || 0));
+  profile.run.sc = s;
+  persist();
+  profile.bank(cause);
+  /* trips throw the runner forward, solid hits throw them back */
+  G.fallDir = cause === 'low' || cause === 'topple' ? -1 : 1;
+  if (cause !== 'storm') {
+    p.vy = cause === 'low' ? 4 : 5.2;
+    p.y = Math.max(p.y, 0.04);
+    G.speed *= G.fallDir < 0 ? 0.55 : -0.28;
+  }
+  audio.play('crash');
+  audio.duck(false);
+  stage.shake = 1;
+  p.dash = 0;
+  if (cause !== 'storm') stage.fx.burst(p.x, 1, -0.3, 26, look.dust, 5, 0.22, 0.9);
+  buzz(90);
+}
+/* reconnect sensors inside the Run tap (iOS only allows it there), then start */
+export async function start() {
+  if ((SAVE.tilt || SAVE.motion) && motion.status !== 'on' && motion.status !== 'waiting') await motion.enable();
+  if (state === 'menu') go('calibrating');
+}

@@ -1,0 +1,36 @@
+.nrsw-cloak {
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  grid-template-rows: auto auto;
+  column-gap: 14px;
+  width: 100%;
+  border: 2px solid transparent;
+  border-radius: 5px;
+  background: #272b5f;
+  padding: 8px;
+  margin-top: 8px;
+  text-align: left;
+  cursor: pointer;
+}
+.nrsw-cloak[data-worn='true'] {
+  border-color: #ffcf5e;
+}
+.nrsw-cloak:disabled {
+  cursor: default;
+  color: #bdb6d8;
+}
+.nrsw-swatch {
+  grid-row: 1/3;
+  width: 44px;
+  height: 54px;
+  border-radius: 3px 3px 8px 8px;
+}
+.nrsw-cloakname {
+  font-weight: 600;
+  font-size: 21px;
+  align-self: end;
+}
+.nrsw-cloakcost {
+  font-size: 16px;
+  color: #cfc8e4;
+}

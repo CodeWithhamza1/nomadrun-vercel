@@ -1,0 +1,122 @@
+import * as THREE from 'three';
+import { REDUCED } from '../core/device.js';
+import { damp, lerp, rand } from '../core/helpers.js';
+import { gfx } from '../core/quality.js';
+import { SAVE } from '../core/save.js';
+import { U, stage } from '../render/stage.js';
+import { updateLife } from './life.js';
+import { look, syncZone } from './look.js';
+import { CELL, _v, updateScenery } from './scenery.js';
+import { groundMesh, silMeshes, zone } from './terrain.js';
+import { BOX, updateCards } from './weather.js';
+
+export function buildLights() {
+  stage.hemi = new THREE.HemisphereLight(0xffffff, 0x888888, 1);
+  stage.scene.add(stage.hemi);
+  stage.sun = new THREE.DirectionalLight(0xffffff, 2);
+  stage.sun.castShadow = true;
+  stage.sun.shadow.mapSize.set(1024, 1024);
+  const c = stage.sun.shadow.camera;
+  c.left = -24;
+  c.right = 24;
+  c.top = 26;
+  c.bottom = -10;
+  c.near = 1;
+  c.far = 170;
+  stage.sun.shadow.bias = -0.0006;
+  stage.sun.shadow.normalBias = 0.05;
+  stage.sun.shadow.radius = 3;
+  stage.scene.add(stage.sun, stage.sun.target);
+  stage.fill = new THREE.DirectionalLight(0xfff4ea, 0.55);
+  stage.fill.position.set(2, 5, 9);
+  stage.scene.add(stage.fill);
+}
+export let heading = 0,
+  gust = 0,
+  gustT = 18;
+export function updateWorld(dt, dist, dz, fogMul, stormK) {
+  U.uCalm.value = SAVE.focus ? 0.36 : 1;
+  syncZone(dist);
+  const wt = (b) => (b === zone.a ? 1 - zone.t : 0) + (b === zone.b ? zone.t : 0);
+  /* weather gusts: a surge that thickens the fog every ~25-40 s */
+  gustT -= dt;
+  if (gustT < -7) gustT = rand(22, 38);
+  gust = damp(gust, gustT < 0 ? 1 : 0, 1.1, dt);
+  stage.scene.fog.color.copy(look.haze);
+  stage.scene.fog.density = U.uFogD.value = (look.fog * (1 + gust * 0.75) * fogMul) / gfx().view;
+  U.uSunW.value.copy(look.dir);
+  U.uSunC.value.copy(look.sun).multiplyScalar(look.glare);
+  U.uTopC.value.copy(look.sky);
+  U.uHazeC.value.copy(look.haze);
+  U.uRim.value.copy(look.rim);
+  U.uWet.value = look.wet * U.uRefK.value;
+  U.uWind.value = 1 + gust * 2;
+  updateCards(dt, dist);
+  const s = stage.sky.material.uniforms;
+  s.uTop.value.copy(look.sky);
+  s.uHaze.value.copy(look.haze);
+  s.uSun.value.copy(U.uSunC.value);
+  s.uDir.value.copy(look.dir);
+  s.uCloud.value.copy(look.cloud);
+  s.uP.value.set(
+    look.clouds,
+    look.stars,
+    look.aurora,
+    lerp(U.uLavaA.value * (1 - U.uWatA.value), U.uLavaB.value * (1 - U.uWatB.value), zone.t)
+  );
+  stage.hemi.color.copy(look.hemiS);
+  stage.hemi.groundColor.copy(look.hemiG);
+  stage.hemi.intensity = look.hemiI * (1 + (REDUCED ? 0 : stage.flash * stage.flash * 1.6 * wt(6)));
+  stage.sun.color.copy(look.sun);
+  stage.sun.intensity = look.sunI;
+  stage.sun.position
+    .copy(look.dir)
+    .multiplyScalar(90)
+    .add(_v.set(0, 0, -20));
+  stage.sun.target.position.set(0, 0, -20);
+  U.uRefl.value.copy(look.refl);
+  U.uIce.value = look.ice;
+  /* winding road */
+  const cx = (Math.sin(dist * 0.0061) * 0.62 + Math.sin(dist * 0.0137 + 2) * 0.38) * 0.0021;
+  U.uBend.value.set(cx, -0.00062 + Math.sin(dist * 0.0043) * 0.00034);
+  heading += cx * dz * 1.6;
+  s.uHead.value = heading;
+  const base = Math.floor(dist / CELL) * CELL;
+  U.uBase.value = base;
+  U.uUvS.value = (base / 8) % 64;
+  groundMesh.position.z = dist - base;
+  for (const m of silMeshes) {
+    const d = m.userData,
+      a = wt(d.b);
+    m.visible = a > 0.002;
+    m.material.uniforms.uA.value = a;
+    m.material.uniforms.uO.value = heading * (d.l ? 0.5 : 0.28);
+    m.material.uniforms.uHaze.value.copy(look.haze);
+  }
+  updateScenery(dist);
+  stage.weather.forEach((m, b) => {
+    const a = wt(b),
+      w = m.userData,
+      o = m.material.uniforms.uOff.value;
+    m.visible = a > 0.01;
+    m.material.uniforms.uA.value = w.a * a * (0.7 + gust * 0.5) * (SAVE.focus ? 0.6 : 1);
+    const g = 1 + gust * 1.6;
+    o.x = (o.x + w.vel[0] * g * dt) % BOX.x;
+    o.y = (((o.y + w.vel[1] * g * dt) % BOX.y) + BOX.y) % BOX.y;
+    o.z = (o.z + w.vel[2] * g * dt + dz) % BOX.z;
+  });
+  const wo = stage.wisps.material.uniforms;
+  wo.uA.value = stormK * 0.55;
+  stage.wisps.visible = stormK > 0.02;
+  wo.uC.value.copy(look.haze).multiplyScalar(0.35);
+  wo.uOff.value.z = (((wo.uOff.value.z - 20 * dt) % BOX.z) + BOX.z) % BOX.z;
+  wo.uOff.value.x = (wo.uOff.value.x + 5 * dt) % BOX.x;
+  stage.stormWall.material.uniforms.uC.value.copy(look.haze).multiplyScalar(0.55);
+  updateLife(wt);
+  /* the storm closes in from both sides as it gains */
+  for (const m of stage.stormSides) {
+    m.visible = stormK > 0.03;
+    m.material.uniforms.uK.value = Math.min(1, stormK * 1.25);
+    m.position.set(m.userData.k * lerp(34, 7.2, Math.pow(stormK, 0.8)), 13, -42);
+  }
+}

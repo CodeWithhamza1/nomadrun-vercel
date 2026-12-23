@@ -1,0 +1,376 @@
+import './styles/index.css';
+import * as THREE from 'three';
+import { audio } from './audio/audio.js';
+import { REDUCED, TOUCH } from './core/device.js';
+import { $, clamp, damp, rand } from './core/helpers.js';
+import { SAVE, persist } from './core/save.js';
+import { NB } from './data/biomes.js';
+import { SKINS } from './data/cloaks.js';
+import { HEROES, OUTFITS } from './data/heroes.js';
+import { GOALS, levelOf, levelSpeed } from './data/levels.js';
+import { POWERS } from './data/powers.js';
+import { debris } from './game/debris.js';
+import { buildGear, carpet, coinMesh, falcon, gearFx, guardMesh, iconTex, pick3d, updateGear } from './game/gear-effects.js';
+import { mind } from './game/jinn-mind.js';
+import { warden } from './game/jinn.js';
+import { blade } from './game/khanjar.js';
+import { Nomad } from './game/nomad.js';
+import { buildTrack } from './game/obstacles.js';
+import { coins, powers, revive } from './game/powerups.js';
+import { act, simulate } from './game/rules.js';
+import { G, go, p, resetRun, state } from './game/state.js';
+import { HIT, track } from './game/track.js';
+import { input } from './input/controls.js';
+import { motion } from './input/motion.js';
+import { session } from './account/session.js';
+import { cloud } from './player/cloud.js';
+import { BADGES, profile } from './player/profile.js';
+import { Burst } from './render/burst.js';
+import { resize, updateCamera } from './render/camera.js';
+import { pace, perf } from './render/performance.js';
+import { post } from './render/post.js';
+import { U, stage } from './render/stage.js';
+import { TEX, TEX_JOBS, buildSurface } from './render/textures.js';
+import { app } from './ui/install.js';
+import { ui } from './ui/index.js';
+import { buildLife, flock, jellies } from './world/life.js';
+import { biome, look, setBiome, syncZone } from './world/look.js';
+import { buildScenery } from './world/scenery.js';
+import { buildSilhouettes, buildSky } from './world/sky.js';
+import { buildGround, groundMats, groundMesh, scenery, silMeshes, zone } from './world/terrain.js';
+import { WEATHER, buildStorm, cardMesh, particleMesh } from './world/weather.js';
+import { buildLights, updateWorld } from './world/world.js';
+
+export function update(dt) {
+  if (state === 'paused') {
+    updateCamera(dt);
+    return;
+  }
+  if (G.slow < 1 && state === 'playing') G.slow = Math.min(1, G.slow + dt * 1.1);
+  const real = dt;
+  if (state === 'playing') dt *= G.slow * (powers.on('slow') ? 0.58 : 1);
+  U.uTime.value += dt;
+  let dz = 0;
+  if (state === 'menu') {
+    dz = 8.5 * dt;
+    G.dist += dz;
+    G.speed = 8.5;
+  } else if (state === 'calibrating') {
+    dz = 9 * dt;
+    G.dist += dz;
+    G.run = 0;
+    G.speed = 9;
+    G.calib += dt;
+    track.spawn(G.dist, G.start);
+    const b = Math.floor(G.calib / 0.55);
+    if (b > G.beep && b < 4) {
+      G.beep = b;
+      audio.play('ready');
+    }
+    const tilt = SAVE.tilt && motion.live;
+    if (tilt && G.calib > 0.5) G.samples.push(motion.angle);
+    ui.set('nrsw-calmsg', tilt ? 'Hold steady' : 'Get ready');
+    if (G.calib > 1.8) {
+      if (G.samples.length) {
+        SAVE.neutral = G.samples.reduce((a, c) => a + c, 0) / G.samples.length;
+        persist();
+      }
+      go('playing');
+    }
+  } else if (state === 'playing') {
+    input.poll();
+    dz = simulate(dt);
+  } else if (state === 'gameover') {
+    const was = G.dead;
+    G.dead += dt;
+    if (!REDUCED && G.cause !== 'storm' && G.dead < 0.9) dt *= 0.5;
+    G.speed = damp(G.speed, 0, G.cause === 'storm' ? 1.4 : 2.6, dt);
+    dz = G.speed * dt;
+    G.dist += dz;
+    if (p.y > 0 || p.vy > 0) {
+      p.vy -= 24 * dt;
+      p.y += p.vy * dt;
+      if (p.y <= 0) {
+        p.y = 0;
+        p.vy = p.vy < -3 ? -p.vy * 0.32 : 0;
+        if (p.vy > 0) {
+          audio.play('thud');
+          stage.shake = Math.max(stage.shake, 0.3);
+          stage.fx.burst(p.x, 0.1, 0, 6, look.dust, 2, 0.25, 0.6, -2);
+        }
+      }
+    }
+    p.vx = damp(p.vx, 0, 8, dt);
+    p.slide = 0;
+    if (was < 0.95 && G.dead >= 0.95) ui.results();
+  }
+  const near = state === 'menu' ? 0.25 : state === 'gameover' && G.cause === 'storm' ? 1 : clamp(1 - G.gap / 42, 0, 1);
+  G.stormK = damp(G.stormK || 0, near, 2.5, dt);
+  track.update(dt, G.dist);
+  warden.update(dt);
+  blade.update(dt);
+  updateGear(dt);
+  stage.nomad.update(dt, p, G.speed, state === 'gameover' && G.cause !== 'storm' ? 'dead' : 'run');
+  stage.fx.update(dt, dz);
+  debris.update(dt, dz);
+  ui.meter();
+  updateWorld(
+    dt,
+    G.dist,
+    dz,
+    1 + (p.haze > 0 ? Math.min(1, p.haze) * 1.3 : 0) + (state === 'gameover' && G.cause === 'storm' ? Math.min(2.5, G.dead * 3) : 0),
+    state === 'menu' ? 0 : G.stormK
+  );
+  if (p.dash > 0 && !REDUCED)
+    for (let i = 0; i < 2; i++)
+      stage.fx.add(p.x + (i ? 1 : -1) * rand(0.8, 1.9), rand(0.2, 2.4), rand(-3, 0), 0, 0, 14, 0.07, 0.35, 0x9fe4ff, 0, 0.6, 1);
+  /* storm presentation: distance, lightning, thunder */
+  const sz = state === 'menu' ? 16 : 6 + G.gap * 0.5;
+  stage.stormWall.position.z = damp(stage.stormWall.position.z, sz, 2, dt);
+  stage.stormWall.visible = stage.camT < 0.98;
+  stage.nextFlash -= dt;
+  if (stage.nextFlash < 0) {
+    stage.nextFlash = rand(3, 9) * (1.3 - G.stormK);
+    stage.flash = 1;
+    if ((G.stormK > 0.2 && state === 'playing') || state === 'menu') audio.play('thunder');
+  }
+  stage.flash = Math.max(0, stage.flash - dt * 3.2);
+  stage.stormWall.material.uniforms.uFlash.value = REDUCED ? 0 : stage.flash * stage.flash;
+  ui.css('nrsw-dark', 'opacity', (state === 'menu' ? 0 : G.stormK * 0.92).toFixed(2));
+  post.ca = damp(post.ca, p.dash > 0 && !REDUCED ? 0.02 : 0, 8, dt);
+  post.blur = damp(
+    post.blur,
+    state !== 'playing' || REDUCED
+      ? 0
+      : (p.dash > 0 ? 0.2 : 0) + (SAVE.focus ? 0 : (G.sprinting ? 0.1 : 0) + clamp((G.speed - 22) / 32, 0, 1) * 0.1),
+    6,
+    dt
+  );
+  post.vig = damp(post.vig, p.dash > 0 ? 0.9 : p.haze > 0 ? 0.6 : 0, 6, dt);
+  audio.setStorm(state === 'gameover' ? 0 : G.stormK);
+  audio.setWind(state === 'playing' ? clamp((G.speed - 8) / 60, 0, 1) : state === 'menu' ? 0.12 : 0, p.y > 0.1);
+  audio.tick(clamp((G.speed - 13) / 24, 0, 1), state === 'playing');
+  updateCamera(real);
+  if (state === 'playing' || state === 'gameover') ui.hud();
+}
+export let lastRaf = 0;
+export function frame(t) {
+  requestAnimationFrame(frame);
+  pace.tick(t - lastRaf);
+  lastRaf = t;
+  if (document.hidden) {
+    stage.last = t;
+    return;
+  }
+  if (!pace.ready(t)) return;
+  const raw = Math.min(0.25, (t - stage.last) / 1000 || 0.016);
+  stage.last = t;
+  perf.sample(raw);
+  const dt = pace.smooth(raw),
+    n = Math.ceil(dt / 0.022);
+  for (let i = 0; i < n; i++) update(dt / n);
+  post.render();
+}
+export async function boot() {
+  profile.load();
+  cloud.load();
+  const bar = $('nrsw-loadbar'),
+    breathe = (v) => {
+      bar.style.transform = `scaleX(${v})`;
+      return new Promise((r) => setTimeout(r, 0));
+    };
+  try {
+    stage.renderer = new THREE.WebGLRenderer({ canvas: $('nrsw-canvas'), antialias: !TOUCH, powerPreference: 'high-performance' });
+  } catch (e) {
+    $('nrsw-loadmsg').textContent = 'This game needs WebGL, which this browser has turned off or does not support.';
+    return;
+  }
+  stage.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  stage.renderer.toneMappingExposure = 1;
+  stage.renderer.shadowMap.enabled = true;
+  stage.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  stage.maxAniso = Math.min(TOUCH ? 4 : 8, stage.renderer.capabilities.getMaxAnisotropy());
+  if (SAVE.autoDiv) pace.div = SAVE.autoDiv;
+  post.scale = SAVE.autoScale;
+  stage.scene = new THREE.Scene();
+  stage.scene.fog = new THREE.FogExp2(0xffffff, 0.01);
+  stage.camera = new THREE.PerspectiveCamera(60, 1, 0.1, 900);
+  for (let i = 0; i < TEX_JOBS.length; i++) {
+    await breathe(i / (TEX_JOBS.length + 3));
+    buildSurface(...TEX_JOBS[i]);
+  }
+  buildLights();
+  buildSky();
+  buildSilhouettes();
+  buildGround();
+  await breathe(0.75);
+  buildScenery();
+  stage.weather = WEATHER.map((w) => particleMesh(Object.assign({}, w, { n: Math.round(w.n * 1.4) })));
+  stage.wisps = particleMesh({ n: 240, size: 0.5, asp: 2.4, col: 0x332222, a: 0.5, vel: [0, 0, 0], sway: 1, add: 0 });
+  buildStorm();
+  stage.shafts = cardMesh(16, 0);
+  stage.mist = cardMesh(22, 1);
+  buildLife();
+  stage.fx = new Burst(260);
+  await breathe(0.88);
+  buildTrack();
+  warden.build();
+  blade.build();
+  buildGear();
+  debris.init();
+  stage.nomad = new Nomad();
+  post.init();
+  resetRun();
+  setBiome(0, true);
+  syncZone(G.dist);
+  track.clear(1e12);
+  ui.init();
+  input.init();
+  resize();
+  addEventListener('resize', resize);
+  if ((SAVE.tilt || SAVE.motion) && !motion.asks.length) motion.enable();
+  addEventListener('orientationchange', () => setTimeout(resize, 200));
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      persist();
+      profile.save();
+      cloud.leave();
+      if (state === 'playing') go('paused');
+      if (audio.ctx) audio.ctx.suspend();
+    } else if (audio.ctx) audio.ctx.resume();
+  });
+  $('nrsw-canvas').addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    if (state === 'playing') go('paused');
+  });
+  /* compile every biome's shaders up front so transitions do not stall */
+  update(0.016);
+  scenery.forEach((m) => {
+    m.visible = true;
+    m.count = m.userData.all = Math.max(1, m.count);
+    m.userData.near = Math.max(1, m.userData.near);
+  });
+  stage.weather.forEach((m) => (m.visible = true));
+  silMeshes.forEach((m) => (m.visible = true));
+  jellies.visible = flock.visible = stage.wisps.visible = true;
+  stage.stormSides.forEach((m) => (m.visible = true));
+  for (const k in TEX) for (const q of ['map', 'normal', 'orm']) if (TEX[k][q]) stage.renderer.initTexture(TEX[k][q]);
+  for (const k in iconTex) stage.renderer.initTexture(iconTex[k]);
+  groundMesh.material = groundMats[1];
+  post.render();
+  groundMesh.material = groundMats[0];
+  for (let b = 0; b < NB; b++) for (const t of ['topple', 'boulder', 'slider', 'swing', 'drop', 'geyser']) track.add(b, t, 1, G.dist + 20);
+  for (let b = 0; b < NB; b++)
+    for (const t of ['low', 'over', 'block']) {
+      track.add(b, t, 1, G.dist + 20);
+      if (t !== 'block') track.add(b, t, 1, G.dist + 20, true);
+    }
+  for (const t of ['beam', 'twister', 'snap', 'spore', 'tumble', 'shard']) track.add(5, t, 1, G.dist + 20);
+  stage.nomad.aura.visible = true;
+  track.motes.push({ s: G.dist + 8, x: 0, y: 1 }, { s: G.dist + 9, x: 1, y: 1, c: 1 });
+  track.relic = { s: G.dist + 9, x: -1, b: 0 };
+  track.item = { s: G.dist + 9, x: 1, k: 'magnet' };
+  debris.spray(0, 1, -5, 2, 0xffffff, 0, 0, 0);
+  debris.update(0.001, 0);
+  track.update(0.001, G.dist);
+  warden.root.visible = true;
+  warden.forms.forEach((g) => (g.visible = true));
+  warden.root.position.set(0, 1, -12);
+  for (const k in warden.pool) warden.pool[k].forEach((o) => (o.visible = true));
+  post.render();
+  blade.list.forEach((b) => (b.o.visible = true));
+  post.render();
+  blade.list.forEach((b) => (b.o.visible = false));
+  warden.root.visible = false;
+  for (const k in warden.pool) warden.pool[k].forEach((o) => (o.visible = false));
+  const gf = [
+    ...gearFx.discs,
+    gearFx.magnet,
+    gearFx.flame,
+    gearFx.gust,
+    gearFx.pillar,
+    gearFx.plates,
+    gearFx.dial,
+    ...gearFx.hands,
+    gearFx.crown,
+    gearFx.knives,
+    ...gearFx.rings.map((r) => r.m)
+  ];
+  gf.forEach((o) => (o.visible = true));
+  for (const o of [coinMesh, pick3d, carpet, guardMesh, falcon]) o.visible = true;
+  carpet.scale.setScalar(1);
+  coinMesh.count = 1;
+  guardMesh.material.uniforms.uA.value = 0.5;
+  for (const k in stage.nomad.hg) stage.nomad.hg[k].visible = true;
+  for (const k in stage.nomad.gear) stage.nomad.gear[k].visible = true;
+  for (const k in stage.nomad.armKit) stage.nomad.armKit[k].visible = true;
+  post.render();
+  stage.nomad.become(SAVE.hero, SAVE.outfit);
+  track.clear(1e12);
+  debris.list.forEach((d) => (d.l = 0));
+  await breathe(1);
+  setBiome(0, true);
+  update(0.001);
+  $('nrsw-load').classList.add('nrsw-done');
+  if (import.meta.env.VITE_TEST && location.hash === '#dev')
+    window.nomadDev = {
+      app,
+      profile,
+      cloud,
+      session,
+      post,
+      gearFx,
+      zone,
+      scenery,
+      BADGES,
+      powers,
+      revive,
+      coins,
+      HEROES,
+      POWERS,
+      SKINS,
+      OUTFITS,
+      blade,
+      pace,
+      warden,
+      mind,
+      flock,
+      jellies,
+      GOALS,
+      THREE,
+      camera: stage.camera,
+      scene: stage.scene,
+      renderer: stage.renderer,
+      nomad: stage.nomad,
+      ui,
+      U,
+      levelOf,
+      levelSpeed,
+      debris,
+      G,
+      p,
+      track,
+      act,
+      go,
+      update,
+      post,
+      perf,
+      motion,
+      SAVE,
+      HIT,
+      setBiome,
+      audio,
+      input,
+      get state() {
+        return state;
+      },
+      get biome() {
+        return biome;
+      },
+      get speed() {
+        return G.speed;
+      }
+    };
+  else requestAnimationFrame(frame);
+}
+boot();

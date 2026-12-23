@@ -1,0 +1,124 @@
+/* heads-up display */
+.nrsw-hud {
+  pointer-events: none;
+}
+.nrsw-read {
+  position: absolute;
+  left: calc(18px + env(safe-area-inset-left));
+  top: calc(14px + env(safe-area-inset-top));
+  text-shadow: 0 1px 8px rgba(16, 12, 36, 0.75);
+  font-variant-numeric: tabular-nums;
+}
+.nrsw-dist {
+  font-weight: 600;
+  font-size: 42px;
+  line-height: 1;
+}
+@media (max-width: 480px) {
+  .nrsw-read .nrsw-dist {
+    font-size: clamp(28px, 9vw, 38px);
+  }
+  .nrsw-hud .nrsw-lv {
+    left: auto;
+    right: calc(74px + env(safe-area-inset-right));
+    transform: none;
+  }
+  .nrsw-hud .nrsw-lvline {
+    width: 78px;
+  }
+}
+.nrsw-goal {
+  position: absolute;
+  right: calc(14px + env(safe-area-inset-right));
+  top: calc(72px + env(safe-area-inset-top));
+  font-size: 17px;
+  font-weight: 600;
+  text-shadow: 0 1px 7px rgba(16, 12, 36, 0.9);
+  font-variant-numeric: tabular-nums;
+}
+.nrsw-goal[data-done='true'] {
+  color: #ffcf5e;
+}
+.nrsw-coin {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: #ffe08a;
+}
+.nrsw-coin::before {
+  content: '';
+  display: inline-block;
+  width: 17px;
+  height: 17px;
+  margin-right: 6px;
+  vertical-align: -3px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffe7a0 0 28%, #c9851b 30% 52%, #ffd765 54%);
+  box-shadow: 0 0 0 1px #a86a10;
+}
+.nrsw-best .nrsw-coin {
+  margin-right: 14px;
+}
+.nrsw-coinhud {
+  position: absolute;
+  right: calc(14px + env(safe-area-inset-right));
+  top: calc(97px + env(safe-area-inset-top));
+  font-size: 21px;
+  text-shadow: 0 1px 7px rgba(16, 12, 36, 0.9);
+}
+.nrsw-acts {
+  position: absolute;
+  right: calc(14px + env(safe-area-inset-right));
+  top: calc(190px + env(safe-area-inset-top));
+  display: grid;
+  gap: 6px;
+}
+.nrsw-acts div {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  border-radius: 4px;
+  padding: 3px 9px 3px 5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.nrsw-acts div {
+  position: relative;
+  overflow: hidden;
+  font-size: 20px;
+  min-width: 66px;
+  box-sizing: border-box;
+  padding: 4px 10px 8px 6px;
+}
+.nrsw-acts i {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 4px;
+  background: #ffe9a8;
+  transform-origin: left;
+  transition: transform 1s linear;
+}
+.nrsw-acts svg {
+  width: 30px;
+  height: 30px;
+}
+.nrsw-toast::first-line {
+  font-size: 1.15em;
+}
+.nrsw-acts path {
+  fill: #fffaf0;
+  stroke: #fffaf0;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+body[data-lefty='true'] .nrsw-acts {
+  right: auto;
+  left: calc(18px + env(safe-area-inset-left));
+}
+@media (max-height: 430px) {
+  .nrsw-acts {
+    top: calc(128px + env(safe-area-inset-top));
+  }
+}

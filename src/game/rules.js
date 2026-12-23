@@ -1,0 +1,512 @@
+import { audio } from '../audio/audio.js';
+import { BIOME_LEN, DASH_COOLDOWN, DASH_TIME, LANE, LANE_EASE } from '../core/constants.js';
+import { buzz, clamp, damp, lerp, pick, rand } from '../core/helpers.js';
+import { diff } from '../core/quality.js';
+import { SAVE, persist } from '../core/save.js';
+import { BIOMES, biomeAt } from '../data/biomes.js';
+import { hero } from '../data/heroes.js';
+import { GOALS, LEVELS, baseSpeed, levelOf } from '../data/levels.js';
+import { debris } from './debris.js';
+import { blade } from './khanjar.js';
+import { shatter } from './obstacles.js';
+import { coins, powers } from './powerups.js';
+import { G, go, p, state } from './state.js';
+import { HIT, STAGGER, track } from './track.js';
+import { motion } from '../input/motion.js';
+import { profile } from '../player/profile.js';
+import { U, stage } from '../render/stage.js';
+import { ui } from '../ui/ui.js';
+import { biome, look, setBiome } from '../world/look.js';
+
+export const act = {
+  lane(d) {
+    if (state !== 'playing' || (SAVE.tilt && motion.live)) return;
+    const n = clamp(p.lane + d, 0, 2);
+    if (n === p.lane) return;
+    p.from = p.x;
+    p.prevX = p.x;
+    p.prevLane = p.lane;
+    p.lane = n;
+    p.to = (n - 1) * LANE;
+    p.lt = 0;
+    p.laneAge = 0;
+    audio.play('swish', 0, { pan: d * 0.6 });
+  },
+  jump() {
+    if (state !== 'playing' || p.fly > 0) return;
+    p.held = true;
+    if (p.y > 0.02 && hero().air && !p.air) {
+      p.air = 1;
+      p.vy = 10.4;
+      p.jumpAge = 0;
+      audio.play('jump', 0, { rate: 1.25 });
+      stage.fx.burst(p.x, p.y + 0.1, 0, 14, 0xbfeaff, 3, 0.12, 0.5, 0);
+      goal('jump', 1);
+      return;
+    }
+    if (p.y > 0.02) {
+      p.buffer = 0.16;
+      return;
+    }
+    p.slide = 0;
+    p.vy = 11.2;
+    p.y = 0.03;
+    p.jumpAge = 0;
+    audio.play('jump');
+    goal('jump', 1);
+  },
+  release() {
+    p.held = false;
+  },
+  slide() {
+    if (state !== 'playing' || p.fly > 0) return;
+    if (p.y > 0.02) {
+      p.vy = -24;
+      p.qslide = true;
+      return;
+    }
+    p.slide = 0.66;
+    p.slideAge = 0;
+    profile.add('slide');
+    audio.play('slide');
+  },
+  sprint(on) {
+    p.sprint = on;
+  },
+  toss() {
+    blade.toss();
+  },
+  dash() {
+    if (state !== 'playing' || p.cool > 0) return;
+    p.dash = DASH_TIME * (hero().dashMul || 1);
+    p.cool = DASH_COOLDOWN * (hero().coolMul || 1);
+    G.dashes++;
+    profile.add('dash');
+    audio.play('dash');
+    audio.duck(true);
+    ui.flash('dash');
+    stage.shake = Math.max(stage.shake, 0.35);
+    buzz(40);
+  }
+};
+export function setGoal(lv) {
+  const [k, n, t] = GOALS[(lv - 1) % GOALS.length];
+  G.goal = { k, n, t, have: 0, done: false };
+  G.hitThisLevel = false;
+}
+export function goal(k, n) {
+  if (k !== 'coins') profile.add(k, n);
+  const q = G.goal;
+  if (!q || q.done || q.k !== k) return;
+  q.have = Math.min(q.n, q.have + n);
+  if (q.have < q.n) return;
+  q.done = true;
+  G.goals++;
+  profile.add('goals');
+  coins.add(10 + G.level * 2);
+  G.score += 150 * G.level;
+  G.gap = Math.min(100, G.gap + 12);
+  G.stamina = Math.min(100, G.stamina + 30);
+  audio.play('relic');
+  ui.toast('Goal done  +' + 150 * G.level, 'relic');
+}
+export function comboUp(k) {
+  G.chain = Math.min(7.5, G.chain + k);
+  G.combo = Math.min(8, 1 + Math.floor(G.chain));
+  G.comboT = 5;
+}
+export function simulate(dt) {
+  /* --- advance --- */
+  const run = G.run,
+    v0 = baseSpeed(run);
+  let want = v0;
+  const sprinting = p.sprint && G.stamina > 0 && G.winded <= 0 && p.dash <= 0;
+  if (sprinting) {
+    G.stamina -= 21 * (hero().drain || 1) * dt;
+    want = Math.min(56, want * 1.22);
+    if (G.stamina <= 0) {
+      G.stamina = 0;
+      G.winded = 1.6;
+      ui.toast('Winded', 'warn');
+    }
+  } else G.stamina = Math.min(100, G.stamina + 1.6 * dt);
+  G.sprinting = sprinting;
+  if (G.winded > 0) {
+    G.winded -= dt;
+    want *= 0.84;
+  }
+  if (p.chill > 0) {
+    p.chill -= dt;
+    want *= 0.88;
+  }
+  if (p.stumble > 0) want *= 0.62;
+  if (p.dash > 0) want = Math.min(66, v0 * 1.55);
+  G.speed = damp(G.speed, want, p.dash > 0 ? 7 : 3.5, dt);
+  const dz = G.speed * dt,
+    prev = G.dist;
+  G.dist += dz;
+  G.run = G.dist - G.start;
+  {
+    const R = profile.run;
+    R.total += dt;
+    R.s.time += dt;
+    R.s.dist += dz;
+    const b = biomeAt(G.run);
+    R.m.biomes[b] = (R.m.biomes[b] || 0) + dz;
+  }
+  if (sprinting) goal('sprint', dz);
+  G.score += dz * G.combo * (powers.on('double') ? 2 : 1);
+  /* --- storm --- */
+  if (run > 160) {
+    const storm = v0 + Math.min(2.6, 1 + run / 4200) * diff().storm;
+    G.gap = Math.min(100, G.gap + (G.speed - storm) * dt);
+  }
+  if (G.gap <= 0) {
+    G.gap = 0;
+    go('gameover', 'storm');
+    return dz;
+  }
+  /* --- timers --- */
+  for (const k of ['stumble', 'safe', 'haze', 'buffer', 'cool']) p[k] = Math.max(0, p[k] - dt);
+  if (p.dash > 0 && (p.dash -= dt) <= 0) {
+    p.dash = 0;
+    p.safe = 0.5;
+    audio.duck(false);
+  }
+  p.laneAge += dt;
+  p.jumpAge += dt;
+  p.slideAge += dt;
+  if (G.combo > 1 || G.chain > 0) {
+    G.comboT -= dt;
+    if (G.comboT <= 0) {
+      G.chain = Math.max(0, Math.floor(G.chain) - 1);
+      G.combo = 1 + Math.floor(G.chain);
+      G.comboT = 1.6;
+    }
+  }
+  /* --- lateral --- */
+  const ox = p.x;
+  if (SAVE.tilt && motion.live) {
+    const k = motion.steer(),
+      tgt = k * LANE,
+      snap = Math.round(k) * LANE;
+    p.x = damp(p.x, lerp(tgt, snap, 0.35), 13, dt);
+    p.lane = clamp(Math.round(p.x / LANE) + 1, 0, 2);
+    p.to = p.x;
+    p.lt = 1;
+  } else if (p.lt < 1) {
+    p.lt = Math.min(1, p.lt + dt / LANE_EASE);
+    const e = p.lt * p.lt * (3 - 2 * p.lt) * 0.45 + (1 - Math.pow(1 - p.lt, 3)) * 0.55;
+    p.x = lerp(p.from, p.to, e);
+  } else p.x = p.to;
+  p.vx = damp(p.vx, (p.x - ox) / dt, 18, dt);
+  /* --- vertical: holding the swipe lowers gravity on the way up --- */
+  if (p.fly > 0) {
+    p.fly -= dt;
+    p.vy = 0;
+    p.y = damp(p.y, 3.3 + Math.sin(U.uTime.value * 2.2) * 0.12, 4.5, dt);
+    if (p.fly <= 0) {
+      p.fly = 0;
+      p.safe = Math.max(p.safe, 1.6);
+      for (const o of track.obs) if (!o.gone && !o.passed && o.s - G.dist > -2 && o.s - G.dist < G.speed * 0.95) shatter(o);
+    }
+  } else if (p.y > 0 || p.vy > 0) {
+    const apex = Math.abs(p.vy) < 2.2 && p.vy > -2.2 ? 0.72 : 1;
+    const fell = p.vy;
+    p.vy -= (p.vy > 0 && p.held ? 23 : p.vy < 0 ? 42 : 38) * lerp(0.76, 1, clamp((G.speed - 14) / 20, 0, 1)) * apex * dt;
+    p.y += p.vy * dt;
+    if (p.y <= 0) {
+      stage.nomad.land(-fell);
+      stage.shake = Math.max(stage.shake, clamp(-fell / 70, 0, 0.28));
+      p.y = 0;
+      p.vy = 0;
+      p.air = 0;
+      audio.play('land');
+      stage.fx.burst(p.x, 0.1, 0, 5, look.dust, 1.6, 0.16, 0.4, -2);
+      if (p.qslide) {
+        p.qslide = false;
+        act.slide();
+      } else if (p.buffer > 0) {
+        const h = p.held;
+        act.jump();
+        p.held = h;
+      }
+    }
+  }
+  if (p.slide > 0) {
+    p.slide -= dt;
+    if (Math.random() < dt * 40)
+      stage.fx.add(p.x + rand(-0.3, 0.3), 0.1, 0.4, rand(-1, 1), rand(0.5, 1.6), 3, 0.15, 0.5, look.dust, -3, 0.5, 2);
+  }
+  track.spawn(G.dist, G.start);
+  collide(prev, dt);
+  if (state !== 'playing') return dz;
+  /* --- footsteps --- */
+  if (p.y === 0 && p.slide <= 0) {
+    const n = Math.floor(stage.nomad.phase / Math.PI + 0.5);
+    if (n !== G.foot) {
+      G.foot = n;
+      audio.play('step', n & 1, { pan: n & 1 ? 0.12 : -0.12, vol: G.sprinting ? 1.15 : 0.95 });
+      stage.fx.add(p.x + (n & 1 ? 0.12 : -0.12), 0.08, 0.2, rand(-0.4, 0.4), 0.7, 2, 0.13, 0.45, look.dust, -1, 0.45, 2.5);
+    }
+  }
+  /* --- level: every 250 m the pace, density and hazard set step up --- */
+  const lv = levelOf(G.run);
+  if (lv > G.level) {
+    if (!G.hitThisLevel) goal('clean', 1);
+    G.level = lv;
+    setGoal(lv);
+    coins.add(5);
+    G.score += 100 * lv;
+    G.kick = 0.5;
+    audio.play('level');
+    ui.levelCard(lv, LEVELS[lv] ? LEVELS[lv].t : 'Faster and denser');
+    buzz(25);
+  }
+  /* --- biome --- */
+  const reach = Math.floor(G.run / BIOME_LEN);
+  if (reach > G.reach) {
+    G.reach = reach;
+    setBiome(biomeAt(G.run));
+    audio.ambient(biome);
+    ui.biomeCard(BIOMES[biome].name);
+  }
+  return dz;
+}
+export function collide(prev, dt) {
+  const d = G.dist,
+    height = p.slide > 0 ? 0.72 : 1.62;
+  for (const o of track.obs) {
+    if (o.gone) {
+      o.passed = true;
+      continue;
+    }
+    let [hd, y0, y1] = HIT[o.type];
+    if (o.type === 'swing') y0 = o.yb;
+    if (o.type === 'beam') {
+      y0 = o.yb - 0.14;
+      y1 = o.yb + 0.14;
+    }
+    if (o.type === 'snap') y1 = o.yt;
+    if (o.type === 'topple' && o.a < 0.95) y1 = 9;
+    const a = o.s - hd - 0.22,
+      b = o.s + hd + 0.22,
+      gx = Math.abs(p.x - o.x) - o.hw - 0.24;
+    if (o.passed) continue;
+    if (p.fly > 0 || powers.on('veil')) {
+      if (prev > b) o.passed = true;
+      continue;
+    }
+    if (!o.taught && o.s - d < G.speed * 1.15 && o.s > d) {
+      o.taught = 1;
+      ui.teach(o.type);
+    }
+    if (d < a) {
+      continue;
+    }
+    if (prev > b) {
+      o.passed = true;
+      if (['block', 'slider', 'boulder', 'swing', 'drop', 'topple', 'shard'].includes(o.type))
+        audio.play('whoosh', 0, { pan: clamp((o.x - p.x) / 3, -1, 1), vol: clamp(G.speed / 26, 0.4, 1) });
+      if (!o.hit && o.near) {
+        comboUp(1);
+        G.score += 25 * G.combo;
+        G.near++;
+        goal('near', 1);
+        ui.toast('Near miss', 'near');
+        audio.play('near');
+      }
+      continue;
+    }
+    const overlap = gx < 0 && o.live && p.y < y1 && p.y + height > y0;
+    if (!overlap) {
+      if (gx >= 0) o.out = 1;
+      if (gx < 0) {
+        if (
+          (!o.live && o.type === 'geyser') ||
+          (y0 === 0 && y1 < 5 && (p.jumpAge < 0.34 || p.y < y1 + 0.4)) ||
+          (y0 > 0 && p.slideAge < 0.26)
+        )
+          o.near = 1;
+      } else if (o.live && (gx < 0.55 || (p.laneAge < 0.42 && Math.abs(p.prevX - o.x) < o.hw + 0.24))) o.near = 1;
+      continue;
+    }
+    if (o.hit) continue;
+    /* the benefit of the doubt: just jumped, just ducked, already over the middle and landing, or already leaving the lane */
+    if (p.dash <= 0 && y0 === 0 && y1 < 1.2 && ((p.vy > 0 && p.jumpAge < 0.15) || (p.y > 0.02 && p.vy < 0 && d > o.s - 0.05))) {
+      o.near = 1;
+      o.passed = true;
+      continue;
+    }
+    if (p.dash <= 0 && y0 > 0 && p.slide > 0) {
+      o.near = 1;
+      o.passed = true;
+      continue;
+    }
+    const leaving =
+      p.dash <= 0 &&
+      p.lt < 1 &&
+      (p.to - p.from) * (p.x - o.x) >= 0 &&
+      Math.abs(p.to - o.x) > o.hw + 0.1 &&
+      ['block', 'slider', 'low', 'over', 'drop', 'boulder', 'geyser'].includes(o.type);
+    if (leaving) {
+      o.hit = o.passed = true;
+      if (p.safe <= 0) {
+        G.hitThisLevel = true;
+        p.stumble = 0.35;
+        p.safe = 0.5;
+        G.gap -= 8;
+        stage.shake = Math.max(stage.shake, 0.3);
+        audio.play('stumble');
+        buzz(35);
+        ui.toast('Clipped  the storm gains', 'warn');
+      }
+      continue;
+    }
+    o.hit = true;
+    if (p.dash > 0) {
+      smashObstacle(o);
+      continue;
+    }
+    /* clipping the side of something solid shoves the runner back instead of ending the run */
+    if (o.out && p.laneAge < 0.28 && p.y < 0.3 && ['block', 'low', 'over', 'slider'].includes(o.type) && !(SAVE.tilt && motion.live)) {
+      const back = p.prevLane;
+      p.prevLane = p.lane;
+      p.lane = back;
+      p.from = p.x;
+      p.to = (back - 1) * LANE;
+      p.lt = 0;
+      p.laneAge = 1;
+      G.hitThisLevel = true;
+      p.stumble = 0.4;
+      p.safe = 0.5;
+      G.gap -= 8;
+      stage.shake = Math.max(stage.shake, 0.5);
+      audio.play('stumble');
+      buzz(40);
+      debris.spray(o.x + Math.sign(p.x - o.x) * o.hw, 1, 0, 4, BIOMES[o.b].dust, Math.sign(p.x - o.x) * 3, 2, -3, 0.5);
+      ui.toast('Clipped  the storm gains', 'warn');
+      continue;
+    }
+    if (p.safe > 0) continue;
+    if (o.type === 'spore') {
+      G.stamina = Math.max(0, G.stamina - 35);
+      G.hitThisLevel = true;
+      p.haze = 3;
+      G.chain = 0;
+      G.combo = 1;
+      p.safe = 0.4;
+      audio.play('stumble');
+      ui.toast('Spore haze  -35 stamina', 'warn');
+      stage.fx.burst(p.x, 1.3, 0, 14, 0xb26bff, 2.5, 0.3, 1, 0);
+    } else if (STAGGER[o.type]) {
+      G.hitThisLevel = true;
+      p.stumble = 0.55;
+      p.safe = 1.1;
+      G.gap -= 18;
+      G.chain = 0;
+      G.combo = 1;
+      stage.shake = Math.max(stage.shake, 0.6);
+      audio.play('stumble');
+      if (o.type === 'shard') p.chill = 2;
+      ui.toast(
+        o.type === 'shard' ? 'Chilled  the storm gains' : o.type === 'twister' ? 'Tossed  the storm gains' : 'Stumble  the storm gains',
+        'warn'
+      );
+      if (o.type === 'swing') {
+        stage.nomad.sqv -= 2;
+        continue;
+      }
+      if (o.type === 'twister') {
+        const to = p.lane === 1 ? pick([0, 2]) : 1;
+        p.prevLane = p.lane;
+        p.lane = to;
+        p.from = p.x;
+        p.to = (to - 1) * LANE;
+        p.lt = 0;
+        p.vy = 9.5;
+        p.y = Math.max(p.y, 0.05);
+        p.safe = 1.6;
+        o.passed = true;
+        continue;
+      }
+      debris.spray(o.x, 0.9, 0, 6, o.type === 'shard' ? 0xdff4ff : 0x8a5a2c, 0, 3, -4, 0.5);
+      stage.fx.burst(p.x, 0.8, -0.2, 14, o.type === 'shard' ? 0xdff4ff : 0xb98542, 4, 0.14, 0.8);
+      buzz(50);
+      o.gone = o.passed = true;
+    } else if (powers.absorb()) {
+      if (!['geyser', 'beam'].includes(o.type)) shatter(o);
+      else o.passed = true;
+    } else if (hero().rise && !G.risen) {
+      G.risen = 1;
+      G.hitThisLevel = true;
+      if (['geyser', 'beam'].includes(o.type)) o.passed = true;
+      else shatter(o);
+      p.safe = 2.6;
+      p.stumble = 0.5;
+      G.gap = Math.max(G.gap, 40);
+      audio.play('relic');
+      buzz(60);
+      ui.toast('Second wind', 'power');
+      stage.fx.burst(p.x, 1, 0, 18, 0xff7fa6, 4, 0.1, 0.9, -1);
+    } else {
+      go('gameover', o.type);
+      return;
+    }
+  }
+  for (const m of track.motes) {
+    if (m.s > d + 1 || m.dead) continue;
+    if (m.c && d - m.s < 1.4 && Math.abs(m.x - p.x) < 1.05 && Math.abs(m.y - (p.y + 0.85)) < 1.2) {
+      m.dead = true;
+      coins.add(1);
+      goal('coins', 1);
+      audio.play('coin', 0, { rate: 1 + Math.min(0.5, (G.coinRun = d - (G.coinAt || 0) < 9 ? (G.coinRun || 0) + 1 : 0) * 0.035) });
+      G.coinAt = d;
+      stage.fx.burst(m.x, m.y, -0.2, 4, 0xffd765, 2.2, 0.045, 0.3, 0);
+      continue;
+    }
+    if (m.c) continue;
+    if (d - m.s < 1.4 && Math.abs(m.x - p.x) < 1 && Math.abs(m.y - (p.y + 0.85)) < 1.15) {
+      m.dead = true;
+      G.stamina = Math.min(100, G.stamina + 7);
+      G.motes = (G.motes || 0) + 1;
+      comboUp(0.1);
+      goal('motes', 1);
+      G.motes = G.motes || 0;
+      G.score += 5 * G.combo;
+      audio.play('chime', Math.min(14, Math.floor(G.chain * 4)));
+      stage.fx.burst(m.x, m.y, -0.2, 5, look.mote, 2.4, 0.045, 0.32, 0);
+    }
+  }
+  const it = track.item;
+  if (it && Math.abs(it.s - d) < 1.3 && Math.abs(it.x - p.x) < 1.25 && p.y < 2.4) {
+    track.item = null;
+    powers.pick(it.k);
+  }
+  const r = track.relic;
+  if (r && Math.abs(r.s - d) < 1.1 && Math.abs(r.x - p.x) < 1.15 && p.y < 2) {
+    track.relic = null;
+    SAVE.shards[r.b]++;
+    G.relics++;
+    profile.add('relics');
+    persist();
+    comboUp(1);
+    G.score += 200;
+    audio.play('relic');
+    stage.fx.burst(r.x, 1.2, 0, 22, 0xffe2a0, 4, 0.16, 1, -2);
+    ui.toast(BIOMES[r.b].shard + '  +1', 'relic');
+  }
+}
+export function smashObstacle(o) {
+  goal('smash', 1);
+  if (hero().loot) coins.add(hero().loot);
+  if (['geyser', 'spore', 'beam', 'twister'].includes(o.type)) {
+    o.passed = true;
+    return;
+  }
+  shatter(o);
+  if (o.type === 'swing') o.gone = false;
+  G.score += 50 * G.combo;
+  comboUp(0.5);
+  stage.shake = Math.max(stage.shake, 0.45);
+}

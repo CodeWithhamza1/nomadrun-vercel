@@ -1,0 +1,210 @@
+/* Account: sign in, create account, forgot password, and the sync row in Settings */
+.nrsw-menutop {
+  position: absolute;
+  right: calc(16px + env(safe-area-inset-right));
+  top: calc(14px + env(safe-area-inset-top));
+  display: flex;
+  gap: 8px;
+}
+.nrsw-topbtn {
+  min-height: 44px;
+  padding: 6px 16px;
+  border: 0;
+  border-radius: 4px;
+  background: rgba(26, 29, 66, 0.72);
+  font-weight: 600;
+  font-size: 18px;
+  cursor: pointer;
+}
+.nrsw-topbtn:hover {
+  background: #2f3578;
+}
+@media (orientation: landscape) {
+  .nrsw-menu > .nrsw-menutop {
+    max-width: none;
+  }
+}
+.nrsw-acctbox form,
+.nrsw-acctbox [data-acct='me'] {
+  display: grid;
+  gap: 12px;
+}
+.nrsw-acctbox h2 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.nrsw-acctbox .nrsw-btn {
+  margin: 0;
+}
+.nrsw-acctbox .nrsw-btn-main {
+  background: #c42338;
+  min-height: 54px;
+  font-size: 22px;
+}
+.nrsw-acctbox .nrsw-btn-main:hover {
+  background: #dc3148;
+}
+.nrsw-acctbox .nrsw-acctclose {
+  margin-top: 12px;
+  background: none;
+  color: #cfc8e4;
+}
+.nrsw-acctnote {
+  margin: 0;
+  color: #cfc8e4;
+  overflow-wrap: anywhere;
+}
+.nrsw-acctnote b {
+  color: #fff6e2;
+  font-weight: 600;
+}
+.nrsw-acctfield {
+  display: grid;
+  gap: 4px;
+  font-size: 17px;
+  font-weight: 600;
+  color: #ffcf8f;
+}
+.nrsw-acctfield input,
+.nrsw-acctfield select {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 2px solid #454b94;
+  border-radius: 4px;
+  background: #272b5f;
+  color: #fff6e2;
+  font: inherit;
+  font-size: 19px;
+  -webkit-user-select: text;
+  user-select: text;
+  touch-action: manipulation;
+}
+.nrsw-acctfield input:focus,
+.nrsw-acctfield select:focus {
+  border-color: #ffcf5e;
+  outline: none;
+}
+.nrsw-acctfield input:read-only {
+  background: none;
+  color: #cfc8e4;
+}
+/* browsers paint saved logins pale blue, which hides light text */
+.nrsw-acctfield input:-webkit-autofill {
+  -webkit-text-fill-color: #fff6e2;
+  box-shadow: 0 0 0 40px #272b5f inset;
+}
+.nrsw-acctfield option,
+.nrsw-ptop option {
+  background: #1a1d42;
+  color: #fff6e2;
+}
+.nrsw-acctfield .nrsw-acctcode {
+  font-size: 30px;
+  letter-spacing: 0.24em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.nrsw-accthint {
+  min-height: 21px;
+  font-size: 15px;
+  font-weight: 500;
+  color: #bdb6d8;
+}
+.nrsw-accthint[data-state='free'] {
+  color: #6fe3cf;
+}
+.nrsw-accthint[data-state='taken'],
+.nrsw-accthint[data-state='blocked'] {
+  color: #ffb3a8;
+}
+.nrsw-acctpw {
+  position: relative;
+  display: block;
+}
+.nrsw-acctpw input {
+  padding-right: 74px;
+}
+.nrsw-acctshow {
+  position: absolute;
+  right: 2px;
+  top: 2px;
+  bottom: 2px;
+  min-width: 62px;
+  border: 0;
+  background: none;
+  font-weight: 600;
+  font-size: 17px;
+  color: #cfc8e4;
+  cursor: pointer;
+}
+.nrsw-acctlink {
+  justify-self: start;
+  min-height: 40px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  font-weight: 600;
+  font-size: 18px;
+  color: #ffcf8f;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.nrsw-acctlink:disabled {
+  color: #bdb6d8;
+  text-decoration: none;
+  cursor: default;
+}
+.nrsw-accterr {
+  margin: 0;
+  font-weight: 600;
+  color: #ffb3a8;
+}
+.nrsw-accterr:empty {
+  display: none;
+}
+.nrsw-acctbox .nrsw-stats dd {
+  font-size: 19px;
+  overflow-wrap: anywhere;
+}
+.nrsw-syncrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+  padding-top: 10px;
+  border-top: 1px solid #353a78;
+  font-size: 17px;
+  color: #bdb6d8;
+}
+.nrsw-syncrow button {
+  flex: none;
+  min-height: 40px;
+  padding: 4px 14px;
+  border: 0;
+  border-radius: 4px;
+  background: #2f3578;
+  font-weight: 600;
+  font-size: 17px;
+  cursor: pointer;
+}
+.nrsw-syncrow button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+@media (hover: none) {
+  .nrsw-acct {
+    place-items: start center;
+  }
+}
+@media (max-height: 430px) {
+  .nrsw-acctbox {
+    padding: 14px 18px;
+  }
+  .nrsw-acctbox h2 {
+    font-size: 30px;
+  }
+}
