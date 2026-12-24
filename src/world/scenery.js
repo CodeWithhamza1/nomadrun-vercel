@@ -3,7 +3,7 @@ import { BIOME_LEN } from '../core/constants.js';
 import { rand, seeded } from '../core/helpers.js';
 import { gfx } from '../core/quality.js';
 import { SAVE } from '../core/save.js';
-import { BIOMES, NB } from '../data/biomes.js';
+import { BIOMES, NB, SEA } from '../data/biomes.js';
 import { G, state } from '../game/state.js';
 import { M4, merge, part, rock } from '../render/geometry.js';
 import { depthMat, stdMat } from '../render/shaders.js';
@@ -64,13 +64,14 @@ export function buildScenery() {
     (b) => stdMat('basalt', Object.assign({ top: 0x5b4a48, glowK: 1.4, glow: 0xff5a12 }, b)),
     (b) => stdMat('strata', Object.assign({ tint: 0xe8efd0, top: 0x7d9a4c }, b)),
     (b) => stdMat('ice', Object.assign({ ice: 1, rough: 0.4, tint: 0xc58aff }, b)),
-    (b) => stdMat('slate', Object.assign({ tint: 0xffffff, top: 0x707c88, glow: 0x4aa8ff, glowK: 1.1 }, b))
+    (b) => stdMat('slate', Object.assign({ tint: 0xffffff, top: 0x707c88, glow: 0x4aa8ff, glowK: 1.1 }, b)),
+    (b) => stdMat(null, Object.assign({ rough: 0.85, glowK: 0.9 }, b))
   ];
   for (let b = 0; b < NB; b++) {
     pool(b, 8, archGeometry(b), PROP_MATS[b](Object.assign({ side: THREE.DoubleSide, ao: 0 }, F(8))), 230, true);
     sceneryGeometries(b).forEach((geo, v) => pool(b, v, geo, PROP_MATS[b](F(v)), v === 0 ? 9 : 6.5, v < 2));
     const q = seeded(b * 71 + 3),
-      col = [0xc98d62, 0x6d6080, 0x9fc6e4, 0x4e4240, 0xc9bf9a, 0xb48af0, 0x9aa6b2][b],
+      col = [0xc98d62, 0x6d6080, 0x9fc6e4, 0x4e4240, 0xc9bf9a, 0xb48af0, 0x9aa6b2, 0xf0dcb8][b],
       a = [];
     for (let i = 0; i < 9; i++) {
       const k = 0.05 + q() * q() * 0.2,
@@ -115,7 +116,14 @@ export function buildScenery() {
             part(rock(0.35, 0.2, 3, 0), 0x8a7f9a, M4(), 0, 1, true),
             ...mushroom(0.55, 0.3, 0xb5487f, 0xc9b8d0, 5).map((g) => g.applyMatrix4(M4(0.35, 0, 0.1)))
           ])
-        : part(rock(0.42, 0.25, b + 4, 0), [0xe0b48c, 0, 0xffffff, 0xcfc0bc, 0xd6ccaa, 0xffffff, 0xa4b0bc][b], M4(0, 0.05), 0, 1, true);
+        : part(
+            rock(0.42, 0.25, b + 4, 0),
+            [0xe0b48c, 0, 0xffffff, 0xcfc0bc, 0xd6ccaa, 0xffffff, 0xa4b0bc, 0xf0dcb4][b],
+            M4(0, 0.05),
+            0,
+            1,
+            true
+          );
     pool(b, 9, geo, PROP_MATS[b](F(9)), 1.6);
   }
 }
@@ -156,11 +164,18 @@ export function placeProp(m, i, s) {
     x = side * (lava ? rand(6, 7) : rand(6.6, 17));
     k = rand(0.6, 1.2);
   }
-  _e.set(0, rand(6.28), 0);
-  _m.compose(_v.set(x, terrainAt(x, s) - (d.v > 5 ? 0 : 0.25), -s), _q.setFromEuler(_e), _s.set(k, k * rand(0.85, 1.25), k)).toArray(
-    d.M,
-    i * 16
-  );
+  let low = d.v > 5 ? 0 : 0.25,
+    turn = rand(6.28);
+  if (d.b === SEA && d.v < 3) {
+    /* stacks stand well out, moorings line the edge, coral keeps to the shallows */
+    x = side * (d.v === 0 ? rand(15, 44) : d.v === 1 ? 5.5 : rand(8, 15));
+    k = d.v === 1 ? 1 : k;
+    if (d.v === 1) turn = side > 0 ? Math.PI : 0;
+    low = d.v === 1 ? 0.1 : 0;
+  }
+  const y = d.b === SEA ? Math.max(terrainAt(x, s), -1.5) : terrainAt(x, s);
+  _e.set(0, turn, 0);
+  _m.compose(_v.set(x, y - low, -s), _q.setFromEuler(_e), _s.set(k, k * rand(0.85, 1.25), k)).toArray(d.M, i * 16);
 }
 export function reseed(dist) {
   for (const m of scenery) {

@@ -3,6 +3,7 @@ import { BIOME_FADE } from '../core/constants.js';
 import { clamp, lerp, pick, rand } from '../core/helpers.js';
 import { SAVE } from '../core/save.js';
 import { p } from '../game/state.js';
+import { score } from './score.js';
 import { biome } from '../world/look.js';
 
 export const audio = {
@@ -44,7 +45,9 @@ export const audio = {
     /* small speakers cannot play deep bass: remove it so it stops eating the headroom, and lift the presence band */
     this.sfx = node(1, filt('highpass', 70, 0, filt('peaking', 2400, 3, this.master)));
     this.duckBus = node(1, this.master);
-    this.music = node(0.7, filt('highpass', 95, 0, filt('peaking', 260, -3, this.duckBus)));
+    /* one filter over the whole score: it closes when he is dead, dazed or slowed, and opens as the run heats up */
+    this.veil = filt('lowpass', 9000, 0, this.duckBus);
+    this.music = node(0.7, filt('highpass', 95, 0, filt('peaking', 260, -3, this.veil)));
     const n = c.sampleRate * 2;
     this.noise = c.createBuffer(1, n, c.sampleRate);
     const d = this.noise.getChannelData(0);
@@ -61,9 +64,11 @@ export const audio = {
     }
     this.verb = c.createConvolver();
     this.verb.buffer = ir;
-    this.verb.connect(node(0.55, this.master));
+    this.room = node(0.55, this.master);
+    this.verb.connect(this.room);
     this.storm = this.noiseLoop('bandpass', 240, 0.6, 0, this.sfx);
     this.wind = this.noiseLoop('bandpass', 520, 0.8, 0, this.sfx);
+    score.build(this, filt);
     this.setVolume();
     this.ambient(biome);
     this.bake();
@@ -208,8 +213,34 @@ export const audio = {
     switch (name) {
       case 'step':
         if (SAVE.stepVol > 0)
-          this.sample('step' + [0, 1, 2, 3, 1, 2, 3][biome], { pan: o && o.pan, vol: SAVE.stepVol * 0.6, rate: rand(0.8, 0.92) });
+          this.sample('step' + [0, 1, 2, 3, 1, 2, 3, 3][biome], { pan: o && o.pan, vol: SAVE.stepVol * 0.6, rate: rand(0.8, 0.92) });
         break; // off unless turned up in Settings
+      /* a landing is the ground it happens on and how hard it was */
+      case 'land': {
+        const hit = (o && o.hit) || 1;
+        this.sample('land', { vol: 0.35 + hit * 0.6, rate: 1.18 - hit * 0.22 });
+        this.sample('step' + [0, 1, 2, 3, 1, 2, 3, 3][biome], { vol: 0.5 * hit, rate: 0.72 });
+        break;
+      }
+      case 'slide':
+        this.sample('slide', { rate: [1, 0.92, 1.3, 0.84, 0.95, 1.36, 0.88, 1.05][biome], vol: 0.95 });
+        break;
+      case 'combo':
+        /* each step of the combo is the next note of the scale */
+        this.recent.chime = 0;
+        this.sample('chime', { rate: Math.pow(2, [0, 0, 2, 4, 7, 9, 12, 14, 16][k] / 12), vol: 0.9 });
+        this.sample('chime', { rate: Math.pow(2, ([0, 0, 2, 4, 7, 9, 12, 14, 16][k] + 7) / 12), vol: 0.45, delay: 0.07 });
+        break;
+      case 'near':
+        this.sample('near', { rate: 0.9 + Math.min(0.5, score.now.speed / 120), vol: 1 });
+        break;
+      case 'dust':
+        this.hiss('bandpass', 300, 1900, 0.7, t, 2.2, 0.55, null, 1.2);
+        break;
+      case 'quake':
+        this.sample('quake', { vol: 1.2 });
+        this.sample('crack', { delay: 0.5, vol: 0.8 });
+        break;
       case 'chime': {
         const s = [0, 2, 4, 7, 9][k % 5] + 12 * Math.floor(k / 5);
         this.sample('chime', { rate: Math.pow(2, s / 12) });
@@ -236,14 +267,23 @@ export const audio = {
         this.hiss('bandpass', 260, 2400, 0.8, t, 1.6, 0.5, null, 0.9);
         [146.8, 220, 293.7].forEach((f, i) => this.tone('triangle', f, f * 1.5, t + i * 0.08, 1.6, 0.1, null, 0.8));
         break;
-      case 'level':
-        [0, 7, 12, 16].forEach((s, i) => {
-          const f = 293.66 * Math.pow(2, s / 12);
-          this.tone('triangle', f, f, t + i * 0.085, 0.55, 0.17);
-          this.tone('sawtooth', f, f, t + i * 0.085, 0.22, 0.035);
+      case 'level': {
+        /* the call climbs with the level; every fifth is answered, every tenth is a fanfare */
+        const root = 293.66 * Math.pow(2, [0, 2, 4, 5, 7][k % 5] / 12),
+          big = k % 10 === 0 ? 2 : k % 5 === 0 ? 1 : 0;
+        [0, 7, 12, 16, ...(big ? [19, 24] : [])].forEach((q, i) => {
+          const f = root * Math.pow(2, q / 12);
+          this.tone('triangle', f, f, t + i * 0.085, 0.55 + big * 0.2, 0.17);
+          this.tone('sawtooth', f, f, t + i * 0.085, 0.22 + big * 0.15, 0.035);
         });
-        this.sample('thud', { vol: 0.6, rate: 1.3 });
+        if (big)
+          [0, 4, 7].forEach((q) =>
+            this.tone('sawtooth', (root / 2) * Math.pow(2, q / 12), (root / 2) * Math.pow(2, q / 12), t + 0.5, 1.3, 0.05, null, 0.15)
+          );
+        this.sample('thud', { vol: 0.6 + big * 0.25, rate: 1.3 - big * 0.15 });
+        if (big > 1) this.sample('horn', { vol: 0.5, delay: 0.35 });
         break;
+      }
       case 'ready':
         this.tone('triangle', 440, 440, t, 0.16, 0.2);
         this.tone('sine', 880, 880, t, 0.09, 0.06);
@@ -288,8 +328,8 @@ export const audio = {
   },
   /* layered bed for each biome; only the audible ones are kept alive */
   bed(bi) {
-    const b = [0, 1, 2, 3, 1, 2, 3][bi],
-      KEY = [1, 1, 1, 1, 1.189, 0.841, 0.891][bi];
+    const b = [0, 1, 2, 3, 1, 2, 3, 4][bi],
+      KEY = [1, 1, 1, 1, 1.189, 0.841, 0.891, 1][bi];
     const c = this.ctx,
       out = c.createGain(),
       nodes = [],
@@ -369,6 +409,21 @@ export const audio = {
       const r = nz('lowpass', 260, 0.8, 0.26);
       lfo(0.21, 0.12, r.g.gain);
     }
+    if (b === 4) {
+      /* the sea: two swells that never quite meet, a warm drone, wind in the rigging */
+      lp.frequency.value = 900;
+      lfo(0.06, 300, lp.frequency);
+      osc('triangle', 146.8, -5, 0.07, lp);
+      osc('sawtooth', 146.8, 6, 0.03, lp);
+      osc('triangle', 220, 4, 0.05, lp);
+      const s1 = nz('lowpass', 620, 0.6, 0.15),
+        s2 = nz('bandpass', 1500, 0.7, 0.07),
+        w = nz('bandpass', 2300, 5, 0.012);
+      lfo(0.105, 0.11, s1.g.gain);
+      lfo(0.105, 260, s1.b.frequency);
+      lfo(0.074, 0.055, s2.g.gain);
+      lfo(0.13, 500, w.b.frequency);
+    }
     return { out, nodes };
   },
   ambient(b) {
@@ -405,8 +460,8 @@ export const audio = {
       const t = this.next,
         s = this.step++,
         o = bed.out,
-        b = [0, 1, 2, 3, 1, 2, 3][this.cur],
-        st = (n) => Math.pow(2, (n + [0, 0, 0, 0, 3, -3, -2][this.cur]) / 12),
+        b = [0, 1, 2, 3, 1, 2, 3, 4][this.cur],
+        st = (n) => Math.pow(2, (n + [0, 0, 0, 0, 3, -3, -2, 0][this.cur]) / 12),
         hit = Math.random(),
         e = s % 16,
         duel = this.duel && running;
@@ -471,7 +526,28 @@ export const audio = {
           this.tone('sawtooth', f, f, t, 0.9, 0.05, o, 0.1);
         }
       }
-      this.next += running ? (duel ? 0.165 : 0.2 - intensity * 0.035) : 0.36;
+      if (b === 4) {
+        /* an oud in Hijaz over a maqsum: dum tek . tek dum . tek . */
+        if ((running ? hit < 0.5 : hit < 0.3) && !duel) {
+          const f =
+            293.66 * st([0, 1, 4, 5, 7, 8, 10, 12][(this.oud = ((((this.oud || 0) + pick([-2, -1, -1, 1, 1, 2, 3])) % 8) + 8) % 8)]);
+          this.tone('triangle', f, f * 0.997, t, 0.42, 0.1, o, 0.003);
+          this.tone('sawtooth', f, f * 0.996, t, 0.16, 0.03, o, 0.002);
+          if (e % 8 === 0) this.tone('triangle', f / 2, f / 2, t, 0.6, 0.06, o, 0.003);
+        }
+        if (hit > 0.985) {
+          /* a gull */
+          for (let i = 0; i < 3; i++) this.tone('sine', 1500, 980, t + i * 0.22, 0.18, 0.025, o, 0.03);
+        }
+        if (running && !duel) {
+          if ([0, 8].includes(e)) this.drum(o, t, 88, 56, 0.2, 0.27);
+          if ([2, 6, 12].includes(e)) this.drum(o, t, 260, 190, 0.07, 0.12);
+          if ([3, 7, 10, 14, 15].includes(e)) this.hiss('bandpass', 3800, 2900, 1.4, t, 0.04, 0.035, o);
+        }
+      }
+      const beat = running ? (duel ? 0.165 : 0.2 - intensity * 0.045) : 0.36;
+      if (running) score.beat(this, o, t, e, s, st, duel, beat);
+      this.next += beat;
     }
   }
 };

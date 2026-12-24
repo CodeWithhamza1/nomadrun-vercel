@@ -14,7 +14,8 @@ export const WEATHER = [
   { n: 460, size: 0.07, asp: 1.7, col: 0xff7a22, a: 1, vel: [1.6, 1.9, 1.4], sway: 1, add: 1 },
   { n: 260, size: 0.07, asp: 1, col: 0xd8ff7a, a: 0.85, vel: [0.4, 0.15, 0.3], sway: 1.8, add: 1 },
   { n: 380, size: 0.06, asp: 1, col: 0xf0b8ff, a: 0.95, vel: [0.3, -0.35, 0.3], sway: 0.9, add: 1 },
-  { n: 720, size: 0.34, asp: 0.035, col: 0xbcd6ea, a: 0.5, vel: [3, -24, 4], sway: 0.1, add: 0 }
+  { n: 720, size: 0.34, asp: 0.035, col: 0xbcd6ea, a: 0.5, vel: [3, -24, 4], sway: 0.1, add: 0 },
+  { n: 300, size: 0.05, asp: 1, col: 0xffffff, a: 0.6, vel: [5, 0.8, 3], sway: 1.1, add: 0 }
 ];
 export const BOX = new THREE.Vector3(44, 17, 64);
 export function particleMesh(w) {

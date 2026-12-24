@@ -331,6 +331,14 @@ body[data-lefty='true'] .nrsw-throw {
   place-items: center;
   pointer-events: none;
 }
+.nrsw-calsub {
+  position: absolute;
+  top: calc(50% + 34px);
+  font-size: 21px;
+  font-weight: 600;
+  color: #ffcf8f;
+  text-shadow: 0 2px 10px rgba(12, 8, 30, 0.8);
+}
 .nrsw-calib p {
   margin: 46vh 0 0;
   font:

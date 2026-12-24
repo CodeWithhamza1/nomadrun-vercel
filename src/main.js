@@ -1,13 +1,14 @@
 import './styles/index.css';
 import * as THREE from 'three';
 import { audio } from './audio/audio.js';
+import { score } from './audio/score.js';
 import { REDUCED, TOUCH } from './core/device.js';
 import { $, clamp, damp, rand } from './core/helpers.js';
 import { SAVE, persist } from './core/save.js';
-import { NB } from './data/biomes.js';
+import { NB, SEA } from './data/biomes.js';
 import { SKINS } from './data/cloaks.js';
 import { HEROES, OUTFITS } from './data/heroes.js';
-import { GOALS, levelOf, levelSpeed } from './data/levels.js';
+import { GOALS, baseSpeed, levelOf, levelSpeed, tune } from './data/levels.js';
 import { POWERS } from './data/powers.js';
 import { debris } from './game/debris.js';
 import { buildGear, carpet, coinMesh, falcon, gearFx, guardMesh, iconTex, pick3d, updateGear } from './game/gear-effects.js';
@@ -17,6 +18,7 @@ import { blade } from './game/khanjar.js';
 import { Nomad } from './game/nomad.js';
 import { buildTrack } from './game/obstacles.js';
 import { charm } from './game/charm.js';
+import { director } from './game/director.js';
 import { events } from './game/events.js';
 import { coins, powers, revive } from './game/powerups.js';
 import { quests } from './game/quests.js';
@@ -45,6 +47,7 @@ import { buildScenery } from './world/scenery.js';
 import { buildSilhouettes, buildSky } from './world/sky.js';
 import { buildGround, groundMats, groundMesh, scenery, silMeshes, zone } from './world/terrain.js';
 import { WEATHER, buildStorm, cardMesh, particleMesh } from './world/weather.js';
+import { buildSealife } from './world/sealife.js';
 import { buildMood } from './world/mood.js';
 import { buildLights, updateWorld } from './world/world.js';
 
@@ -77,6 +80,7 @@ export function update(dt) {
     const tilt = SAVE.tilt && motion.live;
     if (tilt && G.calib > 0.5) G.samples.push(motion.angle);
     ui.set('nrsw-calmsg', tilt ? 'Hold steady' : 'Get ready');
+    ui.set('nrsw-calsub', SAVE.smart ? `Challenge ${director.tier} of 10` : '');
     if (G.calib > 1.8) {
       if (G.samples.length) {
         SAVE.neutral = G.samples.reduce((a, c) => a + c, 0) / G.samples.length;
@@ -127,7 +131,10 @@ export function update(dt) {
     dt,
     G.dist,
     dz,
-    1 + (p.haze > 0 ? Math.min(1, p.haze) * 1.3 : 0) + (state === 'gameover' && G.cause === 'storm' ? Math.min(2.5, G.dead * 3) : 0),
+    1 +
+      (p.haze > 0 ? Math.min(1, p.haze) * 1.3 : 0) +
+      events.dust * 0.85 +
+      (state === 'gameover' && G.cause === 'storm' ? Math.min(2.5, G.dead * 3) : 0),
     state === 'menu' ? 0 : G.stormK
   );
   if (p.dash > 0 && !REDUCED)
@@ -161,7 +168,24 @@ export function update(dt) {
   post.vig = damp(post.vig, p.dash > 0 ? 0.9 : p.haze > 0 ? 0.6 : 0, 6, dt);
   audio.setStorm(state === 'gameover' ? 0 : G.stormK);
   audio.setWind(state === 'playing' ? clamp((G.speed - 8) / 60, 0, 1) : state === 'menu' ? 0.12 : 0, p.y > 0.1);
-  audio.tick(clamp((G.speed - 13) / 34, 0, 1), state === 'playing');
+  audio.tick(clamp((G.speed - 13) / 42, 0, 1), state === 'playing');
+  score.scene(audio, real, {
+    level: G.level + tune.lift * 0.5,
+    combo: G.combo,
+    danger: state === 'playing' ? G.stormK : 0,
+    speed: G.speed,
+    biome,
+    playing: state === 'playing',
+    dead: state === 'gameover',
+    paused: state === 'paused',
+    slow: powers.on('slow'),
+    dazed: p.haze > 0 || p.mire > 0,
+    night: events.night,
+    rain: events.rain,
+    dust: events.dust,
+    quake: events.quake,
+    gold: events.gold
+  });
   updateCamera(real);
   if (state === 'playing' || state === 'gameover') ui.hud();
 }
@@ -223,6 +247,7 @@ export async function boot() {
   stage.shafts = cardMesh(16, 0);
   stage.mist = cardMesh(22, 1);
   buildLife();
+  buildSealife();
   stage.fx = new Burst(260);
   await breathe(0.88);
   buildTrack();
@@ -278,7 +303,12 @@ export async function boot() {
   for (let b = 0; b < NB; b++) {
     track.add(b, 'spire', 1, G.dist + 20);
     track.pit(b, 0, 2, G.dist + 20, 3);
+    track.pit(b, 0, 2, G.dist + 20, 3, true);
+    for (const t of ['spike', 'press', 'rotor']) track.add(b, t, 1, G.dist + 20);
+    track.mire(b, 1, G.dist + 20, 3);
   }
+  for (const t of ['tentacle', 'crab', 'wave']) track.add(SEA, t, 1, G.dist + 20);
+  for (const t of ['log', 'hawk', 'serpent']) track.add(1, t, 1, G.dist + 20).a = 0.5;
   for (let b = 0; b < NB; b++)
     for (const t of ['low', 'over', 'block']) {
       track.add(b, t, 1, G.dist + 20);
@@ -319,7 +349,7 @@ export async function boot() {
   for (const o of [coinMesh, pick3d, carpet, guardMesh, falcon]) o.visible = true;
   carpet.scale.setScalar(1);
   twins.dress();
-  for (const o of [twins.group, simurgh.root, ...stage.lamps, stage.rain]) o.visible = true;
+  for (const o of [twins.group, simurgh.root, ...stage.lamps, stage.rain, stage.sand]) o.visible = true;
   coinMesh.count = 1;
   guardMesh.material.uniforms.uA.value = 0.5;
   for (const k in stage.nomad.hg) stage.nomad.hg[k].visible = true;
@@ -383,6 +413,10 @@ export async function boot() {
       audio,
       input,
       charm,
+      director,
+      tune,
+      baseSpeed,
+      score,
       events,
       quests,
       tickets,

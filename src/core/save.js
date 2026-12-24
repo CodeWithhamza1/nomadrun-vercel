@@ -53,6 +53,7 @@ export const DEFAULTS = {
   shakeAmt: 1,
   bars: true,
   difficulty: 1,
+  smart: true,
   tips: true,
   jinn: 1,
   autoThrow: false,
@@ -68,7 +69,7 @@ export const LIMITS = {
   best: [0, 1e12],
   bestDist: [0, 1e9],
   bestLevel: [1, 1e6],
-  skin: [0, 14],
+  skin: [0, 15],
   coins: [0, 1e9],
   hero: [0, 7],
   outfit: [0, 8],
@@ -107,7 +108,7 @@ export function sane(raw) {
     out[k] = v;
   }
   out.shards = [0, 1, 2, 3, 4, 5, 6].map((i) => Math.max(0, Math.floor(+out.shards[i]) || 0));
-  out.unlocked = [...new Set([0, ...out.unlocked.filter((i) => Number.isInteger(i) && i > 0 && i < 15)])];
+  out.unlocked = [...new Set([0, ...out.unlocked.filter((i) => Number.isInteger(i) && i > 0 && i < 16)])];
   for (const [k, one, n] of [
     ['heroes', 'hero', 8],
     ['outfits', 'outfit', 9]

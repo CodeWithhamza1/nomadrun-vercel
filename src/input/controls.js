@@ -130,6 +130,8 @@ export const input = {
       ax = Math.abs(dx),
       ay = Math.abs(dy);
     if (Math.max(ax, ay) < SAVE.swipePx) return;
+    /* how hard the flick was: 1 is a swipe length in a tenth of a second */
+    const flick = (Math.max(ax, ay) / SAVE.swipePx) * (100 / Math.max(16, e.timeStamp - q.t));
     const dir = ax > ay ? (dx > 0 ? 'r' : 'l') : dy > 0 ? 'd' : 'u';
     q.x = e.clientX;
     q.y = e.clientY;
@@ -137,8 +139,8 @@ export const input = {
     if (dir === q.last) return;
     q.last = dir;
     q.swipeT = e.timeStamp;
-    if (dir === 'l') act.lane(-1);
-    if (dir === 'r') act.lane(1);
+    if (dir === 'l') act.lane(-1, flick);
+    if (dir === 'r') act.lane(1, flick);
     if (dir === 'u') act.jump();
     if (dir === 'd') act.slide();
   },

@@ -13,5 +13,6 @@ export const SKINS = [
   { name: 'Lightning', shard: -1, cost: 750, base: '#262b3d', band: '#8fe7ff', line: '#3a4468', pat: 'bolt', glow: 0x1b5c78 },
   { name: 'Lotus', shard: 4, base: '#17705e', band: '#f7b7c8', line: '#0c4a44', pat: 'mirror', glow: 0 },
   { name: 'Geode', shard: 5, base: '#4a1c86', band: '#e6b0ff', line: '#25104c', pat: 'tile', glow: 0x4a1c78 },
-  { name: 'Tempest', shard: 6, base: '#39434f', band: '#ffd24a', line: '#1c242e', pat: 'bolt', glow: 0 }
+  { name: 'Tempest', shard: 6, base: '#39434f', band: '#ffd24a', line: '#1c242e', pat: 'bolt', glow: 0 },
+  { name: 'Pearl diver', shard: -1, cost: 900, base: '#0b4f6c', band: '#fdf3dc', line: '#13a3a8', pat: 'mirror', glow: 0x06303c }
 ];

@@ -10,18 +10,27 @@ export const LEVELS = [
   { t: 'Narrow gates', k: 'gate' },
   { t: 'Gaps in the road', k: 'gap' },
   { t: 'Toppling pillars', k: 'topple' },
+  { t: 'Spike plates', k: 'spikes' },
   { t: 'Sliding blockers', k: 'slider' },
   { t: 'Swinging hammers', k: 'swing' },
+  { t: 'Rolling logs', k: 'logs' },
   { t: 'Rolling boulders', k: 'boulder' },
   { t: 'Jump and slide combos', k: 'combo' },
+  { t: 'Crumbling road', k: 'crumble' },
   { t: 'Broken road', k: 'broken' },
+  { t: 'Hunting hawks', k: 'hawk' },
   { t: 'Twin hazards', k: 'twin' },
+  { t: 'Closing walls', k: 'press' },
   { t: 'Gauntlets', k: 'gauntlet' },
   { t: 'Crossing sliders', k: 'cross' },
+  { t: 'Spinning blades', k: 'rotor' },
   { t: 'Pillar chains', k: 'chain' },
+  { t: 'Sand serpents', k: 'serpent' },
   { t: 'Skyfall', k: 'rain' },
   { t: 'Twin hammers', k: 'hammers' },
+  { t: 'Temple traps', k: 'temple' },
   { t: 'Weaving gates', k: 'weave' },
+  { t: 'Hawk ambush', k: 'ambush' },
   { t: 'Boulder stampede', k: 'stampede' }
 ];
 /* the level from which a pattern may appear */
@@ -35,27 +44,36 @@ export const GOALS = [
   ['jump', 4, 'Jumps'],
   ['coins', 30, 'Collect coins'],
   ['smash', 1, 'Smash with Dash'],
-  ['near', 3, 'Near misses']
+  ['near', 3, 'Near misses'],
+  ['roll', 1, 'Perfect rolls']
 ];
 export const levelOf = (run) => 1 + Math.floor(Math.max(0, run) / LEVEL_LEN);
-/* An easy 14 m/s to start and a climb that never stops: about 25 at level 10, 34 at 20, 45 at 40, 51 at 60.
+/* An easy 14 m/s to start and a climb that never stops: about 29 at level 10, 41 at 20, 54 at 40, 60 from level 57.
    It rises with every metre, not in steps. Gaps are laid out in seconds, not metres, so reaction time stays human
    however fast the ground moves. The database refuses runs above 66 m/s, so sprint and dash stay under that. */
 export const START_V = 14,
-  TOP_V = 58,
-  MAX_V = 56,
-  CLIMB = 32;
-/* the Storm pact ticket makes one run faster */
-export const pact = { k: 1 };
+  TOP_V = 66,
+  MAX_V = 60,
+  CLIMB = 26;
+/* what one run adds on top, set when it starts (game/director.js and game/tickets.js)
+   pact  the Storm pact ticket
+   pace  a skilled player's extra speed
+   warm  levels of speed gained over the first 300 m, so the start is always gentle but never drags
+   lift  levels by which new hazards arrive early */
+export const tune = { pact: 1, pace: 1, warm: 0, lift: 0 };
 export const levelSpeed = (n) =>
-  Math.min(MAX_V, (START_V + (TOP_V - START_V) * (1 - Math.exp(-(n - 1) / CLIMB))) * diff().v * SAVE.paceMul * pact.k);
+  Math.min(MAX_V, (START_V + (TOP_V - START_V) * (1 - Math.exp(-(n - 1) / CLIMB))) * diff().v * SAVE.paceMul * tune.pact * tune.pace);
 export const NATIVE = [
-  ['tumble', 'drop', 'twister'],
-  ['spore', 'snap'],
+  ['tumble', 'drop', 'twister', 'mire'],
+  ['spore', 'snap', 'mire'],
   ['shard', 'drop', 'geyser'],
   ['geyser', 'drop', 'geyser'],
-  ['snap', 'geyser', 'drop'],
+  ['snap', 'geyser', 'drop', 'mire'],
   ['beam', 'beam', 'drop', 'shard'],
-  ['twister', 'geyser', 'drop']
+  ['twister', 'geyser', 'drop'],
+  ['crab', 'wave', 'tentacle', 'twister', 'geyser']
 ];
-export const baseSpeed = (run) => levelSpeed(1 + Math.max(0, run) / LEVEL_LEN);
+export const baseSpeed = (run) => {
+  const r = Math.max(0, run);
+  return levelSpeed(1 + r / LEVEL_LEN + tune.warm * Math.min(1, r / 300));
+};

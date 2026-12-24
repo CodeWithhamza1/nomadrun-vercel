@@ -5,6 +5,7 @@ import { gfx } from '../core/quality.js';
 import { SAVE } from '../core/save.js';
 import { U, stage } from '../render/stage.js';
 import { updateLife } from './life.js';
+import { updateSealife } from './sealife.js';
 import { look, syncZone } from './look.js';
 import { CELL, _v, updateScenery } from './scenery.js';
 import { updateMood } from './mood.js';
@@ -63,7 +64,7 @@ export function updateWorld(dt, dist, dz, fogMul, stormK) {
     look.clouds,
     look.stars,
     look.aurora,
-    lerp(U.uLavaA.value * (1 - U.uWatA.value), U.uLavaB.value * (1 - U.uWatB.value), zone.t)
+    lerp(U.uLavaA.value * (1 - Math.min(1, U.uWatA.value)), U.uLavaB.value * (1 - Math.min(1, U.uWatB.value)), zone.t)
   );
   stage.hemi.color.copy(look.hemiS);
   stage.hemi.groundColor.copy(look.hemiG);
@@ -116,6 +117,7 @@ export function updateWorld(dt, dist, dz, fogMul, stormK) {
   wo.uOff.value.x = (wo.uOff.value.x + 5 * dt) % BOX.x;
   stage.stormWall.material.uniforms.uC.value.copy(look.haze).multiplyScalar(0.55);
   updateLife(wt);
+  updateSealife(wt, dt);
   /* the storm closes in from both sides as it gains */
   for (const m of stage.stormSides) {
     m.visible = stormK > 0.03;

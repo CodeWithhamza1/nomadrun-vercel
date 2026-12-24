@@ -60,7 +60,7 @@ export let groundMesh,
   groundMats = [],
   silMeshes = [],
   scenery = [];
-export const GROUND_TEX = ['salt', 'moss', 'ice', 'basalt', 'marsh', 'geode', 'slate'];
+export const GROUND_TEX = ['salt', 'moss', 'ice', 'basalt', 'marsh', 'geode', 'slate', 'slate'];
 export function setGround(slot, b) {
   const t = TEX[GROUND_TEX[b]],
     s = BIOMES[b],
@@ -80,7 +80,7 @@ export function setGround(slot, b) {
   U['uGlow' + slot].value.set(s.glow);
   U['uLava' + slot].value = s.lava;
   U['uWat' + slot].value = s.water || 0;
-  (B ? U.uPathB : U.uPath).value.set(s.path);
+  (B ? U.uPathB : U.uPath).value.set(s.path).multiplyScalar(s.lit || 1);
   (B ? U.uStrCB : U.uStrC).value.set(s.strata);
   (B ? U.uDustB : U.uDustC).value.set(s.dust);
   (B ? U.uRipB : U.uRip).value.set(...s.rip);
@@ -135,12 +135,14 @@ export function buildGround() {
         )
         .replace(
           '#include <begin_vertex>',
-          `float lv=mix(uLavaA2,uLavaB2,bmix(gp.y)); float hh=mix(h0,max(h0,-1.35),lv); vec3 transformed=vec3(position.x,hh,position.z); vBm=bmix(gp.y); vG=vec2(position.x/8.0,uUvS-position.z/8.0); vT=vec2(position.x,h0);`
+          `float lv=mix(uLavaA2,uLavaB2,bmix(gp.y)); float hh=mix(h0,max(h0,-1.35),lv); float sea=clamp(mix(uWatA2,uWatB2,bmix(gp.y))-1.0,0.0,1.0); if(sea>0.0){ float ax=abs(gp.x); hh+=sea*smoothstep(-1.1,-1.5,h0)*(sin(gp.x*0.31+uTime*1.25+gp.y*0.05)*0.6+sin(gp.y*0.24-uTime*1.05+gp.x*0.17)*0.8+sin(gp.x*0.83+gp.y*0.61+uTime*2.0)*0.3)*mix(0.08,0.42,smoothstep(6.0,26.0,ax)); } vec3 transformed=vec3(position.x,hh,position.z); vBm=bmix(gp.y); vG=vec2(position.x/8.0,uUvS-position.z/8.0); vT=vec2(position.x,h0);`
         )
-        .replace('varying vec2 vG;', 'uniform float uLavaA2,uLavaB2; varying vec2 vG;')
+        .replace('varying vec2 vG;', 'uniform float uLavaA2,uLavaB2,uWatA2,uWatB2,uTime; varying vec2 vG;')
         .replace('#include <project_vertex>', THREE_PROJECT);
       s.uniforms.uLavaA2 = U.uLavaA;
       s.uniforms.uLavaB2 = U.uLavaB;
+      s.uniforms.uWatA2 = U.uWatA;
+      s.uniforms.uWatB2 = U.uWatB;
       s.fragmentShader = s.fragmentShader
         .replace(
           '#include <common>',
@@ -216,10 +218,10 @@ uniform vec4 uPits[4];
         float pulse=0.75+0.25*sin(uTime*1.6+vG.y*3.0+vG.x*2.0);
         totalEmissiveRadiance+=MIX2(uGlowA,uGlowB)*orm.r*uCalm*pulse*1.5*mix(1.0,0.55,pm);
         float lv=lavaK*smoothstep(-0.75,-1.25,vT.y);
-        if(lv>0.0){ float fl=texture2D(roughnessMap,vG*0.6875+vec2(uTime*0.02,uTime*0.05)).g; vec3 lc=mix(vec3(0.9,0.09,0.0),vec3(2.6,0.9,0.12),smoothstep(0.72,0.95,fl)); float wt=watK; if(wt>0.0){ vec2 wv=(texture2D(uNoise,vG*0.6875+vec2(uTime*0.03,-uTime*0.02)).rg+texture2D(uNoise,vG.yx*1.3125-vec2(uTime*0.025,uTime*0.03)).gb-1.0)*0.16; vec3 vd=normalize(vViewPosition), wn=normalize((viewMatrix*vec4(wv.x,1.0,wv.y,0.0)).xyz); vec3 wr=inverseTransformDirection(reflect(-vd,wn),viewMatrix); wr.y=abs(wr.y); float wf=0.05+0.95*pow(1.0-saturate(dot(wn,vd)),4.0); vec3 wc=mix(vec3(0.02,0.11,0.10),vec3(0.10,0.24,0.16),smoothstep(-1.5,-0.9,vT.y))+envSky(wr)*wf; lc=mix(lc,wc,wt); } totalEmissiveRadiance=mix(totalEmissiveRadiance,lc,lv); diffuseColor.rgb*=1.0-lv; }
+        if(lv>0.0){ float fl=texture2D(roughnessMap,vG*0.6875+vec2(uTime*0.02,uTime*0.05)).g; vec3 lc=mix(vec3(0.9,0.09,0.0),vec3(2.6,0.9,0.12),smoothstep(0.72,0.95,fl)); float wt=min(watK,1.0), open=clamp(watK-1.0,0.0,1.0); if(wt>0.0){ vec2 wv=(texture2D(uNoise,vG*0.6875+vec2(uTime*0.03,-uTime*0.02)).rg+texture2D(uNoise,vG.yx*1.3125-vec2(uTime*0.025,uTime*0.03)).gb-1.0)*0.16; vec3 vd=normalize(vViewPosition), wn=normalize((viewMatrix*vec4(wv.x,1.0,wv.y,0.0)).xyz); vec3 wr=inverseTransformDirection(reflect(-vd,wn),viewMatrix); wr.y=abs(wr.y); float wf=0.05+0.95*pow(1.0-saturate(dot(wn,vd)),4.0); vec3 wc=mix(vec3(0.02,0.11,0.10),vec3(0.10,0.24,0.16),smoothstep(-1.5,-0.9,vT.y))+envSky(wr)*wf; if(open>0.0){ float n1=texture2D(uNoise,vG*0.42+vec2(uTime*0.012,-uTime*0.021)).r, n2=texture2D(uNoise,vG.yx*1.05-vec2(uTime*0.03,uTime*0.018)).g, n3=texture2D(uNoise,vG*2.3+vec2(-uTime*0.05,uTime*0.06)).b; float shal=smoothstep(-4.2,-1.3,vT.y); vec3 sc=mix(vec3(0.004,0.075,0.16),vec3(0.03,0.40,0.42),clamp(shal*0.95+(n1-0.5)*0.35,0.0,1.0))+mix(envSky(wr),uTopC*1.1,0.65)*(0.03+0.42*wf); float lap=0.5+0.5*sin(uTime*1.4+vT.y*9.0+n2*7.0); float foam=smoothstep(-1.75-0.35*lap,-1.25,vT.y)*smoothstep(0.30,0.62,n3+0.25*lap)+smoothstep(0.76,0.86,n1*0.55+n2*0.45)*smoothstep(0.5,0.75,n3)*0.8*smoothstep(75.0,20.0,length(vViewPosition)); sc=mix(sc,vec3(0.86,0.97,1.0)*(0.55+0.45*uCalm),clamp(foam,0.0,1.0)); wc=mix(wc,sc,open); roughnessFactor=mix(roughnessFactor,1.0,open*lv); metalnessFactor=mix(metalnessFactor,1.0,open*lv*0.9); } lc=mix(lc,wc,wt); } totalEmissiveRadiance=mix(totalEmissiveRadiance,lc,lv); diffuseColor.rgb*=1.0-lv; }
         float fr=pow(1.0-saturate(dot(normal,normalize(vViewPosition))),4.0);
         vec3 rw=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix); rw.y=abs(rw.y);
-        float mir=max(wet,(1.0-orm.g)*(0.12+uIce*0.7)); totalEmissiveRadiance+=envSky(rw)*(0.04+0.96*fr)*mir*uRefK;`
+        float mir=max(wet,(1.0-orm.g)*(0.12+uIce*0.7)); mir*=1.0-0.85*lv*clamp(watK-1.0,0.0,1.0); totalEmissiveRadiance+=envSky(rw)*(0.04+0.96*fr)*mir*uRefK;`
         );
     };
     return gm;

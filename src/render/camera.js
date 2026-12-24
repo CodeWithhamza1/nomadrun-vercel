@@ -35,14 +35,19 @@ export function updateCamera(dt) {
   G.kick = Math.max(0, (G.kick || 0) - dt / 0.9);
   const sw = REDUCED ? 0 : Math.sin(Math.PI * G.sweep),
     orbit = dead ? Math.min(1, G.dead * 0.5) * (REDUCED ? 0 : 0.75) : 0;
-  camX = damp(camX, p.x * 0.62, 9, dt);
+  /* looks a little ahead to the lane he is heading for */
+  camX = damp(camX, (p.x * 0.75 + (p.to || 0) * 0.25) * 0.62, 9, dt);
   viewB = damp(viewB, stage.viewBack === 1 ? 1 : 0, 5, dt);
   camFly = damp(camFly, p.fly > 0 ? 1.9 : p.ride ? 1 : 0, 3, dt);
   const prev = stage.viewBack >= 0 && state === 'menu';
   const az = lerp(Math.PI + 0.5 + idle - viewB * 2.7, sw * 0.34 + orbit, t),
     rad = sw * 1.1 + lerp(tall ? 4.7 : 3.9, dead ? 5.6 : tall ? 7.6 : 7.1, t),
     y = lerp(1.35, dead ? 2.6 : (tall ? 4.4 : 3.6) + F * 1.15 - (p.slide > 0 && !F ? 0.25 : 0) - sw * 1.5, t);
-  stage.camera.position.set(camX * t + Math.sin(az) * rad, y + p.y * (F ? 0.1 : 0.22) * t + camFly * t, Math.cos(az) * rad);
+  stage.camera.position.set(
+    camX * t + Math.sin(az) * rad,
+    y + p.y * (F ? 0.1 : 0.22) * t + camFly * t + (stage.nomad ? stage.nomad.sq * (F ? 0.35 : 0.7) * t : 0),
+    Math.cos(az) * rad
+  );
   const mx = tall ? 0 : 1.55;
   camAt.set(
     lerp(mx, camX * 1.12, t),

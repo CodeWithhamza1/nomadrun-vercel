@@ -2,9 +2,9 @@ import * as THREE from 'three';
 import { audio } from '../audio/audio.js';
 import { BIOME_LEN, LANE, LEVEL_LEN, SETTLE } from '../core/constants.js';
 import { clamp, damp, lerp, pick, rand, smooth } from '../core/helpers.js';
-import { BIOMES, biomeAt } from '../data/biomes.js';
+import { BIOMES, SEA, biomeAt } from '../data/biomes.js';
 import { hero } from '../data/heroes.js';
-import { LEVELS, NATIVE, baseSpeed, levelOf, since } from '../data/levels.js';
+import { LEVELS, NATIVE, baseSpeed, levelOf, since, tune } from '../data/levels.js';
 import { debris } from './debris.js';
 import { coinMesh } from './gear-effects.js';
 import {
@@ -24,9 +24,11 @@ import {
 } from './obstacles.js';
 import { coinValue } from './coin-value.js';
 import { pitMesh, shapePit, showPits } from './pits.js';
+import { director } from './director.js';
 import { powers } from './powerups.js';
 import { G, state } from './state.js';
 import { train } from './train.js';
+import { TRAPS, crumble, trapNames } from './traps.js';
 import { U, stage } from '../render/stage.js';
 import { look } from '../world/look.js';
 import { _e, _m, _q, _s, _v } from '../world/scenery.js';
@@ -49,9 +51,10 @@ export const HIT = {
   twister: [0.6, 0, 3],
   snap: [0.4, 0, 1],
   spire: [0.42, 0, 9],
-  pit: [0, 0, 0] // see inPit() in rules.js
+  pit: [0, 0, 0], // see fell() in rules.js
+  ...Object.fromEntries(trapNames.map((k) => [k, TRAPS[k].hit]))
 };
-export const STAGGER = { tumble: 1, shard: 1, swing: 1, twister: 1 };
+export const STAGGER = { tumble: 1, shard: 1, swing: 1, twister: 1, hawk: 1, crab: 1, wave: 1 };
 export const HW = {
   tumble: 0.6,
   spore: 0.95,
@@ -65,7 +68,8 @@ export const HW = {
   beam: 3.9,
   twister: 0.75,
   snap: 0.9,
-  spire: 0.95
+  spire: 0.95,
+  ...Object.fromEntries(trapNames.map((k) => [k, TRAPS[k].hw]))
 };
 /* gold, blue (worth 2), red (worth 3) */
 const COIN_TINT = [null, new THREE.Color(1, 1, 1), new THREE.Color(0.12, 0.62, 2.6), new THREE.Color(1.15, 0.16, 0.3)];
@@ -80,6 +84,7 @@ export const track = {
     this.obs.length = 0;
     this.motes.length = 0;
     this.ride = null;
+    this.zone = null;
     this.rideAt = start + rand(850, 1150);
     this.relic = null;
     this.item = null;
@@ -91,10 +96,24 @@ export const track = {
   },
   add(b, type, lane, s, wide) {
     const hz = type in HW,
-      shared = ['tumble', 'spore', 'shard', 'beam', 'twister', 'snap'].includes(type),
+      shared = [
+        'tumble',
+        'spore',
+        'shard',
+        'beam',
+        'twister',
+        'snap',
+        'log',
+        'hawk',
+        'serpent',
+        'mire',
+        'tentacle',
+        'crab',
+        'wave'
+      ].includes(type),
       key = hz ? (shared ? '' : b) + type + '*' : b + type + (wide ? 1 : 0),
       mesh = take(key, type === 'pit' ? () => pitMesh(b, OBMAT.soft) : hz ? () => hazardMesh(type, b) : solid(GEO[key], OBMAT[b]));
-    const x = wide || type === 'beam' ? 0 : (lane - 1) * LANE,
+    const x = wide || ['beam', 'log', 'rotor', 'serpent', 'wave'].includes(type) ? 0 : (lane - 1) * LANE,
       o = {
         b,
         type,
@@ -137,13 +156,22 @@ export const track = {
       o.live = false;
       o.vx = b === 3 ? rand(-1, 1) * 4 : 0;
     }
+    if (TRAPS[type] && TRAPS[type].reset) TRAPS[type].reset(o);
+    if (type === 'serpent') TRAPS.serpent.dress(o);
     this.obs.push(o);
     return o;
   },
+  /* soft ground across one lane */
+  mire(b, lane, s, hd) {
+    const o = this.add(b, 'mire', lane, s);
+    o.hd = hd;
+    TRAPS.mire.dress(o);
+    return o;
+  },
   /* a hole in the road, centred on x, half a width w and half a length hd */
-  pit(b, x, w, s, hd) {
+  pit(b, x, w, s, hd, late) {
     const o = this.add(b, 'pit', 1, s);
-    Object.assign(o, { x, bx: x, w, hw: w, hd });
+    Object.assign(o, { x, bx: x, w, hw: w, hd, open: late ? 0 : undefined });
     shapePit(o);
     return o;
   },
@@ -168,7 +196,8 @@ export const track = {
   /* one pattern; every pattern leaves at least one clean answer. Returns the safe lane and any extra length used. */
   row(s, run, v) {
     const b = biomeAt(run),
-      n = levelOf(run),
+      n = levelOf(run) + tune.lift,
+      quake = this.zone && this.zone.k === 'quake' && s < this.zone.s1,
       at = (k, w) => (n >= k ? w : 0),
       from = (k, w) => [k, at(since(k), w)],
       L = Math.floor(rand(3)),
@@ -180,7 +209,7 @@ export const track = {
     const intro = LEVELS[n] && LEVELS[n].k;
     let kinds = [
       ['one', Math.max(0.6, 3.4 - n * 0.35)],
-      ['native', run > 90 ? 2.2 : 0],
+      ['native', run > 90 ? (biomeAt(run) === SEA ? 5 : 2.2) : 0], // the sea is known for its beasts
       ['two', at(2, 1.8)],
       ['lowAll', at(2, 1.1)],
       ['overAll', at(2, 1.1)],
@@ -200,10 +229,22 @@ export const track = {
       from('rain', 1.3),
       from('hammers', 1.1),
       from('weave', 1.3),
-      from('stampede', 1.2)
+      from('stampede', 1.2),
+      from('spikes', 1.4),
+      from('logs', 1.3),
+      from('crumble', 1.5),
+      from('hawk', 1.3),
+      from('press', 1.3),
+      from('rotor', 1.2),
+      from('serpent', 1.2),
+      from('temple', 1.2),
+      from('ambush', 1.2)
     ]
       .map((k) => [k[0], k[0] === intro ? k[1] * 3.2 : k[1]])
-      .filter((k) => k[0] !== this.last && (!this.duel || ['one', 'native', 'lowAll', 'overAll', 'two'].includes(k[0])));
+      .filter((k) => k[0] !== this.last && (!this.duel || ['one', 'native', 'lowAll', 'overAll', 'two'].includes(k[0])))
+      /* an earthquake only opens the ground and shakes things loose; right after a mistake the road stays simple */
+      .filter((k) => !quake || ['gap', 'crumble', 'broken', 'rain', 'topple', 'one'].includes(k[0]))
+      .filter((k) => director.calm <= 0 || ['one', 'native', 'lowAll', 'overAll', 'two', 'gate', 'gap', 'mix'].includes(k[0]));
     let r = rand(kinds.reduce((a, k) => a + k[1], 0)),
       kind = 'one';
     for (const k of kinds)
@@ -211,7 +252,7 @@ export const track = {
         kind = k[0];
         break;
       }
-    if (intro && !this.seen[n] && !this.duel) {
+    if (intro && !this.seen[n] && !this.duel && !quake) {
       this.seen[n] = 1;
       kind = intro;
     }
@@ -223,6 +264,22 @@ export const track = {
         break;
       case 'native': {
         const h = pick(n < 2 ? NATIVE[b].filter((k) => k !== 'twister') : NATIVE[b]);
+        if (h === 'wave') {
+          this.add(b, h, 1, s);
+          arc = true;
+          break;
+        }
+        if (h === 'tentacle') {
+          this.add(b, h, 2 - side, s);
+          free = [side];
+          break;
+        }
+        if (h === 'mire') {
+          this.mire(b, L, s, v * 0.24);
+          if (n > 4) this.mire(b, others[0], s + v * 0.4, v * 0.24);
+          free = [others[1]];
+          break;
+        }
         this.add(b, h, L, s);
         free = others;
         break;
@@ -246,6 +303,82 @@ export const track = {
         if (L === 1) for (const k of [-1, 1]) this.pit(b, k * 3.02, 1.68, s + hd, hd);
         else this.pit(b, L ? -1.72 : 1.72, 2.98, s + hd, hd);
         extra = hd * 2;
+        break;
+      }
+      case 'crumble': {
+        const hd = v * 0.17;
+        if (Math.random() < 0.55) {
+          this.pit(b, 0, 4.7, s, hd, true);
+          arc = true;
+        } else {
+          /* one lane holds */
+          const far = v * 0.24;
+          if (L === 1) for (const k of [-1, 1]) this.pit(b, k * 3.02, 1.68, s + far, far, true);
+          else this.pit(b, L ? -1.72 : 1.72, 2.98, s + far, far, true);
+          extra = far * 2;
+        }
+        break;
+      }
+      case 'spikes': {
+        const g = v * 0.62,
+          rows = n > 12 ? 3 : 2;
+        let l = L;
+        for (let i = 0; i < rows; i++) {
+          for (const k of [0, 1, 2]) if (k !== l) this.add(b, 'spike', k, s + i * g);
+          if (i < rows - 1) l = l === 1 ? pick([0, 2]) : 1;
+        }
+        free = [l];
+        extra = g * (rows - 1);
+        break;
+      }
+      case 'logs':
+        this.add(b, 'log', 1, s);
+        if (n > 13) {
+          this.add(b, 'log', 1, s + v * 0.95);
+          extra = v * 0.95;
+        }
+        arc = true;
+        break;
+      case 'hawk':
+        this.add(b, 'hawk', L, s);
+        if (n > 18) {
+          this.add(b, 'hawk', others[0], s + v * 0.85);
+          extra = v * 0.85;
+        }
+        break;
+      case 'press':
+        this.add(b, 'press', 2 - side, s);
+        free = [side];
+        if (n > 20) {
+          this.add(b, 'press', side, s + v * 1.1);
+          extra = v * 1.1;
+          free = [2 - side];
+        }
+        break;
+      case 'rotor':
+        this.add(b, 'rotor', 1, s);
+        free = [side];
+        arc = true;
+        break;
+      case 'serpent':
+        this.add(b, 'serpent', 1, s);
+        free = [1];
+        break;
+      case 'temple': {
+        const g = v * 0.95;
+        for (const k of [0, 1, 2]) if (k !== side) this.add(b, 'spike', k, s);
+        this.add(b, 'press', side, s + g);
+        this.add(b, 'over', 1, s + g * 1.9, true);
+        free = [2 - side];
+        extra = g * 1.9;
+        break;
+      }
+      case 'ambush': {
+        const g = v * 0.95;
+        this.add(b, 'hawk', L, s);
+        this.add(b, pick(['low', 'log']), 1, s + g, true);
+        this.add(b, 'hawk', others[0], s + g * 1.95);
+        extra = g * 1.95;
         break;
       }
       case 'gate': {
@@ -292,7 +425,7 @@ export const track = {
         break;
       }
       case 'twin': {
-        const h = NATIVE[b];
+        const h = NATIVE[b].filter((k) => !['mire', 'wave', 'tentacle'].includes(k));
         this.add(b, pick(h), L, s);
         this.add(b, pick(h), others[0], s + v * 0.5);
         free = [others[1]];
@@ -372,9 +505,13 @@ export const track = {
       const s = this.next,
         run = s - start,
         v = baseSpeed(run),
-        n = levelOf(run),
+        n = levelOf(run) + tune.lift,
         gap =
-          Math.max(18, v * lerp(1.7, 1.1, clamp((n - 1) / 26, 0, 1)) * lerp(1.06, 0.96, (run % LEVEL_LEN) / LEVEL_LEN)) *
+          Math.max(
+            18,
+            v * 0.98,
+            v * director.gap * lerp(1.7, 1.1, clamp((n - 1) / 26, 0, 1)) * lerp(1.06, 0.96, (run % LEVEL_LEN) / LEVEL_LEN)
+          ) *
             (this.duel ? 2.1 : 1) +
           rand(3);
       const into = run % BIOME_LEN;
@@ -387,7 +524,22 @@ export const track = {
         }
         continue;
       }
-      if (!this.ride && !this.duel && s > this.rideAt) {
+      /* a caravan has been through here: nothing but coins, in a winding line */
+      if (this.zone && this.zone.k === 'gold' && s < this.zone.s1) {
+        const step = v * 0.085;
+        for (let i = 0; i < 12; i++) {
+          const u = s + i * step;
+          this.motes.push({
+            s: u,
+            x: clamp(Math.round(Math.sin((u - this.zone.s0) / (v * 0.62)) * 1.3), -1, 1) * LANE,
+            y: 0.85,
+            c: coinValue(run)
+          });
+        }
+        this.next = s + 12 * step;
+        continue;
+      }
+      if (!this.zone && !this.ride && !this.duel && s > this.rideAt) {
         const need = v * 5.8;
         if (into > 70 && into + need < BIOME_LEN - 30) {
           const len = this.crossing(s + v * 0.3, v, run);
@@ -408,7 +560,7 @@ export const track = {
       }
       if (!this.item && s > this.itemAt) {
         this.item = { s: s + extra + gap * 0.72, x, k: powers.roll() };
-        this.itemAt = s + v * rand(11, 17) * (hero().often || 1) * (1 - 0.06 * train('often'));
+        this.itemAt = s + v * rand(11, 17) * (hero().often || 1) * (1 - 0.06 * train('often')) * director.help;
       }
       if (!this.relic && s > this.relicAt) {
         const l = pick([0, 1, 2]);
@@ -432,6 +584,8 @@ export const track = {
         D = m.userData;
       o.t += dt;
       let y = o.y;
+      if (TRAPS[o.type]) y = TRAPS[o.type].move(o, dt, z, eta, D);
+      else if (o.open !== undefined) crumble(o, dt, z, eta);
       switch (o.type) {
         case 'tumble': {
           // bouncing ball under gravity, pushed by gusts, rebounding off the path edges
@@ -715,7 +869,17 @@ export const track = {
               audio.play('thud', 0, { at: [o.x, z] });
               stage.shake = Math.max(stage.shake, 0.42);
               stage.fx.burst(o.x, 0.3, z, 16, o.b === 3 ? 0xff8a3a : BIOMES[o.b].dust, 4.5, 0.24, 0.9);
-              debris.spray(o.x, 0.3, z, 6, [0xd9925f, 0xb5487f, 0x4f9bea, 0x4a3a38, 0xdfd5b4, 0xc48aff, 0x8896a4][o.b], 0, 3, 0, 0.6);
+              debris.spray(
+                o.x,
+                0.3,
+                z,
+                6,
+                [0xd9925f, 0xb5487f, 0x4f9bea, 0x4a3a38, 0xdfd5b4, 0xc48aff, 0x8896a4, 0x3a3f4e][o.b],
+                0,
+                3,
+                0,
+                0.6
+              );
             }
           }
           R.visible = !!o.go;
@@ -733,7 +897,7 @@ export const track = {
         y = -3.4 * (1 - smooth(o.rise));
         if (Math.random() < dt * 40) stage.fx.add(o.x + rand(-0.9, 0.9), 0.2, z, rand(-1, 1), 1.5, 0, 0.3, 0.6, 0x3a1746, 0, 0.7, 1.5);
       }
-      m.position.set(o.type === 'topple' ? o.bx : o.type === 'swing' ? 0 : o.x, y, z);
+      m.position.set(o.type === 'topple' ? o.bx : o.type === 'swing' ? 0 : o.x, y, z + (o.shift || 0));
       m.visible = k > 0.02 && !o.gone;
       if (z > 12 + (o.hd || 0)) {
         give(m);

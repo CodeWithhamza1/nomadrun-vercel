@@ -94,6 +94,7 @@ export const settingsUi = {
         [2, 'Brutal']
       ]
     ],
+    ['game', 'smart', 'Smart difficulty (follows your level and rank)', 'sw'],
     ['game', 'paceMul', 'Run speed', 'range', [50, 100, 5, 100, '%']],
     [
       'game',

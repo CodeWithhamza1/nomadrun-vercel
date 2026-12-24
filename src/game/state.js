@@ -1,7 +1,9 @@
 import { audio } from '../audio/audio.js';
 import { buzz } from '../core/helpers.js';
 import { SAVE, persist } from '../core/save.js';
+import { BIOMES, SEA } from '../data/biomes.js';
 import { charm } from './charm.js';
+import { director } from './director.js';
 import { events } from './events.js';
 import { warden } from './jinn.js';
 import { blade } from './khanjar.js';
@@ -41,6 +43,10 @@ export function resetPlayer() {
     y: 0,
     vy: 0,
     vx: 0,
+    lv: 0,
+    roll: 0,
+    clean: false,
+    mire: 0,
     slide: 0,
     slideAge: 9,
     jumpAge: 9,
@@ -74,8 +80,10 @@ export function resetRun() {
     gap: 60,
     order: [
       0,
-      ...[1, 2, 3, 4, 5, 6]
-        .map((v) => [Math.random(), v])
+      /* a land he has never seen comes first; the rest in a fresh order each time */
+      ...BIOMES.map((_, i) => i)
+        .slice(1)
+        .map((v) => [Math.random() - (v === SEA && !profile.data.maps.biomes[v] ? 1 : 0), v])
         .sort((a, c) => a[0] - c[0])
         .map((v) => v[1])
     ],
@@ -114,6 +122,7 @@ export function go(next, data) {
     document.body.classList.remove('nrsw-cine');
     if (from !== 'menu') ui.wipe();
     audio.ambient(0);
+    director.begin();
     resetRun();
     setBiome(0, from !== 'menu');
     G.calib = 0;

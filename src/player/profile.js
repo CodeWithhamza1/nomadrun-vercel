@@ -52,6 +52,9 @@ export const STAT0 = () => ({
   cross: 0,
   night: 0,
   rain: 0,
+  dust: 0,
+  quake: 0,
+  roll: 0,
   charm: 0,
   /* training bought in the Souk */
   ...Object.fromEntries(TRAINING.map((t) => ['up_' + t.k, 0]))
@@ -72,10 +75,10 @@ export const BADGES = [
   ['km1', 'One kilometre', 'Run 1,000 m in one go', 50, () => [SAVE.bestDist, 1000]],
   ['km3', 'Far country', 'Run 3,000 m in one go', 150, () => [SAVE.bestDist, 3000]],
   ['km6', 'Edge of the map', 'Run 6,000 m in one go', 400, () => [SAVE.bestDist, 6000]],
-  ['lands', 'Seven lands', 'Set foot in every biome', 200, (s) => [BIOMES.filter((_, i) => s.maps.biomes[i] > 0).length, NB]],
+  ['lands', 'Every land', 'Set foot in all eight lands', 200, (s) => [BIOMES.filter((_, i) => s.maps.biomes[i] > 0).length, NB]],
   ['level10', 'Tenth level', 'Reach level 10', 100, () => [SAVE.bestLevel, 10]],
   ['jinn1', 'Smoke and steel', 'Drive off a jinn', 60, (s) => [s.stats.jinnBeaten, 1]],
-  ['jinn7', 'Known by name', 'Drive off all seven jinn', 500, (s) => [JINN.filter((j) => s.maps.beaten[j.id] > 0).length, JINN.length]],
+  ['jinn7', 'Known by name', 'Drive off all eight jinn', 500, (s) => [JINN.filter((j) => s.maps.beaten[j.id] > 0).length, JINN.length]],
   ['near', 'Close enough', '100 near misses', 120, (s) => [s.stats.near, 100]],
   ['coins', 'Full purse', 'Collect 1,000 coins', 150, (s) => [s.stats.coins, 1000]],
   [

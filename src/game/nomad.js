@@ -1111,7 +1111,12 @@ export class Nomad {
     this.pose = { fly: 0, run: 1, jump: 0, slide: 0, dash: 0, fall: 0 };
     this.sq = 0;
     this.sqv = 0;
-    this.lean = 0;
+    this.lean = this.leanV = 0;
+    this.yaw = 0;
+    this.pt = this.ptV = 0; // pitch and roll of the body after a knock
+    this.rl = this.rlV = 0;
+    this.acc = 0;
+    this.was = 0;
     this.tumble = 0;
     stage.scene.add(this.root);
     this.dress(SAVE.skin);
@@ -1237,7 +1242,19 @@ export class Nomad {
     this.cm.needsUpdate = true;
   }
   land(v) {
-    this.sqv -= Math.min(2.6, v * 0.13);
+    this.sqv -= Math.min(3, v * 0.14);
+    this.ptV -= Math.min(1.6, v * 0.07);
+  }
+  /* legs push off: the body stretches for a moment */
+  leap() {
+    this.sqv += 1.1;
+    this.ptV += 0.9;
+  }
+  /* a knock: k is its strength, side the direction it throws him */
+  jolt(k, side) {
+    this.ptV -= 5.5 * k;
+    this.rlV += 4.5 * k * side;
+    this.sqv -= 1.2 * k;
   }
   update(dt, p, speed, mode) {
     const P = this.pose,
@@ -1254,30 +1271,59 @@ export class Nomad {
     /* landing spring */
     this.sqv += (-190 * this.sq - 17 * this.sqv) * dt;
     this.sq = clamp(this.sq + this.sqv * dt, -0.22, 0.1);
-    this.lean = damp(this.lean, clamp(p.vx * 0.03, -0.42, 0.42), 12, dt);
+    /* he leans into the push, not the movement: over at the start of a lane change, upright and a little past it at the end */
+    {
+      const h = Math.min(dt, 0.022),
+        push = clamp(((p.to || 0) - p.x) * 0.2 + p.vx * 0.012, -0.46, 0.46);
+      this.leanV += ((push - this.lean) * 230 - 19 * this.leanV) * h;
+      this.lean = clamp(this.lean + this.leanV * h, -0.55, 0.55);
+      this.yaw = damp(this.yaw, clamp(Math.atan2(p.vx, Math.max(14, speed)) * 0.95, -0.55, 0.55), 15, dt);
+      this.ptV += (-150 * this.pt - 13 * this.ptV) * h;
+      this.pt = clamp(this.pt + this.ptV * h, -0.5, 0.35);
+      this.rlV += (-130 * this.rl - 11 * this.rlV) * h;
+      this.rl = clamp(this.rl + this.rlV * h, -0.45, 0.45);
+      /* speeding up tips him forward, braking stands him up */
+      if (dt > 0) this.acc = damp(this.acc, clamp((speed - this.was) / dt, -30, 30), 6, dt);
+      this.was = speed;
+    }
     this.tumble = dead ? damp(this.tumble, G.fallDir * 1.45, 6, dt) : 0;
     this.phase += dt * (7.4 + Math.min(speed, 48) * 0.1) * (1 - P.fall);
     const a = this.phase,
       run = (1 - P.jump) * (1 - P.slide) * (1 - P.fall) * (1 - P.fly),
       S = Math.sin(a),
       amp = 0.9 + k * 0.2,
-      desc = p.vy < 0 ? 1 : 0,
+      /* rising 0, over the top 0.5, falling 1: one continuous movement through the jump */
+      desc = smooth(clamp(0.5 - p.vy / 11, 0, 1)),
       flail = dead && p.y > 0.05 ? 1 : 0;
     this.root.position.set(p.x, p.y, 0);
-    this.root.rotation.set(this.tumble, -this.lean * 0.75, -this.lean * 0.8 + Math.sin(t * 26) * p.stumble * 0.24);
+    this.root.rotation.set(this.tumble, -this.yaw, -this.lean * 0.85 + this.rl);
     const down = P.slide * 0.6 + P.fall * (0.62 - Math.min(0.5, p.y * 0.5));
     this.body.position.y = 0.9 - down - P.fly * 0.1 + this.sq;
     this.body.position.z = P.slide * 0.12;
+    /* perfect roll: one turn over the shoulder, tucked in */
+    const over = p.roll > 0 ? 1 - p.roll / 0.46 : 0,
+      tuck = Math.sin(Math.PI * over);
     this.body.rotation.set(
-      P.slide * 1.18 - (0.13 + k * 0.1) * run - P.dash * 0.28 - P.jump * (0.05 + 0.16 * desc) + this.sq * 0.9,
+      P.slide * 1.18 * (1 - tuck * 0.6) -
+        6.283 * smooth(over) +
+        this.pt -
+        clamp(this.acc * 0.011, -0.16, 0.16) * run -
+        (0.13 + k * 0.1) * run -
+        P.dash * 0.28 -
+        P.jump * (0.05 + 0.16 * desc) +
+        this.sq * 0.9,
       S * 0.09 * run + P.fly * 0.5,
-      0
+      Math.cos(a) * 0.035 * run
     );
-    this.torso.rotation.set(-0.08 * run - P.slide * 0.2 + P.jump * 0.08, -S * 0.2 * run, Math.cos(a) * 0.02 * run);
+    this.torso.rotation.set(
+      -0.08 * run - P.slide * 0.2 + P.jump * 0.08,
+      -S * 0.2 * run + this.yaw * 0.45,
+      -Math.cos(a) * 0.03 * run + this.lean * 0.3
+    );
     this.head.rotation.set(
       (0.16 + k * 0.08) * run - P.slide * 0.5 + P.dash * 0.28 + P.fall * -0.3,
-      S * 0.1 * run + this.lean * 0.5,
-      -this.lean * 0.3
+      S * 0.1 * run + this.yaw * 0.7,
+      this.lean * 0.45
     );
     this.hem.rotation.set(S * 0.05 * run - P.slide * 0.35, 0, 0);
     this.hem.scale.y = 1 + Math.abs(S) * 0.06 * run;
@@ -1311,7 +1357,11 @@ export class Nomad {
         hip *= 1 - 0.42 * run;
         knee *= 1 - 0.3 * run;
       }
+      hip += tuck * 1.5;
+      knee -= tuck * 1.5;
       l[0].rotation.x = hip;
+      /* the outside leg reaches, the inside leg crosses under */
+      l[0].rotation.z = clamp(this.lean * 0.55 * (0.6 + 0.4 * s * (side ? 1 : -1)), -0.3, 0.3) * (1 - P.slide);
       l[1].rotation.x = knee;
       l[2].rotation.x = -(hip + knee) * 0.4 * run + P.jump * -0.45 + P.slide * 0.2 - (0.5 - 0.5 * s) * 0.3 * run;
     };
@@ -1326,7 +1376,13 @@ export class Nomad {
           P.fall * 2.1 +
           flail * Math.sin(t * 19 + d) * 0.8,
         0,
-        d * (0.13 + P.fly * (0.95 + Math.sin(t * 2.4 + d) * 0.16) + P.jump * (0.75 + desc * 0.4) + P.slide * 0.5 + P.fall * 0.5)
+        d *
+          (0.13 +
+            Math.abs(this.lean) * 0.7 +
+            P.fly * (0.95 + Math.sin(t * 2.4 + d) * 0.16) +
+            P.jump * (0.75 + desc * 0.4) +
+            P.slide * 0.5 +
+            P.fall * 0.5)
       );
       m[1].rotation.x = (1.35 + s * 0.35) * run + 0.5 * P.jump + 0.35 * P.slide;
     };

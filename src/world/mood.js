@@ -5,16 +5,19 @@ import { OBMAT } from '../game/obstacles.js';
 import { G, p, state } from '../game/state.js';
 import { BEND_GLSL } from '../render/shaders.js';
 import { U, stage } from '../render/stage.js';
-import { look } from './look.js';
+import { BIOMES } from '../data/biomes.js';
+import { biome, look } from './look.js';
 import { BOX, particleMesh } from './weather.js';
 
 /* Night and rain, laid over whatever the biome looks like. Only colours and a few sprites change, so neither costs a frame. */
 const MOON = new THREE.Color(0x2b3f78);
+const dust = new THREE.Color();
 let lamp = null;
 let glow = null;
 
 export function buildMood() {
   stage.rain = particleMesh({ n: 700, size: 0.34, asp: 0.035, col: 0xbcd6ea, a: 0.55, vel: [2, -26, 5], sway: 0.1, add: 0 });
+  stage.sand = particleMesh({ n: 420, size: 0.42, asp: 2.2, col: 0xffffff, a: 0.34, vel: [-15, -0.6, 9], sway: 0.6, add: 0 });
   /* lantern light on the road, long and soft, so that hazards show in time */
   lamp = new THREE.Mesh(
     new THREE.PlaneGeometry(11, 46, 1, 23).rotateX(-Math.PI / 2).translate(0, 0.05, -17),
@@ -59,6 +62,25 @@ export function updateMood(dt, dz) {
     stage.hemi.intensity *= 1 - 0.6 * n;
     stage.sun.intensity *= 1 - 0.82 * n;
     stage.sun.color.lerp(MOON, 0.6 * n);
+  }
+  /* a dust storm takes the colour of the ground it was torn from */
+  const d = events.dust;
+  stage.sand.visible = d > 0.02;
+  if (d > 0.004) {
+    dust.setHex(BIOMES[biome].dust).multiplyScalar(0.62 * (1 - 0.6 * n));
+    for (const c of [stage.scene.fog.color, U.uHazeC.value, s.uHaze.value]) c.lerp(dust, 0.62 * d);
+    for (const c of [U.uTopC.value, s.uTop.value, s.uCloud.value]) c.lerp(dust, 0.42 * d);
+    U.uSunC.value.multiplyScalar(1 - 0.55 * d);
+    s.uSun.value.multiplyScalar(1 - 0.7 * d);
+    stage.sun.intensity *= 1 - 0.4 * d;
+    const q = stage.sand.material.uniforms,
+      v = stage.sand.userData,
+      o = q.uOff.value;
+    q.uA.value = v.a * d;
+    if (q.uC) q.uC.value.copy(dust).multiplyScalar(1.5);
+    o.x = (((o.x + v.vel[0] * dt) % BOX.x) + BOX.x) % BOX.x;
+    o.y = (((o.y + v.vel[1] * dt) % BOX.y) + BOX.y) % BOX.y;
+    o.z = (o.z + v.vel[2] * dt + dz) % BOX.z;
   }
   for (const m of stage.weather) m.material.uniforms.uA.value *= m.userData.add ? 1 : 1 - 0.7 * n;
   const on = n > 0.02 && state !== 'menu';

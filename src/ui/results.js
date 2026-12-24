@@ -1,6 +1,6 @@
 import { $ } from '../core/helpers.js';
 import { SAVE } from '../core/save.js';
-import { BIOMES } from '../data/biomes.js';
+import { BIOMES, SEA } from '../data/biomes.js';
 import { warden } from '../game/jinn.js';
 import { revive } from '../game/powerups.js';
 import { quests } from '../game/quests.js';
@@ -26,13 +26,24 @@ export const resultsUi = {
         'Hit by a lava bomb',
         'Hit by falling masonry',
         'Hit by a falling crystal',
-        'Hit by a falling rock'
+        'Hit by a falling rock',
+        'Hit by a falling anchor'
       ][biome],
       beam: 'Cut by a crystal beam',
       snap: 'Bitten by a snapper',
       pit: 'You fell into a gap',
-      spire: 'You flew into a spire'
+      spire: 'You flew into a spire',
+      spike: 'Caught by spikes',
+      log: 'Flattened by a log',
+      press: 'Crushed by a closing wall',
+      rotor: 'Caught by spinning blades',
+      serpent: 'Struck by a sand serpent',
+      tentacle: 'Struck by the kraken'
     };
+    if (biome === SEA) {
+      c.serpent = 'Struck by the Tinnin';
+      c.geyser = 'Caught by a water jet';
+    }
     if (biome === 6) c.geyser = 'Struck by lightning';
     if (biome === 4 || biome === 2) c.geyser = 'Caught by a water jet';
     $('nrsw-cause').textContent = c[G.cause];

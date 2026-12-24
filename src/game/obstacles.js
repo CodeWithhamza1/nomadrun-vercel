@@ -5,10 +5,12 @@ import { seeded } from '../core/helpers.js';
 import { BIOMES, NB } from '../data/biomes.js';
 import { debris } from './debris.js';
 import { G } from './state.js';
+import { TRAPS } from './traps.js';
 import { M4, cone, cyl, lathe, merge, part, rock } from '../render/geometry.js';
 import { BEND_GLSL, THREE_PROJECT, stdMat } from '../render/shaders.js';
 import { U, stage } from '../render/stage.js';
 import { canvasOf } from '../render/textures.js';
+import { seaDrop } from '../world/sea.js';
 import { fluted, obstacleGeometry, pillarGeometry, shardGeometry, tumbleGeometry, ventGeometry } from '../world/models.js';
 
 export const moteGlow = { value: new THREE.Color() };
@@ -25,11 +27,15 @@ export function buildTrack() {
   OBMAT[4] = stdMat('strata', { mark: 0xff4f86, tint: 0xf4f6dc, top: 0x86a552, side: THREE.DoubleSide });
   OBMAT[5] = stdMat('ice', { mark: 0xffd83a, ice: 1, rough: 0.4, tint: 0xb46cff, side: THREE.DoubleSide });
   OBMAT[6] = stdMat('slate', { mark: 0xffa62a, tint: 0xd8e4f0, glow: 0x4aa8ff, glowK: 1.2, side: THREE.DoubleSide });
+  OBMAT[7] = stdMat(null, { mark: 0xff5a24, rough: 0.8, side: THREE.DoubleSide });
   for (let b = 0; b < NB; b++) {
     for (const t of ['low', 'over', 'block']) for (const w of t === 'block' ? [0] : [0, 1]) GEO[b + t + w] = obstacleGeometry(b, t, w);
     GEO[b + 'topple'] = pillarGeometry(b);
-    GEO[b + 'boulder'] = part(rock(1.08, 0.13, 140 + b, 3), [0xf0b07a, 0xc79adb, 0x9fd0ff, 0xe8d8d2, 0xe6dcbc, 0xffffff, 0xc4d0dc][b]);
-    const tint = [0xc98556, 0x8f7a9e, 0xe8f7ff, 0xd0c0bc, 0xb9a06c, 0xffffff, 0xaab6c2][b];
+    GEO[b + 'boulder'] = part(
+      rock(1.08, 0.13, 140 + b, 3),
+      [0xf0b07a, 0xc79adb, 0x9fd0ff, 0xe8d8d2, 0xe6dcbc, 0xffffff, 0xc4d0dc, 0xf0d8b0][b]
+    );
+    const tint = [0xc98556, 0x8f7a9e, 0xe8f7ff, 0xd0c0bc, 0xb9a06c, 0xffffff, 0xaab6c2, 0x9a6a40][b];
     GEO[b + 'frame'] = merge([
       ...[-1, 1].map((k) => part(cyl(0.26, 0.42, 8, 8), tint, M4(k * 5.4, 3.6, 0, 0, 0, k * 0.05), 0, 2)),
       part(cyl(0.24, 0.24, 11.4, 8), tint, M4(0, 7.4, 0, 0, 0, Math.PI / 2), 0, 2),
@@ -97,6 +103,7 @@ export function buildTrack() {
     part(cone(0.36, 2.1, 6), 0xffffff, M4(0.45, 1.9, 0.1, Math.PI, 0, 0.1), 0.3, 1, true),
     part(cyl(0.75, 0.82, 0.12, 8), 0xffd0ff, M4(0, 0.06, 0), 1)
   ]);
+  GEO['7drop'] = seaDrop();
   GEO['6drop'] = merge([part(rock(0.95, 0.24, 330, 2), 0xaab6c2, M4(0, 0.85, 0)), part(cyl(1, 1.1, 0.08, 9), 0x8fd8ff, M4(0, 0.05, 0), 1)]);
   /* crystal beam emitters, dust devil, snapping plant, lightning mast */
   GEO.emitter = merge(
@@ -340,7 +347,7 @@ export function railTexture() {
   g.stroke();
   return (_rail = new THREE.CanvasTexture(c));
 }
-const SPIRE = [0xc98556, 0x8f7a9e, 0xe8f7ff, 0xd0c0bc, 0xb9a06c, 0xffffff, 0xaab6c2];
+const SPIRE = [0xc98556, 0x8f7a9e, 0xe8f7ff, 0xd0c0bc, 0xb9a06c, 0xffffff, 0xaab6c2, 0xd8bf92];
 export function hazardMesh(type, b) {
   if (type === 'tumble') return solid(GEO.tumble, OBMAT.tumble)();
   if (type === 'shard') return solid(GEO.shard, OBMAT[2])();
@@ -353,6 +360,7 @@ export function hazardMesh(type, b) {
       g.add(o);
       return o;
     };
+  if (TRAPS[type]) TRAPS[type].build(g, sub, b);
   if (type === 'spire') {
     sub(GEO[b + 'block0'], OBMAT[b], 0).castShadow = true;
     sub(
@@ -435,7 +443,7 @@ export function shatter(o) {
     o.type === 'over' ? 1.6 : 0.9,
     z,
     o.type === 'low' ? 9 : 14,
-    [0xd9925f, 0x9a7fa8, 0xdff2ff, 0x5a4a46, 0xdfd5b4, 0xc48aff, 0x8896a4][o.b],
+    [0xd9925f, 0x9a7fa8, 0xdff2ff, 0x5a4a46, 0xdfd5b4, 0xc48aff, 0x8896a4, 0x8a5a34][o.b],
     0,
     3,
     -G.speed * 0.35

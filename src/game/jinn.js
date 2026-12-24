@@ -11,6 +11,7 @@ import { debris } from './debris.js';
 import { mind } from './jinn-mind.js';
 import { GEO, OBMAT } from './obstacles.js';
 import { coins, powers } from './powerups.js';
+import { tune } from '../data/levels.js';
 import { events } from './events.js';
 import { comboUp, slip } from './rules.js';
 import { G, p, state } from './state.js';
@@ -502,6 +503,79 @@ export const warden = {
         ];
         ax = 0.36;
         hy = 2.58;
+      } else if (j.id === 'ghawwas') {
+        // the diver: broad shoulders, a long finned tail in place of legs, webbed hands
+        torso = [
+          P(
+            lathe(
+              [
+                [0.02, -1.25],
+                [0.12, -0.8],
+                [0.22, -0.2],
+                [0.31, 0.45],
+                [0.3, 0.95],
+                [0.33, 1.4],
+                [0.5, 1.85],
+                [0.52, 2.08],
+                [0.27, 2.3],
+                [0.15, 2.46]
+              ],
+              28
+            ),
+            M4(0, 0, 0, 0.05, 0, 0, 1, 1, 0.78)
+          ),
+          ...[-1, 1].map((k) => P(new THREE.SphereGeometry(0.24, 14, 10), M4(k * 0.52, 2.04, 0))),
+          /* tail fan */
+          ...[-2, -1, 0, 1, 2].map((i) =>
+            P(cone(0.12, 0.95, 5).translate(0, -0.45, 0), M4(i * 0.05, -0.95, -0.05, 0.25, 0, i * 0.42, 1, 1, 0.22))
+          ),
+          /* the sail along his back and fins on the hips */
+          ...Array.from({ length: 9 }, (_, i) =>
+            P(cone(0.07, 0.62 - Math.abs(i - 3) * 0.06, 5), M4(0, 2.15 - i * 0.24, -0.34, -1.05, 0, 0, 0.35, 1, 1))
+          ),
+          ...[-1, 1].flatMap((k) =>
+            [0, 1, 2].map((i) =>
+              P(cone(0.07, 0.5, 5), M4(k * (0.4 - i * 0.05), 0.75 - i * 0.24, -0.05, -0.2, 0, k * -(1.9 + i * 0.15), 1, 1, 0.3))
+            )
+          )
+        ];
+        skull = [
+          P(new THREE.SphereGeometry(0.26, 18, 14), M4(0, 0.06, 0.03, 0, 0, 0, 0.92, 1.12, 1.05)),
+          P(new THREE.SphereGeometry(0.14, 12, 9), M4(0, -0.12, 0.17, 0, 0, 0, 1.1, 0.7, 1)),
+          /* a crest that opens like a fan */
+          ...[-3, -2, -1, 0, 1, 2, 3].map((i) =>
+            P(
+              cone(0.05, 0.62 - Math.abs(i) * 0.06, 5).translate(0, 0.28, 0),
+              M4(0, 0.16, -0.08, -0.5 - Math.abs(i) * 0.05, 0, i * 0.3, 1, 1, 0.35)
+            )
+          ),
+          ...[-1, 1].flatMap((k) =>
+            [0, 1, 2].map((i) =>
+              P(cone(0.035, 0.36, 5).translate(0, 0.16, 0), M4(k * 0.22, 0.04 - i * 0.06, 0, 0, 0, k * -(1.1 + i * 0.35), 1, 1, 0.4))
+            )
+          ),
+          ...eyes(0.08, 0.27, 0.115, 0.05, -0.28)
+        ];
+        arm = [
+          P(
+            limb(
+              [
+                [0, 0, 0],
+                [0.22, -0.42, 0.04],
+                [0.22, -0.86, 0.2],
+                [0.08, -1.2, 0.44]
+              ],
+              0.125
+            )
+          ),
+          P(new THREE.SphereGeometry(0.14, 12, 9), M4(0.07, -1.26, 0.5)),
+          ...[-2, -1, 0, 1, 2].map((i) =>
+            P(cone(0.05, 0.42, 5).translate(0, -0.2, 0), M4(0.07 + i * 0.05, -1.3, 0.54, -0.7, 0, i * 0.26, 1, 1, 0.3))
+          ),
+          ...[0, 1, 2].map((i) => P(cone(0.05, 0.34, 5), M4(0.3, -0.5 - i * 0.18, 0.05 + i * 0.05, -0.3, 0, -1.6, 1, 1, 0.3)))
+        ];
+        ax = 0.55;
+        hy = 2.55;
       } else if (j.id === 'qareen') {
         // the runner's own outline, in shadow
         torso = [
@@ -961,6 +1035,48 @@ export const warden = {
             1.6
           );
         });
+      } else if (j.id === 'ghawwas') {
+        // pearls on a cord, a rope over one shoulder, more pearls and a trident drifting round him
+        torso.push(...flesh(1.86, 0.42, 0.26, 1.05));
+        skull.push(...face(0.05, 0.25, 0.08, { teeth: 7, brow: -0.36 }));
+        wear = [
+          ...Array.from({ length: 15 }, (_, i) => {
+            const t = (i / 14 - 0.5) * 3.2;
+            return G(
+              new THREE.SphereGeometry(0.052 + (i === 7 ? 0.04 : 0), 10, 8),
+              M4(Math.sin(t) * 0.44, 2 - Math.cos(t) * 0.24, 0.2 + Math.cos(t) * 0.18),
+              0xfff3e0,
+              0.55
+            );
+          }),
+          /* a rope over one shoulder */
+          G(
+            new THREE.TorusGeometry(0.62, 0.03, 6, 34),
+            M4(0, 1.45, 0.02, 0, 0, 0.75, 0.62, 1.12, 1).multiply(M4(0, 0, 0, 0.35)),
+            0xd8b880,
+            0.12
+          ),
+          G(new THREE.TorusGeometry(0.34, 0.035, 6, 26), M4(0, 0.72, 0.02, 1.5, 0, 0, 1, 0.8, 1), 0xffcf5e, 0.25)
+        ];
+        sat = [
+          ...Array.from({ length: 6 }, (_, i) => {
+            const t = (i / 6) * 6.283;
+            return G(
+              new THREE.SphereGeometry(0.085, 12, 9),
+              M4(Math.cos(t) * 1.35, 1.4 + Math.sin(t * 2) * 0.45, Math.sin(t) * 1.35),
+              0xfff3e0,
+              0.9
+            );
+          }),
+          ...[0, 3.14].flatMap((t) => {
+            const m = M4(Math.cos(t) * 1.05, 1.5, Math.sin(t) * 1.05, 0, -t, 0.12);
+            return [
+              G(cyl(0.025, 0.025, 2.1, 7), m.clone(), 0x8a6a3a, 0),
+              ...[-1, 0, 1].map((k) => G(cone(0.035, 0.4, 5), m.clone().multiply(M4(k * 0.12, 1.2, 0)), 0xeafcff, 0.7)),
+              G(new THREE.BoxGeometry(0.3, 0.035, 0.035), m.clone().multiply(M4(0, 1.02, 0)), 0xffcf5e, 0.3)
+            ];
+          })
+        ];
       } else if (j.id === 'khinzab') {
         // layered cowl, many whispering mouths, drifting veils
         torso.push(
@@ -1303,7 +1419,7 @@ export const warden = {
       G.stamina = 100;
       comboUp(2);
       const b = biomeAt(G.run);
-      SAVE.shards[b]++;
+      if (b < SAVE.shards.length) SAVE.shards[b]++;
       G.relics++;
       coins.add(25 + 10 * this.met);
       persist();
@@ -1357,7 +1473,7 @@ export const warden = {
     return 'bolt';
   },
   get warn() {
-    return lerp(1.65, 1.02, clamp(this.heat * 0.7 + G.level * 0.012, 0, 1)) * [1, 1.12, 0.92, 0.74][SAVE.jinn];
+    return lerp(1.65, 1.02, clamp(this.heat * 0.7 + (G.level + tune.lift) * 0.012, 0, 1)) * [1, 1.12, 0.92, 0.74][SAVE.jinn];
   },
   mesh(k) {
     const m = this.pool[k].find((o) => !o.visible);
@@ -1548,7 +1664,17 @@ export const warden = {
     if (playing) {
       mind.watch(dt);
       const into = G.run % BIOME_LEN;
-      if (this.st === 'away' && SAVE.jinn && G.run > this.nextAt && into > 60 && into < 480 && p.dash <= 0 && !track.ride && !events.k)
+      if (
+        this.st === 'away' &&
+        SAVE.jinn &&
+        G.run > this.nextAt &&
+        into > 60 &&
+        into < 480 &&
+        p.dash <= 0 &&
+        !track.ride &&
+        !events.k &&
+        !track.zone
+      )
         this.begin();
     }
     if (this.st === 'away') {
@@ -1599,7 +1725,8 @@ export const warden = {
           } // a struggling player still gets an opening
           if (this.wait <= 0) {
             const k = this.choose();
-            if (this.fire(k)) this.wait = lerp(3.5, 2.2, clamp(this.heat + G.level * 0.01, 0, 1)) * [1, 1.15, 0.95, 0.72][SAVE.jinn];
+            if (this.fire(k))
+              this.wait = lerp(3.5, 2.2, clamp(this.heat + (G.level + tune.lift) * 0.01, 0, 1)) * [1, 1.15, 0.95, 0.72][SAVE.jinn];
             else this.wait = 0.2;
           }
           break;

@@ -96,6 +96,20 @@ export const JINN = [
     likes: 'charge',
     about: "The unseen companion assigned to each person, which urges them toward wrong. Here it takes the runner's own shape.",
     ref: "Qur'an 50:27; Sahih Muslim 2814"
+  },
+  {
+    id: 'ghawwas',
+    name: 'Ghawwas',
+    ar: 'غواص',
+    core: 0x02222e,
+    hot: 0x1fc4d8,
+    tip: 0xf0fff4,
+    foe: 0xff8a4a,
+    scale: 1.25,
+    likes: 'wave',
+    about:
+      "The diver. The Qur'an tells that among the devils made to serve Prophet Sulayman (peace be upon him) were builders and divers, who went down into the sea for him.",
+    ref: "Qur'an 21:82 and 38:37"
   }
 ];
 export const ATTACKS = ['bolt', 'wave', 'orb', 'charge', 'wall'];

@@ -53,8 +53,8 @@ update public.players set banned = true, listed = false where lower(username) = 
 | `src/core` | Constants, device checks, saved settings, quality presets |
 | `src/data` | Biomes, heroes, cloaks, jinn, powers, levels, missions, Souk prices, countries |
 | `src/render` | Textures, shaders, geometry, camera, effects, frame pacing |
-| `src/world` | Terrain, sky, scenery, weather, biome blending |
-| `src/game` | Runner, track, obstacles, rules, jinn, khanjar, power-ups, missions, night and rain |
+| `src/world` | Terrain, sky, scenery, weather, biome blending, the sea and its creatures (`sea.js`, `sealife.js`) |
+| `src/game` | Runner, track, obstacles, rules, jinn, khanjar, power-ups, missions, road events, smart difficulty (`director.js`), trap obstacles (`traps.js`, `sea-traps.js`) |
 | `src/input` | Touch, keyboard, tilt and shake |
 | `src/audio` | Synthesised sound and music |
 | `src/player` | Player profile and the online save |

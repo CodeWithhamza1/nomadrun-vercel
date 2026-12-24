@@ -1,6 +1,6 @@
 import { SAVE, persist } from '../core/save.js';
 import { TICKETS } from '../data/souk.js';
-import { pact } from '../data/levels.js';
+import { tune } from '../data/levels.js';
 import { powers } from './powerups.js';
 import { G } from './state.js';
 import { profile } from '../player/profile.js';
@@ -22,7 +22,7 @@ export const tickets = {
   use() {
     const used = TICKETS.filter((t) => this.has(t.k));
     G.pact = this.has('pact');
-    pact.k = G.pact ? 1.2 : 1;
+    tune.pact = G.pact ? 1.2 : 1;
     if (!used.length) return;
     if (this.has('mirage')) powers.fire('mirage');
     if (this.has('start')) powers.fire('rush');

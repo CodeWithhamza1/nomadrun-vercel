@@ -627,6 +627,70 @@ export function silhouette(kind, layer) {
     }
     g.fillStyle = body;
     g.fillRect(0, H - 14, W, 14);
+  } else if (kind === 7) {
+    // low islands with palms, a lighthouse, and lateen sails on the horizon
+    for (let i = 0; i < (layer ? 5 : 9); i++) {
+      const x = ((i + r() * 0.7) * W) / (layer ? 5 : 9),
+        h = (34 + r() * 40) * s,
+        w = h * (1.6 + r() * 1.6),
+        t = i % 3;
+      wrap(() => {
+        g.fillStyle = i % 2 ? shade : body;
+        if (t === 1) {
+          /* sail and hull */
+          g.beginPath();
+          g.moveTo(x - h * 0.7, H - 12);
+          g.quadraticCurveTo(x, H + 6, x + h * 0.8, H - 18);
+          g.lineTo(x + h * 0.6, H);
+          g.lineTo(x - h * 0.5, H);
+          g.fill();
+          g.beginPath();
+          g.moveTo(x - h * 0.55, H - 14);
+          g.quadraticCurveTo(x + h * 0.1, H - h * 0.7, x + h * 0.45, H - h * 1.9);
+          g.lineTo(x + h * 0.55, H - 16);
+          g.fill();
+          return;
+        }
+        g.beginPath();
+        g.moveTo(x - w, H);
+        g.quadraticCurveTo(x - w * 0.4, H - h, x, H - h * 0.9);
+        g.quadraticCurveTo(x + w * 0.5, H - h * 0.8, x + w, H);
+        g.fill();
+        if (t === 2) {
+          g.fillRect(x - 6 * s, H - h * 2.6, 12 * s, h * 2);
+          g.fillRect(x - 9 * s, H - h * 2.75, 18 * s, 8 * s);
+          return;
+        }
+        for (const [ox, k] of [
+          [-0.2, 1],
+          [0.15, 1.35]
+        ]) {
+          const px = x + ox * w,
+            py = H - h * 0.8,
+            top = py - 46 * s * k;
+          g.lineWidth = 4 * s;
+          g.strokeStyle = g.fillStyle;
+          g.beginPath();
+          g.moveTo(px, py + 8);
+          g.quadraticCurveTo(px + 4, py - 20 * s, px + 12 * s, top);
+          g.stroke();
+          for (let a = 0; a < 7; a++) {
+            const A = (a / 6) * Math.PI;
+            g.beginPath();
+            g.moveTo(px + 12 * s, top);
+            g.quadraticCurveTo(
+              px + 12 * s - Math.cos(A) * 18 * s,
+              top - Math.sin(A) * 14 * s,
+              px + 12 * s - Math.cos(A) * 32 * s,
+              top + 9 * s
+            );
+            g.stroke();
+          }
+        }
+      });
+    }
+    g.fillStyle = body;
+    g.fillRect(0, H - 8, W, 8);
   } else {
     for (let i = 0; i < (layer ? 4 : 7); i++) {
       const x = ((i + r() * 0.6) * W) / (layer ? 4 : 7),

@@ -618,6 +618,155 @@ export const BANK = {
       }
     }
   ],
+  /* a dozen blades leaving their sheaths at once */
+  spike: [
+    3,
+    0.5,
+    0.7,
+    0.1,
+    (a, r) => {
+      Synth.thump(a, r, 0, 260, 100, 0.035, 0.6);
+      for (let i = 0; i < 6; i++) Synth.modes(a, r, i * 0.008 + rand(0.006), stone(rand(1900, 3600), 0.05), 0.35);
+      Synth.air(a, r, 0, 0.18, 2200, 6200, 1.6, 0.8, 0.6);
+    }
+  ],
+  /* wood on stone, turning */
+  log: [
+    3,
+    0.95,
+    0.6,
+    0.08,
+    (a, r) => {
+      Synth.air(a, r, 0, 0.92, 190, 150, 1, 0.8);
+      for (let i = 0; i < 7; i++) {
+        const t = i * 0.125 + rand(0.03);
+        Synth.thump(a, r, t, 190, 84, 0.035, rand(0.4, 0.9));
+        Synth.modes(a, r, t, stone(rand(240, 420), 0.02), 0.35);
+      }
+      Synth.grains(a, r, 0, 0.85, 60, 500, 2400, 0.4, 0.01);
+    }
+  ],
+  hawk: [
+    3,
+    0.75,
+    0.5,
+    0.3,
+    (a, r) => {
+      /* a falling scream, torn at the edges */
+      let ph = 0;
+      const n = (0.6 * r) | 0;
+      for (let i = 0; i < n; i++) {
+        const u = i / n,
+          f = 2900 - 1100 * u + Math.sin(u * 190) * 130 * (1 - u);
+        ph += (6.283 * f) / r;
+        a[i] += (Math.sin(ph) + 0.5 * Math.sin(ph * 2) + (Math.random() - 0.5) * 0.7) * Math.min(1, u * 22) * Math.pow(1 - u, 1.2) * 0.5;
+      }
+      Synth.air(a, r, 0.15, 0.55, 500, 1900, 1.2, 0.8, 1.3);
+    }
+  ],
+  /* stone dragged over stone */
+  press: [
+    2,
+    0.95,
+    0.75,
+    0.12,
+    (a, r) => {
+      Synth.air(a, r, 0, 0.9, 240, 420, 2.2, 1, 1.4);
+      Synth.grains(a, r, 0, 0.85, 170, 400, 2600, 0.8, 0.012);
+      for (let i = 0; i < 5; i++) Synth.modes(a, r, 0.05 + i * 0.16, stone(rand(150, 260), 0.05), 0.3);
+    }
+  ],
+  rotor: [
+    2,
+    0.36,
+    0.42,
+    0.04,
+    (a, r) => {
+      Synth.air(a, r, 0, 0.17, 900, 2600, 2.2, 1);
+      Synth.air(a, r, 0.17, 0.17, 800, 2300, 2.2, 0.85);
+      Synth.modes(a, r, 0.02, [[1850, 0.05, 0.2]], 0.5);
+    }
+  ],
+  serpent: [
+    2,
+    1.2,
+    0.8,
+    0.18,
+    (a, r) => {
+      Synth.thump(a, r, 0, 240, 70, 0.12, 1);
+      Synth.grains(a, r, 0, 0.5, 110, 600, 3800, 0.8, 0.01);
+      Synth.air(a, r, 0.1, 1, 5200, 3100, 1.1, 0.9, 0.7);
+      Synth.voice(a, r, 0.08, 0.7, 120, 74, 0.5, 0.9, 0.8);
+    }
+  ],
+  splash: [
+    3,
+    0.9,
+    0.8,
+    0.16,
+    (a, r) => {
+      Synth.thump(a, r, 0, 170, 60, 0.09, 0.8);
+      Synth.air(a, r, 0, 0.55, 2600, 700, 0.8, 1, 0.35);
+      Synth.air(a, r, 0.12, 0.7, 5200, 2400, 0.8, 0.5, 0.5);
+      Synth.grains(a, r, 0.12, 0.65, 90, 900, 4200, 0.6, 0.008);
+    }
+  ],
+  surf: [
+    2,
+    1.1,
+    0.5,
+    0.08,
+    (a, r) => {
+      Synth.air(a, r, 0, 1.05, 500, 1500, 0.7, 1, 1.2);
+      Synth.air(a, r, 0.2, 0.85, 3800, 2100, 0.8, 0.5);
+      Synth.grains(a, r, 0, 1, 80, 1500, 5200, 0.35, 0.006);
+    }
+  ],
+  crab: [
+    3,
+    0.3,
+    0.5,
+    0.05,
+    (a, r) => {
+      for (let i = 0; i < 6; i++) Synth.modes(a, r, i * 0.045 + rand(0.012), stone(rand(1500, 2900), 0.008), 0.6);
+      Synth.grains(a, r, 0, 0.28, 24, 1800, 5200, 0.5, 0.004);
+    }
+  ],
+  roll: [
+    2,
+    0.5,
+    0.6,
+    0.06,
+    (a, r) => {
+      Synth.air(a, r, 0, 0.42, 500, 1300, 1, 0.8);
+      Synth.thump(a, r, 0.03, 190, 90, 0.05, 0.6);
+      Synth.thump(a, r, 0.22, 210, 100, 0.045, 0.5);
+      Synth.grains(a, r, 0, 0.4, 60, 1000, 4600, 0.5);
+    }
+  ],
+  squelch: [
+    3,
+    0.45,
+    0.7,
+    0.04,
+    (a, r) => {
+      Synth.air(a, r, 0, 0.2, 260, 900, 3.2, 1, 0.6);
+      Synth.air(a, r, 0.14, 0.26, 1100, 300, 3.6, 0.9, 0.7);
+      Synth.thump(a, r, 0, 170, 80, 0.06, 0.7);
+      Synth.grains(a, r, 0.05, 0.3, 16, 300, 1100, 0.7, 0.02);
+    }
+  ],
+  quake: [
+    1,
+    2.6,
+    0.95,
+    0.2,
+    (a, r) => {
+      Synth.air(a, r, 0, 2.5, 90, 150, 1, 1, 0.6, 0);
+      for (let i = 0; i < 12; i++) Synth.thump(a, r, 0.1 + i * 0.17 + rand(0.08), 150, 58, 0.09, rand(0.3, 0.8));
+      Synth.grains(a, r, 0.2, 2, 120, 300, 2200, 0.5, 0.014);
+    }
+  ],
   snap: [
     2,
     0.5,

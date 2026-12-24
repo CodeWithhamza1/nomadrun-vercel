@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { lerp, rand, seeded } from '../core/helpers.js';
+import { SEA } from '../data/biomes.js';
+import { seaArch, seaCover, seaObstacle, seaPillar, seaScenery } from './sea.js';
 import { M4, boxUV, cone, cyl, lathe, merge, part, rock } from '../render/geometry.js';
 
 export function mushroom(h, r, capCol, stemCol, seed = 1) {
@@ -179,6 +181,7 @@ export function palm(h, lean, seed) {
 }
 /* roadside scenery: three variants per biome */
 export function sceneryGeometries(b) {
+  if (b === SEA) return seaScenery();
   const q = seeded(b * 17 + 3);
   if (b === 4)
     return [
@@ -395,6 +398,7 @@ export function coverGeometry(b) {
         )
       );
     };
+  if (b === SEA) return merge([...seaCover(blade, q), ...a]);
   if (b === 4) {
     for (let i = 0; i < 16; i++) blade(0.4 + q() * 0.6, 0.03, i % 3 ? 0x5f9a3c : 0x86b84e, 0, 0.6);
     for (let i = 0; i < 3; i++)
@@ -432,6 +436,7 @@ export function coverGeometry(b) {
 }
 /* one monumental gateway per biome, spanning the whole path */
 export function archGeometry(b) {
+  if (b === SEA) return seaArch();
   const a = [],
     q = seeded(b * 29 + 7),
     R = 9.2,
@@ -578,6 +583,7 @@ export function archGeometry(b) {
 }
 /* Track obstacles. type: low | over | block; wide = spans all three lanes */
 export function obstacleGeometry(b, type, wide) {
+  if (b === SEA) return seaObstacle(type, wide);
   if (b === 5) return obstacleGeometry(2, type, wide);
   if (b === 6) return obstacleGeometry(0, type, wide);
   const w = wide ? 7.6 : 2.2,
@@ -793,6 +799,7 @@ export function ventGeometry() {
 // hits that stagger instead of ending the run
 
 export function pillarGeometry(b) {
+  if (b === SEA) return seaPillar();
   if (b === 4)
     return merge([
       fluted(0.5, 1.3, 0xdfd5b4, M4(0, 0.65, 0), 14),

@@ -20,6 +20,7 @@ export const MISSIONS = [
   M('cr1', 'Finish a carpet crossing', 'sum', 'cross', 1, 70),
   M('d1500', 'Run 1,500 m in one run', 'run', 'dist', 1500, 80),
   M('jinn3', 'Drive off 3 jinn', 'sum', 'jinnBeaten', 3, 90),
+  M('roll10', 'Perfect rolls: swipe down just before landing, 10 times', 'sum', 'roll', 10, 90),
   M('sl40', 'Slide 40 times', 'sum', 'slide', 40, 60),
   M('pow800', 'Spartan: 800 m without a power-up', 'free', 'power', 800, 100),
   M('nt3', 'Come through 3 nights', 'sum', 'night', 3, 90),
@@ -29,20 +30,27 @@ export const MISSIONS = [
   M('rl3', 'Find 3 relic shards', 'sum', 'relics', 3, 100),
   M('hit1500', 'Steady feet: 1,500 m without a stumble', 'free', 'hit', 1500, 150),
   M('rn3', 'Come through 3 rainstorms', 'sum', 'rain', 3, 100),
+  M('ds3', 'Come through 3 dust storms', 'sum', 'dust', 3, 110),
   M('gap40', 'Leap 40 gaps in the road', 'sum', 'gap', 40, 140),
   M('s50k', 'Score 50,000 in one run', 'run', 'score', 50000, 160),
   M('d3000', 'Run 3,000 m in one run', 'run', 'dist', 3000, 180),
   M('sm25', 'Smash 25 obstacles', 'sum', 'smash', 25, 120),
   M('coin800', 'Allergic to gold: 800 m without a coin', 'free', 'coin', 800, 180),
+  M('qk3', 'Come through 3 earthquakes', 'sum', 'quake', 3, 160),
   M('t15', 'Use your talisman 15 times', 'sum', 'charm', 15, 160),
   M('l20', 'Reach level 20', 'run', 'level', 20, 220),
   M('jinn15', 'Drive off 15 jinn', 'sum', 'jinnBeaten', 15, 240),
   M('pow2000', 'Spartan: 2,000 m without a power-up', 'free', 'power', 2000, 260),
   M('cr10', 'Finish 10 carpet crossings', 'sum', 'cross', 10, 220),
+  M('hit3000', 'Steady feet: 3,000 m without a stumble', 'free', 'hit', 3000, 300),
+  M('d5000', 'Run 5,000 m in one run', 'run', 'dist', 5000, 300),
+  M('roll60', 'Perfect rolls: swipe down just before landing, 60 times', 'sum', 'roll', 60, 260),
+  M('l30', 'Reach level 30', 'run', 'level', 30, 380),
   M('one5000', 'One life: 5,000 m without a continue', 'free', 'continue', 5000, 320),
   M('d42k', 'Run 42 km in total', 'sum', 'dist', 42000, 400),
   M('s200k', 'Score 200,000 in one run', 'run', 'score', 200000, 450),
-  M('l40', 'Reach level 40', 'run', 'level', 40, 600)
+  M('l40', 'Reach level 40', 'run', 'level', 40, 600),
+  M('s500k', 'Score 500,000 in one run', 'run', 'score', 500000, 900)
 ];
 
 /* one a day, the same for everyone on that date; the reward grows with the streak */
@@ -55,7 +63,8 @@ export const DAILY = [
   ['Drive off 2 jinn today', 'jinnBeaten', 2],
   ['Jump 60 times today', 'jump', 60],
   ['Finish 6 level goals today', 'goals', 6],
-  ['Slide 40 times today', 'slide', 40]
+  ['Slide 40 times today', 'slide', 40],
+  ['Land 8 perfect rolls today', 'roll', 8]
 ].map(([text, key, need]) => ({ text, key, need }));
 export const dailyPay = (streak) => 50 + 20 * Math.min(7, Math.max(1, streak));
 

@@ -2,7 +2,7 @@ import { audio } from '../audio/audio.js';
 import { LANE } from '../core/constants.js';
 import { buzz, clamp, pick, rand } from '../core/helpers.js';
 import { SAVE, persist } from '../core/save.js';
-import { BIOMES, biomeAt } from '../data/biomes.js';
+import { biomeAt } from '../data/biomes.js';
 import { hero } from '../data/heroes.js';
 import { baseSpeed } from '../data/levels.js';
 import { POWERS, powerOf } from '../data/powers.js';
@@ -13,6 +13,7 @@ import { give, shatter } from './obstacles.js';
 import { quests } from './quests.js';
 import { charm } from './charm.js';
 import { G, go, p, state } from './state.js';
+import { found } from './shards.js';
 import { track } from './track.js';
 import { train } from './train.js';
 import { profile } from '../player/profile.js';
@@ -234,11 +235,7 @@ export const powers = {
       G.stamina = 100;
       say('Chest  the storm falls back');
     } else {
-      const b = biomeAt(G.run);
-      SAVE.shards[b]++;
-      G.relics++;
-      profile.add('relics');
-      say('Chest  ' + BIOMES[b].shard);
+      say('Chest  ' + found(biomeAt(G.run)));
     }
   },
   tick(dt) {

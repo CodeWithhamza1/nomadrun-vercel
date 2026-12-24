@@ -271,11 +271,53 @@ export const BIOMES = [
     strata: 0x55606d,
     k: [6, 0.06, 7, 0.7],
     o: [-0.4, 0.03]
+  },
+  {
+    /* water 2 = open sea: swell, foam and deep colour (world/terrain.js) */
+    name: 'Arabian Sea',
+    dust: 0xe8f4f2,
+    rip: [0, 0],
+    shard: 'Black pearl',
+    sky: 0x1668b8,
+    haze: 0x7fc4da,
+    sun: 0xfff0c8,
+    sunI: 3.7,
+    sunDir: [0.17, 0.29, -0.94],
+    hemiS: 0xc8ecff,
+    hemiG: 0x3f8f90,
+    hemiI: 1.25,
+    rim: 0x7ff0ff,
+    rimI: 1.1,
+    fog: 0.006,
+    glow: 0x000000,
+    path: 0xffe6bc,
+    lit: 1.75,
+    cloud: 0xffffff,
+    sil: 0x5f94a4,
+    mote: 0xff7a4a,
+    refl: 0xbfe8f0,
+    p: [0.5, 0, 0, 0],
+    ice: 0,
+    lava: 1,
+    water: 2,
+    wet: 0.95,
+    lift: 0x02122a,
+    gain: 0xfffaf0,
+    sat: 1.16,
+    shaft: 0xfff2c4,
+    shaftA: 0.04,
+    glare: 0.3,
+    mist: 0xe4f8fa,
+    mistA: 0.09,
+    strata: 0xb59a72,
+    k: [1.5, 0.05, 3.2, 0.1],
+    o: [-4.4, -0.03]
   }
 ];
 export const NB = BIOMES.length;
+export const SEA = 7;
 /* which biome a distance falls in: the desert opens every run, the rest come in a fresh order each time */
 export const biomeAt = (run) => {
-  const o = G.order || [0, 1, 2, 3, 4, 5, 6];
+  const o = G.order || BIOMES.map((_, i) => i);
   return o[Math.max(0, Math.floor(run / BIOME_LEN)) % NB];
 };
