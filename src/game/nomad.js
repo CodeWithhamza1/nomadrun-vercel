@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { fuseRigid } from '../render/rigid.js';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { clamp, damp, lerp, smooth } from '../core/helpers.js';
 import { SAVE } from '../core/save.js';
@@ -1203,6 +1204,7 @@ export class Nomad {
       }
     };
     fuse(this.root);
+    this.fused = fuseRigid(this.root);
   }
   /* put on a hero: colours, headwear, gear */
   become(hi, oi) {
@@ -1232,6 +1234,7 @@ export class Nomad {
     this.hem.visible = this.hemTrim.visible = !h.dress;
     this.root.scale.setScalar(h.size || 1);
     this.cloak.fresh = this.scarf.fresh = true;
+    this.fused.refresh();
   }
   dress(i) {
     const k = SKINS[i] || SKINS[0];

@@ -18,8 +18,8 @@ import { canvasOf } from '../render/textures.js';
    move   what it does each frame; z is metres past the runner (negative = ahead), eta the seconds until it arrives
    The rule for all of them: a clear sign from far away, and everything decided SETTLE seconds before arrival.
    Things that come towards the runner only look nearer sooner; their place in the pattern never moves. */
-const STONE = [0xc98556, 0x8f7a9e, 0xbfdcf0, 0x8a7a76, 0xb9a06c, 0xb79ae0, 0x9aa6b2, 0xd8bf92];
-const MIRE = [0x7a4a1e, 0x3f4a2a, 0x9cc4dc, 0x55413c, 0x6a5a34, 0x8a5fc0, 0x5a6a78, 0x9a8a5a];
+const STONE = [0xc98556, 0x8f7a9e, 0xbfdcf0, 0x8a7a76, 0xb9a06c, 0xb79ae0, 0x9aa6b2, 0xd8bf92, 0x9a968a, 0xcab48a, 0xb0aaa0, 0xc4d0dc];
+const MIRE = [0x7a4a1e, 0x3f4a2a, 0x9cc4dc, 0x55413c, 0x6a5a34, 0x8a5fc0, 0x5a6a78, 0x9a8a5a, 0x3a3222, 0x6a5430, 0x5a5650, 0xa8bccc];
 const IRON = 0x3a3f4e;
 const EMBER = 0xff5a24;
 const SEG = 20;
@@ -460,6 +460,57 @@ export const TRAPS = {
       D.head.rotation.set(0, o.dir < 0 ? Math.PI : 0, Math.atan2(_d.y, Math.abs(_d.x)), 'YXZ');
       D.head.visible = o.a > 0.01 && o.a < 1.06;
       return 0;
+    }
+  },
+
+  /* a stone guard that keeps stepping into the runner's lane, until he is one second away. Wait, then go round it */
+  guard: {
+    hit: [0.5, 0, 9],
+    hw: 0.95,
+    build(g, sub, b) {
+      const c = STONE[b];
+      g.userData.man = sub(
+        geo(b + 'guard', () =>
+          merge([
+            part(rock(0.62, 0.12, 401, 1), c, M4(0, 1.45, 0, 0, 0, 0, 1.15, 1.2, 0.72)),
+            part(rock(0.34, 0.1, 402, 1), c, M4(0, 2.52, 0.04, 0, 0, 0, 0.9, 1.1, 0.95)),
+            part(cone(0.3, 0.55, 10), IRON, M4(0, 2.98, 0)),
+            part(new THREE.TorusGeometry(0.31, 0.05, 6, 18).rotateX(Math.PI / 2), 0xc9973a, M4(0, 2.72, 0.02), 0.2),
+            ...[-1, 1].flatMap((k) => [
+              part(cyl(0.2, 0.26, 1, 9), c, M4(k * 0.3, 0.5, 0)),
+              part(rock(0.3, 0.12, 405 + k, 0), c, M4(k * 0.72, 2, 0)),
+              part(cyl(0.13, 0.17, 0.9, 8), c, M4(k * 0.78, 1.5, 0.2, -0.5)),
+              part(new THREE.SphereGeometry(0.045, 8, 6), EMBER, M4(k * 0.11, 2.56, 0.33), 2)
+            ]),
+            part(cyl(0.72, 0.72, 0.1, 24).rotateX(Math.PI / 2), IRON, M4(0, 1.35, 0.62)),
+            part(new THREE.TorusGeometry(0.72, 0.06, 8, 28), 0xc9973a, M4(0, 1.35, 0.64), 0.2),
+            part(new THREE.SphereGeometry(0.18, 12, 8), 0xc9973a, M4(0, 1.35, 0.68, 0, 0, 0, 1, 1, 0.6), 0.3)
+          ])
+        ),
+        OBMAT[b],
+        0
+      );
+      g.userData.man.castShadow = true;
+    },
+    move(o, dt, z, eta, D) {
+      if (o.tx === undefined) o.tx = o.x;
+      if (eta > SETTLE) {
+        if (z > -110) o.tx = p.x;
+      } else if (!o.go) {
+        o.go = 1;
+        o.tx = Math.round(clamp(o.x, -LANE, LANE) / LANE) * LANE;
+        if (z < 4) audio.play('thud', 0, here(o, z));
+        stage.fx.burst(o.x, 0.2, z, 8, BIOMES[o.b].dust, 2.6, 0.2, 0.6, -2);
+      }
+      const go = clamp(o.tx - o.x, -1, 1) * Math.min(1, dt * (o.go ? 12 : 3.4));
+      o.x += go;
+      o.roll += Math.abs(go) * 3.2;
+      D.man.rotation.z = Math.sin(o.roll) * 0.07;
+      D.man.position.y = Math.abs(Math.sin(o.roll)) * 0.09;
+      return 0;
+    },
+    reset(o) {
+      o.tx = undefined;
     }
   },
 

@@ -1,28 +1,6 @@
 /* Account: sign in, create account, forgot password, and the sync row in Settings */
 .nrsw-menutop {
-  position: absolute;
-  right: calc(16px + env(safe-area-inset-right));
-  top: calc(14px + env(safe-area-inset-top));
-  display: flex;
-  gap: 8px;
-}
-.nrsw-topbtn {
-  min-height: 44px;
-  padding: 6px 16px;
-  border: 0;
-  border-radius: 4px;
-  background: rgba(26, 29, 66, 0.72);
-  font-weight: 600;
-  font-size: 18px;
-  cursor: pointer;
-}
-.nrsw-topbtn:hover {
-  background: #2f3578;
-}
-@media (orientation: landscape) {
-  .nrsw-menu > .nrsw-menutop {
-    max-width: none;
-  }
+  display: contents;
 }
 .nrsw-acctbox form,
 .nrsw-acctbox [data-acct='me'] {
@@ -36,34 +14,29 @@
 .nrsw-acctbox .nrsw-btn {
   margin: 0;
 }
-.nrsw-acctbox .nrsw-btn-main {
-  background: #c42338;
-  min-height: 54px;
-  font-size: 22px;
-}
-.nrsw-acctbox .nrsw-btn-main:hover {
-  background: #dc3148;
-}
 .nrsw-acctbox .nrsw-acctclose {
-  margin-top: 12px;
-  background: none;
-  color: #cfc8e4;
+  position: absolute;
+  right: 18px;
+  top: 28px;
+}
+.nrsw-acctbox h2 {
+  padding-right: 56px;
 }
 .nrsw-acctnote {
   margin: 0;
-  color: #cfc8e4;
+  color: #b9c0c6;
   overflow-wrap: anywhere;
 }
 .nrsw-acctnote b {
-  color: #fff6e2;
+  color: #fbf5e9;
   font-weight: 600;
 }
 .nrsw-acctfield {
   display: grid;
   gap: 4px;
-  font-size: 17px;
+  font-size: 14px;
   font-weight: 600;
-  color: #ffcf8f;
+  color: #f2c069;
 }
 .nrsw-acctfield input,
 .nrsw-acctfield select {
@@ -71,34 +44,34 @@
   width: 100%;
   min-height: 48px;
   padding: 8px 12px;
-  border: 2px solid #454b94;
-  border-radius: 4px;
-  background: #272b5f;
-  color: #fff6e2;
+  border: 2px solid #414d5a;
+  border-radius: 12px;
+  background: #1f2730;
+  color: #fbf5e9;
   font: inherit;
-  font-size: 19px;
+  font-size: 15px;
   -webkit-user-select: text;
   user-select: text;
   touch-action: manipulation;
 }
 .nrsw-acctfield input:focus,
 .nrsw-acctfield select:focus {
-  border-color: #ffcf5e;
+  border-color: #f2b84b;
   outline: none;
 }
 .nrsw-acctfield input:read-only {
   background: none;
-  color: #cfc8e4;
+  color: #b9c0c6;
 }
 /* browsers paint saved logins pale blue, which hides light text */
 .nrsw-acctfield input:-webkit-autofill {
-  -webkit-text-fill-color: #fff6e2;
-  box-shadow: 0 0 0 40px #272b5f inset;
+  -webkit-text-fill-color: #fbf5e9;
+  box-shadow: 0 0 0 40px #1f2730 inset;
 }
 .nrsw-acctfield option,
 .nrsw-ptop option {
-  background: #1a1d42;
-  color: #fff6e2;
+  background: #141a21;
+  color: #fbf5e9;
 }
 .nrsw-acctfield .nrsw-acctcode {
   font-size: 30px;
@@ -108,12 +81,12 @@
 }
 .nrsw-accthint {
   min-height: 21px;
-  font-size: 15px;
+  font-size: 13px;
   font-weight: 500;
-  color: #bdb6d8;
+  color: #9aa3ab;
 }
 .nrsw-accthint[data-state='free'] {
-  color: #6fe3cf;
+  color: #6fd3c0;
 }
 .nrsw-accthint[data-state='taken'],
 .nrsw-accthint[data-state='blocked'] {
@@ -135,8 +108,8 @@
   border: 0;
   background: none;
   font-weight: 600;
-  font-size: 17px;
-  color: #cfc8e4;
+  font-size: 14px;
+  color: #b9c0c6;
   cursor: pointer;
 }
 .nrsw-acctlink {
@@ -146,14 +119,14 @@
   border: 0;
   background: none;
   font-weight: 600;
-  font-size: 18px;
-  color: #ffcf8f;
+  font-size: 14.5px;
+  color: #f2c069;
   text-decoration: underline;
   text-underline-offset: 4px;
   cursor: pointer;
 }
 .nrsw-acctlink:disabled {
-  color: #bdb6d8;
+  color: #9aa3ab;
   text-decoration: none;
   cursor: default;
 }
@@ -166,7 +139,7 @@
   display: none;
 }
 .nrsw-acctbox .nrsw-stats dd {
-  font-size: 19px;
+  font-size: 15px;
   overflow-wrap: anywhere;
 }
 .nrsw-syncrow {
@@ -176,28 +149,29 @@
   gap: 12px;
   margin-top: 8px;
   padding-top: 10px;
-  border-top: 1px solid #353a78;
-  font-size: 17px;
-  color: #bdb6d8;
+  border-top: 1px solid #323d49;
+  font-size: 14px;
+  color: #9aa3ab;
 }
 .nrsw-syncrow button {
   flex: none;
   min-height: 40px;
   padding: 4px 14px;
   border: 0;
-  border-radius: 4px;
-  background: #2f3578;
+  border-radius: 12px;
+  background: #2b3541;
   font-weight: 600;
-  font-size: 17px;
+  font-size: 14px;
   cursor: pointer;
 }
 .nrsw-syncrow button:disabled {
   opacity: 0.6;
   cursor: default;
 }
-@media (hover: none) {
-  .nrsw-acct {
-    place-items: start center;
+/* on phones the form starts at the top, clear of the keyboard */
+@media (hover: none) and (orientation: portrait) {
+  .nrsw-sheet > .nrsw-acctbox {
+    height: 100%;
   }
 }
 @media (max-height: 430px) {

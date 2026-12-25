@@ -4,6 +4,7 @@ import { smooth } from '../core/helpers.js';
 import { gfx, lite } from '../core/quality.js';
 import { U, stage } from './stage.js';
 import { look } from '../world/look.js';
+import { river } from '../world/rivers.js';
 
 export const post = {
   on: false,
@@ -43,6 +44,13 @@ export const post = {
     this.mRays = mk(
       `uniform sampler2D uT; uniform vec2 uS,uSc; uniform float uAs; varying vec2 vU; void main(){ vec2 d=(uS-vU)*0.82/float(TAPS); float j=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(0.0671,0.00584)))); vec2 p=vU+d*j; vec3 c=vec3(0.0); float w=1.0; for(int i=0;i<TAPS;i++){ vec2 e=(p-uS)*vec2(uAs,1.0); vec3 t=clamp(texture2D(uT,clamp(p,0.002,0.998)*uSc).rgb-0.3,0.0,1.3); c+=t*w*exp(-dot(e,e)*9.0); w*=DECAY; p+=d; } gl_FragColor=vec4(c/float(TAPS),1.0); }`,
       { uT: T(), uSc: this.uSc, uS: N(new THREE.Vector2()), uAs: N(1) }
+    );
+    this.mCopy = mk(
+      'uniform sampler2D uT; varying vec2 vU; uniform vec2 uSc; void main(){ gl_FragColor=vec4(texture2D(uT,vU*uSc).rgb,1.0); }',
+      {
+        uT: T(),
+        uSc: this.uSc
+      }
     );
     this.mRays.defines = TOUCH ? { TAPS: 11, DECAY: '0.9' } : { TAPS: 20, DECAY: '0.945' };
     this.mOut = mk(
@@ -96,8 +104,10 @@ export const post = {
     this.mOut.defines = {};
   },
   size(w, h, aa) {
-    [this.rt, this.a, this.b, this.r].forEach((t) => t && t.dispose());
-    this.rt = this.a = this.b = this.r = null;
+    [this.rt, this.a, this.b, this.r, this.prev].forEach((t) => t && t.dispose());
+    this.rt = this.a = this.b = this.r = this.prev = null;
+    U.uScr.value = null;
+    U.uScrK.value = 0;
     if (!this.on) return;
     /* R11F_G11F_B10F is half the memory traffic of RGBA16F; fall back where it cannot be drawn to */
     const gl = stage.renderer.getContext();
@@ -127,6 +137,8 @@ export const post = {
     this.a = sm();
     this.b = sm();
     this.r = sm();
+    /* what water mirrors: the frame before this one, at a third of the size */
+    this.prev = new THREE.WebGLRenderTarget(Math.max(1, (w / 3) | 0), Math.max(1, (h / 3) | 0), Object.assign({ depthBuffer: false }, o));
     this.iter = lite() ? 2 : 3;
     const fx = aa && !ms;
     if (!!this.mOut.defines.FXAA !== fx) {
@@ -176,6 +188,14 @@ export const post = {
       as = stage.camera.aspect;
     stage.renderer.setRenderTarget(this.rt);
     stage.renderer.render(stage.scene, stage.camera);
+    /* only while there is water about */
+    U.uScrK.value = 0;
+    if (q.reflect && (river.now || U.uWatA.value || U.uWatB.value)) {
+      this.mCopy.uniforms.uT.value = this.rt.texture;
+      this.pass(this.mCopy, this.prev);
+      U.uScr.value = this.prev.texture;
+      U.uScrK.value = 1;
+    }
     /* where the sun sits on screen, faded out as it leaves the frame */
     const s = this.sun.copy(look.dir).multiplyScalar(300).add(stage.camera.position).project(stage.camera),
       sx = s.x * 0.5 + 0.5,

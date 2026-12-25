@@ -1,13 +1,17 @@
 import * as THREE from 'three';
 import { REDUCED } from '../core/device.js';
-import { damp, lerp, rand } from '../core/helpers.js';
+import { clamp, damp, lerp, rand } from '../core/helpers.js';
 import { gfx } from '../core/quality.js';
 import { SAVE } from '../core/save.js';
 import { U, stage } from '../render/stage.js';
+import { G, p } from '../game/state.js';
 import { updateLife } from './life.js';
+import { trail, updatePath } from './path.js';
+import { river, updateRivers } from './rivers.js';
 import { updateSealife } from './sealife.js';
 import { look, syncZone } from './look.js';
-import { CELL, _v, updateScenery } from './scenery.js';
+import { SNAP, _v, updateScenery } from './scenery.js';
+import { landmarks } from './landmarks.js';
 import { updateMood } from './mood.js';
 import { groundMats, groundMesh, silMeshes, zone } from './terrain.js';
 import { BOX, updateCards } from './weather.js';
@@ -19,9 +23,9 @@ export function buildLights() {
   stage.sun.castShadow = true;
   stage.sun.shadow.mapSize.set(1024, 1024);
   const c = stage.sun.shadow.camera;
-  c.left = -24;
-  c.right = 24;
-  c.top = 26;
+  c.left = -34;
+  c.right = 34;
+  c.top = 38;
   c.bottom = -10;
   c.near = 1;
   c.far = 170;
@@ -79,16 +83,19 @@ export function updateWorld(dt, dist, dz, fogMul, stormK) {
   U.uRefl.value.copy(look.refl);
   U.uIce.value = look.ice;
   groundMesh.material = groundMats[(zone.on ? 1 : 0) + (stage.pits ? 2 : 0)];
-  /* winding road */
-  const cx = (Math.sin(dist * 0.0061) * 0.62 + Math.sin(dist * 0.0137 + 2) * 0.38) * 0.0021;
-  U.uBend.value.set(cx, -0.00062 + Math.sin(dist * 0.0043) * 0.00034);
-  heading += cx * dz * 1.6;
+  /* the trail: where it bends and climbs, and how the sky answers */
+  updatePath(dt, dist, G.speed, look.wild);
+  heading = trail.heading;
   s.uHead.value = heading;
-  const base = Math.floor(dist / CELL) * CELL;
+  s.uPitch.value = trail.grade;
+  const base = Math.floor(dist / SNAP) * SNAP;
   U.uBase.value = base;
   U.uUvS.value = (base / 8) % 64;
   groundMesh.position.z = dist - base;
+  updateRivers(dist);
+  U.uFoot.value.set(p.x, dist, clamp(G.speed / 24, 0.3, 1.6), damp(U.uFoot.value.w, river.wade(dist) && p.y < 0.2 ? 1 : 0, 9, dt));
   updateScenery(dist);
+  landmarks.update(dist);
   stage.weather.forEach((m, b) => {
     const a = wt(b),
       w = m.userData,
@@ -106,7 +113,8 @@ export function updateWorld(dt, dist, dz, fogMul, stormK) {
       a = wt(d.b);
     m.visible = a > 0.002;
     m.material.uniforms.uA.value = a;
-    m.material.uniforms.uO.value = heading * (d.l ? 0.5 : 0.28);
+    m.material.uniforms.uO.value = heading * 0.4775;
+    m.position.y = d.y - trail.grade * d.r;
     m.material.uniforms.uHaze.value.copy(stage.sky.material.uniforms.uHaze.value);
   }
   const wo = stage.wisps.material.uniforms;

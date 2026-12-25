@@ -46,7 +46,14 @@ export const quests = {
     const d = dayKey();
     if (!SAVE.daily || SAVE.daily.d !== d) {
       const old = SAVE.daily || {};
-      SAVE.daily = { d, have: 0, done: false, streak: old.last === yesterday() ? whole(old.streak) : 0, last: old.last || '' };
+      /* paid once for each date: a clock that is turned back does not open an old day again */
+      SAVE.daily = {
+        d,
+        have: 0,
+        done: !!old.last && d <= old.last,
+        streak: old.last === yesterday() ? whole(old.streak) : 0,
+        last: old.last || ''
+      };
     }
     const c = DAILY[dayNumber(new Date()) % DAILY.length];
     return {
@@ -59,8 +66,11 @@ export const quests = {
   },
   week() {
     const w = weekNumber();
-    if (!SAVE.week || SAVE.week.w !== w) SAVE.week = { w, have: 0, done: false };
-    return { ...WEEKLY[w % WEEKLY.length], have: whole(SAVE.week.have), done: !!SAVE.week.done };
+    if (!SAVE.week || SAVE.week.w !== w) {
+      const paid = whole(SAVE.week && SAVE.week.paid);
+      SAVE.week = { w, have: 0, done: paid >= w, paid };
+    }
+    return { ...WEEKLY[w % WEEKLY.length], w, have: whole(SAVE.week.have), done: !!SAVE.week.done };
   },
   count(k, n = 1) {
     this.run[k] = (this.run[k] || 0) + n;
@@ -98,10 +108,12 @@ export const quests = {
     const w = this.week();
     if (!w.done && w.have >= w.need) {
       SAVE.week.done = true;
+      SAVE.week.paid = w.w;
       this.pay('Weekly challenge', w.pay);
     }
   },
   finish(m) {
+    if (this.finished(m)) return;
     profile.data.badges[m.id] = Date.now();
     delete SAVE.quest[m.id];
     this.pay(m.text.split(':')[0], m.pay);

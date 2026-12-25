@@ -4,14 +4,14 @@
   z-index: 9;
   display: grid;
   place-content: center;
-  gap: 18px;
   justify-items: center;
-  background: #1a1d42;
-  transition:
-    opacity 0.5s,
-    visibility 0.5s;
-  text-align: center;
+  gap: 20px;
   padding: 24px;
+  background: radial-gradient(ellipse 90% 60% at 50% 42%, #24303a, #11161c 72%);
+  text-align: center;
+  transition:
+    opacity 0.7s,
+    visibility 0.7s;
 }
 .nrsw-load.nrsw-done {
   opacity: 0;
@@ -20,29 +20,28 @@
 .nrsw-load p {
   margin: 0;
   font:
-    400 44px/1 'Nrsw Display',
+    400 48px/1 'Nrsw Display',
     serif;
+  color: #fbf5e9;
+}
+.nrsw-load .nrsw-hem {
+  width: 198px;
 }
 .nrsw-load small {
-  font-size: 18px;
   max-width: 320px;
+  font-size: 14px;
 }
 .nrsw-loadtrack {
-  width: 180px;
-  height: 5px;
-  background: #363c86;
-  border-radius: 3px;
+  width: 198px;
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(247, 241, 229, 0.16);
   overflow: hidden;
 }
 .nrsw-loadbar {
   height: 100%;
-  background: #c42338;
+  background: #f2b84b;
   transform: scaleX(0);
   transform-origin: left;
-}
-@media (prefers-reduced-motion: reduce) {
-  .nrsw-flash.nrsw-pop,
-  .nrsw-gap[data-danger='true'] {
-    animation: none;
-  }
+  transition: transform 0.3s;
 }

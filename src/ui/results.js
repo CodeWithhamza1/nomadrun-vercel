@@ -1,4 +1,5 @@
-import { $ } from '../core/helpers.js';
+import { REDUCED } from '../core/device.js';
+import { $, clamp } from '../core/helpers.js';
 import { SAVE } from '../core/save.js';
 import { BIOMES, SEA } from '../data/biomes.js';
 import { warden } from '../game/jinn.js';
@@ -7,6 +8,8 @@ import { quests } from '../game/quests.js';
 import { G } from '../game/state.js';
 import { profile } from '../player/profile.js';
 import { biome } from '../world/look.js';
+
+const N = (n) => Math.floor(n).toLocaleString('en');
 
 export const resultsUi = {
   results() {
@@ -27,7 +30,11 @@ export const resultsUi = {
         'Hit by falling masonry',
         'Hit by a falling crystal',
         'Hit by a falling rock',
-        'Hit by a falling anchor'
+        'Hit by a falling anchor',
+        'Hit by a falling rock',
+        'Hit by a falling rock',
+        'Hit by a falling rock',
+        'Hit by a snowball'
       ][biome],
       beam: 'Cut by a crystal beam',
       snap: 'Bitten by a snapper',
@@ -35,6 +42,7 @@ export const resultsUi = {
       spire: 'You flew into a spire',
       spike: 'Caught by spikes',
       log: 'Flattened by a log',
+      guard: 'Stopped by a stone guard',
       press: 'Crushed by a closing wall',
       rotor: 'Caught by spinning blades',
       serpent: 'Struck by a sand serpent',
@@ -49,7 +57,7 @@ export const resultsUi = {
     $('nrsw-cause').textContent = c[G.cause];
     $('nrsw-newbest').hidden = !G.newBest;
     const r = {
-      'nrsw-r-dist': Math.floor(G.run).toLocaleString('en') + ' m',
+      'nrsw-r-dist': N(G.run),
       'nrsw-r-score': Math.floor(G.score).toLocaleString('en'),
       'nrsw-r-best': SAVE.best.toLocaleString('en'),
       'nrsw-r-level': G.level,
@@ -61,17 +69,36 @@ export const resultsUi = {
       'nrsw-r-relic': G.relics
     };
     for (const k in r) $(k).textContent = r[k];
-    {
-      const f = profile.fresh,
-        e = $('nrsw-badge');
-      e.hidden = !f.length;
-      e.textContent = f.map(([n, c]) => `${n}  +${c} coins`).join('\n');
+    /* the distance counts itself out */
+    if (!REDUCED) {
+      const e = $('nrsw-r-dist'),
+        end = Math.floor(G.run),
+        t0 = performance.now(),
+        tick = (t) => {
+          const k = clamp((t - t0) / 900, 0, 1);
+          e.textContent = N(Math.round(end * (1 - Math.pow(1 - k, 3))));
+          if (k < 1) requestAnimationFrame(tick);
+        };
+      requestAnimationFrame(tick);
     }
+    /* what was finished since the last time this card was up, each reward once */
     {
-      const e = $('nrsw-questdone');
-      e.hidden = !quests.done.length;
-      e.textContent = quests.done.map(([n, c]) => `${n}  +${c} coins`).join('\n');
-      this.missionBox('nrsw-overmiss');
+      const e = $('nrsw-badge'),
+        won = [...quests.done, ...profile.fresh];
+      e.hidden = !won.length;
+      e.textContent = '';
+      for (const [n, c] of won) {
+        const row = document.createElement('span'),
+          pay = document.createElement('b');
+        row.textContent = n;
+        pay.textContent = '+' + N(c);
+        pay.className = 'nrsw-coin';
+        row.append(pay);
+        e.append(row);
+      }
+      quests.done = [];
+      profile.fresh = [];
+      this.missionBox('nrsw-overmiss', true);
     }
     for (const k of ['goals', 'foe', 'dash', 'relic']) {
       const e = $('nrsw-r-' + k),
@@ -83,10 +110,11 @@ export const resultsUi = {
         ok = SAVE.coins >= c,
         b = $('nrsw-revive');
       b.disabled = !ok;
-      b.textContent = `Continue for ${c} coins`;
+      b.innerHTML = '<span>Continue</span>';
+      b.append(Object.assign(document.createElement('span'), { className: 'nrsw-coin', textContent: N(c) }));
       $('nrsw-revnote').textContent = ok
-        ? `You have ${SAVE.coins.toLocaleString('en')} coins`
-        : `You have ${SAVE.coins.toLocaleString('en')} coins. ${c - SAVE.coins} more needed`;
+        ? `You have ${N(SAVE.coins)} coins. The next one costs ${N(revive.next)}`
+        : `You have ${N(SAVE.coins)} coins, ${N(c - SAVE.coins)} short`;
       $('nrsw-retry').classList.toggle('nrsw-btn-main', !ok);
       b.classList.toggle('nrsw-btn-main', ok);
     }

@@ -6,7 +6,7 @@ import { silMeshes } from './terrain.js';
 
 export function buildSky() {
   stage.sky = new THREE.Mesh(
-    new THREE.SphereGeometry(420, 32, 20),
+    new THREE.SphereGeometry(760, 32, 20),
     new THREE.ShaderMaterial({
       side: THREE.BackSide,
       depthWrite: false,
@@ -20,17 +20,17 @@ export function buildSky() {
         uCloud: { value: new THREE.Color() },
         uP: { value: new THREE.Vector4() },
         uHead: { value: 0 },
+        uPitch: { value: 0 },
         uNoise: U.uNoise
       },
       vertexShader: 'varying vec3 vD; void main(){ vD=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-      fragmentShader: `uniform sampler2D uNoise; uniform float uTime,uHead; uniform vec3 uTop,uHaze,uSun,uDir,uCloud; uniform vec4 uP; varying vec3 vD;
+      fragmentShader: `uniform sampler2D uNoise; uniform float uTime,uHead,uPitch; uniform vec3 uTop,uHaze,uSun,uDir,uCloud; uniform vec4 uP; varying vec3 vD;
       float h(vec2 p){ vec3 q=fract(vec3(p.xyx)*0.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
       float n(vec2 p){ return texture2D(uNoise,p*0.11).b; }
       float fb(vec2 p){ return texture2D(uNoise,p*0.14).r*0.62+texture2D(uNoise,p*0.37+0.3).g*0.38; }
       void main(){
-        vec3 d=normalize(vD); float y=max(d.y,0.0);
+        vec3 d=normalize(vD); float s=max(dot(d,uDir),0.0); d=normalize(d+vec3(0.0,uPitch,0.0)); float y=max(d.y,0.0);
         vec3 c=mix(uHaze,uTop,pow(smoothstep(0.0,0.62,y),0.7));
-        float s=max(dot(d,uDir),0.0);
         c+=uSun*(smoothstep(0.99955,0.99985,s)*11.0+pow(s,90.0)*0.45+pow(s,7.0)*0.2);
         vec2 q=d.xz/(d.y+0.16)+vec2(uHead*0.6,0.0);
         if(d.y>0.0){
@@ -55,7 +55,7 @@ export function buildSky() {
 export function buildSilhouettes() {
   for (let b = 0; b < NB; b++)
     for (let l = 0; l < 2; l++) {
-      const R = l ? 250 : 330,
+      const R = l ? 470 : 600,
         g = new THREE.CylinderGeometry(R, R, 1, 48, 1, true);
       const m = new THREE.Mesh(
         g,
@@ -71,21 +71,23 @@ export function buildSilhouettes() {
             uG: { value: new THREE.Color(BIOMES[b].glow) },
             uA: { value: 0 },
             uO: { value: 0 },
-            uL: { value: l ? 0.42 : 0.7 }
+            uL: { value: l ? 0.42 : 0.7 },
+            uTopC: U.uTopC,
+            uE: { value: new THREE.Vector2((l ? 115 : 180) / R, -30 / R) }
           },
           vertexShader: 'varying vec2 vU; void main(){ vU=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-          fragmentShader: `uniform sampler2D uT; uniform vec3 uC,uHaze,uG; uniform float uA,uO,uL,uDim; varying vec2 vU;
-        void main(){ vec4 t=texture2D(uT,vec2(vU.x*3.0+uO,vU.y)); vec3 c=mix(uC*uDim*(0.55+0.45*t.r),uHaze,uL+(1.0-uL)*(1.0-smoothstep(0.0,0.5,vU.y))); c+=uG*t.g*0.9; gl_FragColor=vec4(c,t.a*uA);
+          fragmentShader: `uniform sampler2D uT; uniform vec3 uC,uHaze,uG; uniform float uA,uO,uL,uDim; uniform vec3 uTopC; uniform vec2 uE; varying vec2 vU;
+        void main(){ vec3 hz=mix(uHaze,uTopC,pow(smoothstep(0.0,0.62,vU.y*uE.x+uE.y),0.7)); vec4 t=texture2D(uT,vec2(vU.x*3.0+uO,vU.y)); vec3 c=mix(uC*uDim*(0.55+0.45*t.r),hz,uL+(1.0-uL)*(1.0-smoothstep(0.0,0.5,vU.y))); c=mix(c,mix(vec3(0.93,0.96,1.0)*uDim,hz,uL*0.62),t.b*0.9); c+=uG*t.g*(1.0-t.b)*0.9; gl_FragColor=vec4(c,t.a*uA);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         }`
         })
       );
-      m.scale.y = l ? 74 : 105;
-      m.position.y = m.scale.y / 2 - 22;
+      m.scale.y = l ? 115 : 180;
+      m.position.y = m.scale.y / 2 - 30;
       m.renderOrder = -9 + l;
       m.frustumCulled = false;
-      m.userData = { b, l };
+      m.userData = { b, l, r: R, y: m.position.y };
       stage.scene.add(m);
       silMeshes.push(m);
     }

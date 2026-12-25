@@ -8,22 +8,14 @@ body[data-sheet='profile'][data-state='menu'] .nrsw-menu {
 .nrsw-revnote {
   margin: -4px 0 0;
   text-align: center;
-  font-size: 16px;
-  color: #ffe08a;
-}
-.nrsw-wardhead {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-}
-.nrsw-wardhead .nrsw-coin {
-  font-size: 22px;
+  font-size: 13.5px;
+  color: #f5cd7c;
 }
 .nrsw-power {
   grid-column: 2;
-  font-size: 16px;
+  font-size: 13.5px;
   line-height: 1.25;
-  color: #ffe9bd;
+  color: #e9dcc2;
 }
 .nrsw-herorow {
   grid-template-rows: auto auto auto;
@@ -48,51 +40,17 @@ body[data-sheet='profile'][data-state='menu'] .nrsw-menu {
     width: min(48vw, 470px);
   }
 }
-.nrsw-trio {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-@media (orientation: landscape) {
-  .nrsw-trio {
-    grid-template-columns: repeat(3, 1fr);
-  }
-  .nrsw-trio .nrsw-btn {
-    font-size: 16px;
-  }
-}
-.nrsw-duo {
-  display: flex;
-  gap: 10px;
-}
-.nrsw-duo .nrsw-btn {
-  flex: 1;
-  min-width: 0;
-  padding-left: 8px;
-  padding-right: 8px;
-}
-.nrsw-install {
-  background: #1f7f78;
-}
-.nrsw-install:hover {
-  background: #279a91;
-}
 .nrsw-steps {
   margin: 0;
   padding-left: 24px;
-  font-size: 19px;
+  font-size: 15px;
 }
 .nrsw-steps li {
   margin: 8px 0;
 }
-.nrsw-hello {
-  margin-right: 14px;
-  color: #fff6e2;
-  font-weight: 600;
-}
 .nrsw-badge {
   margin: 0;
-  color: #ffe08a;
+  color: #f5cd7c;
   font-weight: 600;
   white-space: pre-line;
 }
@@ -106,7 +64,7 @@ body[data-sheet='profile'][data-state='menu'] .nrsw-menu {
 .nrsw-ptop select {
   background: none;
   border: 0;
-  border-bottom: 2px solid #454b94;
+  border-bottom: 2px solid #414d5a;
   border-radius: 0;
   padding: 2px 0;
   min-width: 0;
@@ -116,65 +74,65 @@ body[data-sheet='profile'][data-state='menu'] .nrsw-menu {
   -webkit-user-select: text;
 }
 .nrsw-ptop select {
-  color: #fff6e2;
+  color: #fbf5e9;
   font-family: inherit;
   font-weight: 600;
   cursor: pointer;
 }
 .nrsw-ptop input:focus,
 .nrsw-ptop select:focus {
-  border-color: #ffcf5e;
+  border-color: #f2b84b;
   outline: none;
 }
 .nrsw-pname {
   font:
     400 34px/1.1 'Nrsw Display',
     serif;
-  color: #fff6e2;
+  color: #fbf5e9;
 }
 .nrsw-pland {
   width: 132px !important;
-  font-size: 17px;
+  font-size: 14px;
   text-align: right;
 }
 .nrsw-ptop input::placeholder {
-  color: #8f8ab5;
+  color: #7d8790;
 }
 .nrsw-prank {
-  color: #ffcf8f;
+  color: #f2c069;
   font-weight: 600;
 }
 .nrsw-pleft {
-  font-size: 15px;
-  color: #bdb6d8;
+  font-size: 13px;
+  color: #9aa3ab;
   text-align: right;
 }
 .nrsw-pxpline {
   grid-column: 1/-1;
   height: 7px;
-  border-radius: 4px;
-  background: #353a78;
+  border-radius: 12px;
+  background: #323d49;
   overflow: hidden;
   margin: 4px 0 10px;
 }
 .nrsw-pxpline i {
   display: block;
   height: 100%;
-  background: #ffcf5e;
+  background: #f2b84b;
   transform-origin: left;
 }
 .nrsw-pstats {
   padding-right: 6px;
 }
 .nrsw-pstats dd {
-  font-size: 19px;
+  font-size: 15px;
 }
 .nrsw-phead {
   margin: 16px 0 6px;
   font:
     400 25px/1 'Nrsw Display',
     serif;
-  color: #ffcf8f;
+  color: #f2c069;
 }
 .nrsw-pbar {
   display: grid;
@@ -185,14 +143,14 @@ body[data-sheet='profile'][data-state='menu'] .nrsw-menu {
 }
 .nrsw-pbar b {
   font-weight: 600;
-  font-size: 17px;
-  color: #dcd6ea;
+  font-size: 14px;
+  color: #d3d7da;
 }
 .nrsw-pbar i {
   grid-column: 1/-1;
   height: 7px;
-  border-radius: 4px;
-  background: #2c3069;
+  border-radius: 12px;
+  background: #2a333d;
   overflow: hidden;
 }
 .nrsw-pbar u {
@@ -202,27 +160,27 @@ body[data-sheet='profile'][data-state='menu'] .nrsw-menu {
 }
 .nrsw-pbar small {
   grid-column: 1/-1;
-  font-size: 15px;
-  color: #bdb6d8;
+  font-size: 13px;
+  color: #9aa3ab;
 }
 .nrsw-pbar[data-done='true'] b {
-  color: #ffcf5e;
+  color: #f2b84b;
 }
 .nrsw-prun {
   display: grid;
   grid-template-columns: 1fr auto;
   gap: 0 10px;
   padding: 8px 6px 8px 0;
-  border-bottom: 1px solid #2c3069;
+  border-bottom: 1px solid #2a333d;
   font-variant-numeric: tabular-nums;
 }
 .nrsw-prun b {
-  font-size: 22px;
-  color: #fff6e2;
+  font-size: 16.5px;
+  color: #fbf5e9;
 }
 .nrsw-prun small {
-  font-size: 15px;
-  color: #bdb6d8;
+  font-size: 13px;
+  color: #9aa3ab;
   grid-column: 1/-1;
 }
 .nrsw-pfoot {
@@ -231,17 +189,17 @@ body[data-sheet='profile'][data-state='menu'] .nrsw-menu {
   gap: 8px;
   align-items: center;
   margin-top: 8px;
-  font-size: 15px;
-  color: #bdb6d8;
+  font-size: 13px;
+  color: #9aa3ab;
 }
 .nrsw-pfoot button {
   border: 0;
-  border-radius: 4px;
-  background: #2f3578;
+  border-radius: 12px;
+  background: #2b3541;
   min-height: 40px;
   padding: 4px 12px;
   font-weight: 600;
-  font-size: 16px;
+  font-size: 13.5px;
   cursor: pointer;
 }
 .nrsw-psheet[data-preview='true'] .nrsw-setbox {
@@ -259,33 +217,9 @@ body[data-sheet='profile'][data-state='menu'] .nrsw-menu {
   }
 }
 .nrsw-psheet .nrsw-tabs button {
-  font-size: 17px;
+  font-size: 14px;
 }
 @media (max-height: 430px) {
-  .nrsw-menu .nrsw-title {
-    font-size: 44px;
-  }
-  .nrsw-psheet .nrsw-setbox {
-    display: grid;
-    grid-template: auto auto minmax(0, 1fr) auto/1fr auto;
-    column-gap: 10px;
-  }
-  .nrsw-psheet .nrsw-setbox > * {
-    grid-column: 1/-1;
-  }
-  .nrsw-psheet .nrsw-pfoot {
-    grid-column: 1;
-    margin: 4px 0 0;
-  }
-  .nrsw-psheet .nrsw-setdone {
-    grid-column: 2;
-    margin: 4px 0 0;
-    min-height: 36px;
-    font-size: 18px;
-  }
-  .nrsw-psheet .nrsw-panes.nrsw-scroll {
-    height: 100%;
-  }
   .nrsw-pname {
     font-size: 25px;
   }
@@ -299,12 +233,9 @@ body[data-sheet='profile'][data-state='menu'] .nrsw-menu {
     min-height: 34px;
   }
 }
-.nrsw-trio .nrsw-btn {
-  padding: 10px 6px;
-}
 .nrsw-jinn {
   border-left: 5px solid;
-  background: #272b5f;
+  background: #1f2730;
   padding: 10px 14px;
   margin-top: 10px;
   border-radius: 0 5px 5px 0;
@@ -317,19 +248,19 @@ body[data-sheet='profile'][data-state='menu'] .nrsw-menu {
 }
 .nrsw-jinn h3 span {
   font: 600 22px/1 serif;
-  color: #ffcf8f;
+  color: #f2c069;
   margin-left: 6px;
 }
 .nrsw-jinn p {
   margin: 6px 0 0;
-  font-size: 17px;
+  font-size: 14px;
 }
 .nrsw-jinn .nrsw-jinnref {
-  font-size: 15px;
-  color: #bdb6d8;
+  font-size: 13px;
+  color: #9aa3ab;
 }
 .nrsw-jinnnote {
   margin: 0;
-  font-size: 16px;
-  color: #cfc8e4;
+  font-size: 13.5px;
+  color: #b9c0c6;
 }

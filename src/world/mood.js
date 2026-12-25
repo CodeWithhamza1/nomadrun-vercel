@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bend } from './path.js';
 import { SAVE } from '../core/save.js';
 import { events } from '../game/events.js';
 import { OBMAT } from '../game/obstacles.js';
@@ -25,7 +26,7 @@ export function buildMood() {
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
-      uniforms: { uBend: U.uBend, uPits: U.uPits, uDist: { value: 0 }, uA: { value: 0 } },
+      uniforms: { ...bend, uPits: U.uPits, uDist: { value: 0 }, uA: { value: 0 } },
       vertexShader: `${BEND_GLSL} varying vec2 vC; varying vec3 vP; void main(){ vC=uv*2.0-1.0; vec4 w=modelMatrix*vec4(position,1.0); vP=w.xyz; gl_Position=projectionMatrix*bendView(viewMatrix*w); }`,
       /* no light on what is not there: holes stay black */
       fragmentShader: `uniform vec4 uPits[4]; uniform float uDist,uA; varying vec2 vC; varying vec3 vP; void main(){

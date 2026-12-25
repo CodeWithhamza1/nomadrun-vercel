@@ -3,6 +3,7 @@ import { SAVE } from '../core/save.js';
 import { revive } from '../game/powerups.js';
 import { charm } from '../game/charm.js';
 import { act } from '../game/rules.js';
+import { satchel } from '../game/satchel.js';
 import { G, go, p, start, state } from '../game/state.js';
 import { ui } from '../ui/ui.js';
 
@@ -46,6 +47,10 @@ export const input = {
       Escape: 'p',
       KeyR: 'q',
       KeyF: 'f',
+      Digit1: '1',
+      Digit2: '2',
+      Digit3: '3',
+      KeyG: 'g',
       KeyC: 'c',
       KeyQ: 't',
       KeyE: 'f',
@@ -66,6 +71,8 @@ export const input = {
       if (k === 'x') act.dash();
       if (k === 'f') act.toss();
       if (k === 't') charm.use();
+      if (k > '0' && k < '4') satchel.use(k - 1);
+      if (k === 'g') satchel.useHand();
       if (k === 'c' && state === 'gameover') revive.use();
       if (k === 's') {
         if (state === 'menu') start();
@@ -89,7 +96,8 @@ export const input = {
   },
   down(e) {
     if (e.button > 0) return;
-    const onUi = e.target.closest && e.target.closest('button,input,select,label,.nrsw-sheet');
+    const slot = e.target.closest && !!e.target.closest('.nrsw-slot'),
+      onUi = !slot && e.target.closest && e.target.closest('button,input,select,label,.nrsw-sheet');
     this.pts.set(e.pointerId, {
       x: e.clientX,
       y: e.clientY,
@@ -99,9 +107,10 @@ export const input = {
       t0: e.timeStamp,
       last: '',
       ui: !!onUi,
+      slot,
       moved: false
     });
-    if (!onUi) e.preventDefault();
+    if (!onUi && !slot) e.preventDefault();
   },
   move(e) {
     const q = this.pts.get(e.pointerId);
@@ -149,7 +158,7 @@ export const input = {
     if (!q) return;
     this.pts.delete(e.pointerId);
     /* two quick taps on the road, close together: the talisman. A single tap does nothing at all */
-    if (!cancel && !q.ui && !q.moved && state === 'playing' && e.timeStamp - q.t0 < 230) {
+    if (!cancel && !q.ui && !q.slot && !q.moved && state === 'playing' && e.timeStamp - q.t0 < 230) {
       const l = this.tap;
       this.tap = { t: e.timeStamp, x: e.clientX, y: e.clientY };
       if (l && e.timeStamp - l.t < 340 && Math.hypot(e.clientX - l.x, e.clientY - l.y) < 90) {
@@ -167,7 +176,7 @@ export const input = {
     const now = performance.now();
     let on = false;
     for (const q of this.pts.values())
-      if (!q.ui && now - q.t0 > 220 && (!q.last || now - q.swipeT > 420) && !(q.last === 'u' && p.y > 0)) on = true;
+      if (!q.ui && !q.slot && now - q.t0 > 220 && (!q.last || now - q.swipeT > 420) && !(q.last === 'u' && p.y > 0)) on = true;
     if (on !== this.hold) {
       this.hold = on;
       act.sprint(on);

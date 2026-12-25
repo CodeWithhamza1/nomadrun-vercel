@@ -33,7 +33,7 @@ export const perf = {
       this.ft = this.fn = 0;
       if (SAVE.showFps) $('nrsw-fps').textContent = this.fps + ' fps';
     }
-    if (dt > 0.2 || (state !== 'playing' && state !== 'menu' && state !== 'calibrating')) return;
+    if (dt > 0.2 || pace.idle || (state !== 'playing' && state !== 'calibrating')) return;
     if ((this.warm += dt) < 1.2) return;
     const want = pace.gap / 1000;
     this.n++;
@@ -127,6 +127,7 @@ export const perf = {
     post.on = g.bloom || g.rays || g.grade || g.blur;
     stage.renderer.setPixelRatio(dpr);
     stage.renderer.setSize(stage.W, stage.H, false);
+    stage.fresh = true;
     post.size(Math.floor(stage.W * dpr), Math.floor(stage.H * dpr), g.aa);
   }
 };
@@ -141,6 +142,7 @@ export const pace = {
   due: 0,
   dt: 1 / 60,
   debt: 0,
+  idle: 0,
   tick(d) {
     if (d > 3 && d < 40) {
       this.seen.push(d);
@@ -167,7 +169,7 @@ export const pace = {
     return Math.max(1000 / this.target, Math.min(1000 / 60, Math.min(...this.seen, 1000 / 60)));
   },
   ready(t) {
-    const step = 1000 / this.target;
+    const step = Math.max(1000 / this.target, this.idle);
     if (t < this.due - 2.5) return false;
     this.due = Math.max(this.due + step, t + step * 0.5);
     return true;

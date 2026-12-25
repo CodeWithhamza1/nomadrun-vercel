@@ -1,8 +1,8 @@
 /* souk: tickets, training, talismans */
 .nrsw-souknote {
   margin: 4px 0 0;
-  font-size: 16px;
-  color: #cfc8e4;
+  font-size: 13.5px;
+  color: #b9c0c6;
 }
 .nrsw-ware {
   display: grid;
@@ -12,40 +12,40 @@
   margin-top: 8px;
   padding: 10px 12px;
   border: 2px solid transparent;
-  border-radius: 5px;
-  background: #272b5f;
+  border-radius: 12px;
+  background: #1f2730;
   text-align: left;
   cursor: pointer;
   touch-action: manipulation;
 }
 .nrsw-ware[data-on='true'] {
-  border-color: #ffcf5e;
+  border-color: #f2b84b;
 }
 .nrsw-ware:disabled {
   cursor: default;
 }
 .nrsw-ware:disabled:not([data-on='true']) {
-  color: #bdb6d8;
+  color: #9aa3ab;
 }
 .nrsw-warename {
   grid-column: 1;
-  font-size: 21px;
+  font-size: 16px;
   font-weight: 600;
 }
 .nrsw-waretip {
   grid-column: 1/-1;
-  font-size: 17px;
+  font-size: 14px;
   line-height: 1.25;
-  color: #ffe9bd;
+  color: #e9dcc2;
 }
 .nrsw-wareline {
   grid-column: 1/-1;
   margin-top: 2px;
-  font-size: 16px;
-  color: #cfc8e4;
+  font-size: 13.5px;
+  color: #b9c0c6;
 }
 .nrsw-ware:not(:disabled) .nrsw-wareline {
-  color: #7fe3d3;
+  color: #6fd3c0;
 }
 .nrsw-warepips {
   grid-column: 2;
@@ -57,11 +57,11 @@
 .nrsw-warepips i {
   width: 14px;
   height: 14px;
-  border-radius: 3px;
-  background: #14163a;
+  border-radius: 12px;
+  background: #0c1014;
 }
 .nrsw-warepips .nrsw-pip {
-  background: #ffcf5e;
+  background: #f2b84b;
 }
 .nrsw-wareiconed {
   grid-template-columns: 52px 1fr;
@@ -106,7 +106,7 @@
   bottom: calc(96px + env(safe-area-inset-bottom));
   width: 56px;
   height: 56px;
-  border: 3px solid #ffcf5e;
+  border: 3px solid #f2b84b;
   border-radius: 50%;
   background: rgba(118, 62, 10, 0.8);
   padding: 0;

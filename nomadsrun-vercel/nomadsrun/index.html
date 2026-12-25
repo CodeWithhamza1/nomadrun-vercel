@@ -1,0 +1,673 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Nomad's Run: The Shifting Wilds</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#11161c" />
+    <meta name="description" content="Outrun the storm through twelve shifting lands. Jump, slide, dash and face the jinn." />
+    <meta name="application-name" content="Nomad's Run" />
+    <meta name="apple-mobile-web-app-title" content="Nomad's Run" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="preload" href="/src/assets/fonts/rakkas-400.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/src/assets/fonts/alexandria-latin.woff2" as="font" type="font/woff2" crossorigin />
+  </head>
+  <body data-state="menu">
+    <svg class="nrsw-sprite" aria-hidden="true">
+      <symbol id="nrsw-i-run" viewBox="0 0 24 24">
+        <path d="M7.5 4.6v14.8a.8.8 0 0 0 1.2.7l12-7.4a.8.8 0 0 0 0-1.4l-12-7.4a.8.8 0 0 0-1.2.7Z" fill="currentColor" stroke="none" />
+      </symbol>
+      <symbol id="nrsw-i-pause" viewBox="0 0 24 24"><path d="M8.5 5.5v13M15.5 5.5v13" stroke-width="2.6" /></symbol>
+      <symbol id="nrsw-i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" /></symbol>
+      <symbol id="nrsw-i-gear" viewBox="0 0 24 24">
+        <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />
+        <circle cx="15" cy="7" r="2.2" />
+        <circle cx="9" cy="17" r="2.2" />
+      </symbol>
+      <symbol id="nrsw-i-cloak" viewBox="0 0 24 24">
+        <path
+          d="M9.2 4.2C9.6 5.6 10.6 6.4 12 6.4s2.4-.8 2.8-2.2M9.2 4.2C6.8 5 5.6 7.4 5 11.2L3.8 19.6c2.6.9 5.4 1.3 8.2 1.3s5.6-.4 8.2-1.3L19 11.2C18.4 7.4 17.2 5 14.8 4.2M12 6.4V21M4.3 16.4c5 1.5 10.4 1.5 15.4 0"
+        />
+      </symbol>
+      <symbol id="nrsw-i-souk" viewBox="0 0 24 24">
+        <path
+          d="M4 10.2 5.5 4.5h13L20 10.2M4 10.2a2.67 2.3 0 0 0 5.33 0 2.67 2.3 0 0 0 5.34 0 2.67 2.3 0 0 0 5.33 0M5.5 12.6V20h13v-7.4M10 20v-4.5h4V20"
+        />
+      </symbol>
+      <symbol id="nrsw-i-quests" viewBox="0 0 24 24">
+        <path d="M6 21V4M6 5c3-1.8 5.5 1.6 9 .3 1.2-.4 2.2-.8 3-1v8.4c-3.5 2.2-6.3-1.3-9.5-.3-1 .3-1.8.6-2.5 1" />
+      </symbol>
+      <symbol id="nrsw-i-jinn" viewBox="0 0 24 24">
+        <path
+          d="M12 3c.6 3.2-3.7 4.9-3.7 9a3.7 3.7 0 0 0 7.4.3c0-1.5-.7-2.5-1.1-3.3 2.6 1.3 4 3.5 4 5.9 0 3.5-2.9 6.1-6.6 6.1s-6.6-2.6-6.6-6.1C5.4 9.8 10.9 8.4 12 3Z"
+        />
+      </symbol>
+      <symbol id="nrsw-i-trophy" viewBox="0 0 24 24">
+        <path
+          d="M8 4h8v5.5a4 4 0 0 1-8 0V4ZM8 5.5H4.5c0 3 1.2 4.8 3.7 5.2M16 5.5h3.5c0 3-1.2 4.8-3.7 5.2M12 13.5V17M8.5 20.5h7M9.5 20.5c0-2 1-3.5 2.5-3.5s2.5 1.5 2.5 3.5"
+        />
+      </symbol>
+      <symbol id="nrsw-i-user" viewBox="0 0 24 24">
+        <circle cx="12" cy="8.2" r="3.7" />
+        <path d="M4.8 20.2c.6-4 3.4-6 7.2-6s6.6 2 7.2 6" />
+      </symbol>
+      <symbol id="nrsw-i-phone" viewBox="0 0 24 24">
+        <rect x="7.5" y="4" width="9" height="16" rx="2" transform="rotate(14 12 12)" />
+        <path d="M3.5 9.5c-.7 2-.7 4 .1 5.8M20.5 14.5c.7-2 .7-4-.1-5.8" />
+      </symbol>
+      <symbol id="nrsw-i-install" viewBox="0 0 24 24"><path d="M12 4v10.5M7.8 10.6 12 14.8l4.2-4.2M5 19.5h14" /></symbol>
+      <symbol id="nrsw-i-again" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.3-5.4M19.8 3.8v4h-4" /></symbol>
+      <symbol id="nrsw-i-home" viewBox="0 0 24 24"><path d="M4.5 11 12 4.5 19.5 11M6.5 9.6V19.5h11V9.6" /></symbol>
+      <symbol id="nrsw-i-pin" viewBox="0 0 24 24">
+        <path d="M12 21c4.2-4.5 6.3-7.9 6.3-10.7A6.3 6.3 0 0 0 5.7 10.3C5.7 13.1 7.8 16.5 12 21Z" />
+        <circle cx="12" cy="10.2" r="2.2" />
+      </symbol>
+      <symbol id="nrsw-i-dagger" viewBox="0 0 24 24">
+        <path d="m5 19 3.3-3.3M6.3 13.9l3.8 3.8M9.3 14.7C15 13 19 9 20.2 3.8c1.2 6.3-2.2 12-8.7 13.1Z" />
+      </symbol>
+      <symbol id="nrsw-i-key" viewBox="0 0 24 24">
+        <circle cx="8" cy="8" r="4.4" fill="none" stroke="currentColor" stroke-width="2.2" />
+        <path
+          d="M11.2 11.2 20 20M16.4 16.4l2.8-2.8M13.6 13.6l2-2"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.2"
+          stroke-linecap="round"
+        />
+      </symbol>
+      <symbol id="nrsw-i-dash" viewBox="0 0 24 24">
+        <path d="M3.5 9h9.7a2.7 2.7 0 1 0-2.5-3.7M3.5 13h14.2a2.9 2.9 0 1 1-2.7 4M3.5 17h6.5" />
+      </symbol>
+    </svg>
+    <canvas class="nrsw-canvas" id="nrsw-canvas" aria-label="Nomad's Run game view"></canvas>
+    <div class="nrsw-dark" id="nrsw-dark"></div>
+    <div class="nrsw-flash" id="nrsw-flash"></div>
+    <div class="nrsw-bar nrsw-bar-a"></div>
+    <div class="nrsw-bar nrsw-bar-b"></div>
+
+    <div class="nrsw-screen nrsw-hud" data-screen="playing">
+      <div class="nrsw-read">
+        <div class="nrsw-distrow"><b class="nrsw-dist" id="nrsw-dist">0</b><i>m</i></div>
+        <div class="nrsw-lv">
+          <div class="nrsw-lvline"><div class="nrsw-lvfill" id="nrsw-lvfill"></div></div>
+          <span class="nrsw-lvmini" id="nrsw-lvmini"></span>
+        </div>
+        <div class="nrsw-scorerow"><span id="nrsw-score">0</span><span class="nrsw-combo" id="nrsw-combo">×1</span></div>
+      </div>
+      <div class="nrsw-gap" id="nrsw-gap">
+        <span id="nrsw-gaptxt">Storm 60 m</span>
+        <div class="nrsw-gapline">
+          <div class="nrsw-gapfill" id="nrsw-gapfill"></div>
+          <div class="nrsw-gapdot" id="nrsw-gapdot"></div>
+        </div>
+      </div>
+      <div class="nrsw-goal" id="nrsw-goal"></div>
+      <div class="nrsw-coin nrsw-coinhud" id="nrsw-coinhud">0</div>
+      <div class="nrsw-keyhud" id="nrsw-keyhud" hidden>
+        <svg class="nrsw-ic" aria-hidden="true"><use href="#nrsw-i-key" /></svg><span></span>
+      </div>
+      <div class="nrsw-acts" id="nrsw-acts"></div>
+      <div class="nrsw-met nrsw-met-hud" data-meter hidden><div class="nrsw-metdot"></div></div>
+      <button class="nrsw-pausebtn" id="nrsw-pausebtn" aria-label="Pause">
+        <svg class="nrsw-ic" aria-hidden="true"><use href="#nrsw-i-pause" /></svg>
+      </button>
+      <div class="nrsw-stam" id="nrsw-stam">
+        <span class="nrsw-stamlabel">Hold to sprint</span>
+        <div class="nrsw-stamfill" id="nrsw-stamfill"></div>
+      </div>
+      <button class="nrsw-throw" id="nrsw-throw" data-ready="true" aria-label="Throw khanjar">
+        <svg viewBox="0 0 60 60" aria-hidden="true">
+          <circle cx="30" cy="30" r="26" />
+          <circle id="nrsw-throwring" cx="30" cy="30" r="26" />
+        </svg>
+        <svg class="nrsw-ic" aria-hidden="true"><use href="#nrsw-i-dagger" /></svg>
+      </button>
+      <button class="nrsw-charm" id="nrsw-charm" data-ready="false" aria-label="Use talisman" tabindex="-1">
+        <svg viewBox="0 0 60 60" aria-hidden="true"><path id="nrsw-charmicon" /></svg>
+      </button>
+      <div class="nrsw-satchel" id="nrsw-satchel">
+        <button class="nrsw-slot nrsw-hand" data-slot="hand" hidden tabindex="-1"></button>
+        <button class="nrsw-slot" data-slot="0" tabindex="-1"></button>
+        <button class="nrsw-slot" data-slot="1" tabindex="-1"></button>
+        <button class="nrsw-slot" data-slot="2" tabindex="-1" hidden></button>
+      </div>
+      <div class="nrsw-fork" id="nrsw-fork" data-on="false" role="status">
+        <span class="nrsw-side"
+          ><svg viewBox="0 0 60 60" aria-hidden="true"><path /></svg><b></b></span
+        ><span class="nrsw-side"
+          ><svg viewBox="0 0 60 60" aria-hidden="true"><path /></svg><b></b
+        ></span>
+      </div>
+      <div class="nrsw-riddle" id="nrsw-riddle" data-on="false" role="status"></div>
+      <button class="nrsw-dash" id="nrsw-dash" data-ready="true" aria-label="Storm Dash">
+        <svg viewBox="0 0 60 60" aria-hidden="true">
+          <circle cx="30" cy="30" r="26" />
+          <circle id="nrsw-dashring" cx="30" cy="30" r="26" />
+        </svg>
+        <svg class="nrsw-ic" aria-hidden="true"><use href="#nrsw-i-dash" /></svg>
+        <span id="nrsw-dashtxt"></span>
+      </button>
+      <div class="nrsw-foe" id="nrsw-foe" data-on="false">
+        <b id="nrsw-foename"></b
+        ><span class="nrsw-foefear"
+          >fears <svg viewBox="0 0 60 60" aria-hidden="true"><path id="nrsw-foefear" /></svg><i id="nrsw-foefearname"></i></span
+        ><span class="nrsw-foebar"><i id="nrsw-foehp"></i></span><span id="nrsw-foetip"></span>
+      </div>
+      <div class="nrsw-card" id="nrsw-card"></div>
+      <div class="nrsw-level" id="nrsw-level"><b></b><span></span></div>
+      <div class="nrsw-toast" id="nrsw-toast" role="status"></div>
+      <div class="nrsw-hint" id="nrsw-hint"></div>
+    </div>
+
+    <div class="nrsw-screen nrsw-calib" data-screen="calibrating">
+      <p id="nrsw-calmsg">Get ready</p>
+      <span class="nrsw-calsub" id="nrsw-calsub"></span>
+    </div>
+
+    <main class="nrsw-screen nrsw-menu" data-screen="menu">
+      <header class="nrsw-head">
+        <button class="nrsw-chip" data-sheet="profile" aria-label="Profile">
+          <span class="nrsw-chipring">
+            <svg viewBox="0 0 44 44" aria-hidden="true">
+              <circle cx="22" cy="22" r="19" />
+              <circle id="nrsw-chipxp" cx="22" cy="22" r="19" /></svg
+            ><b id="nrsw-chiprank">1</b>
+          </span>
+          <span class="nrsw-chiptext"><b class="nrsw-hello" id="nrsw-hello"></b><small id="nrsw-chiptitle"></small></span>
+        </button>
+        <span class="nrsw-coin nrsw-pill" id="nrsw-wallet"></span>
+        <button class="nrsw-round" data-sheet="settings" aria-label="Settings">
+          <svg class="nrsw-ic" aria-hidden="true"><use href="#nrsw-i-gear" /></svg>
+        </button>
+      </header>
+      <div class="nrsw-brand">
+        <h1 class="nrsw-title">Nomad's Run</h1>
+        <p class="nrsw-subtitle">The Shifting Wilds</p>
+        <p class="nrsw-from">
+          <svg class="nrsw-ic" aria-hidden="true"><use href="#nrsw-i-pin" /></svg><span id="nrsw-from"></span>
+        </p>
+      </div>
+      <div class="nrsw-foot">
+        <button class="nrsw-next" data-sheet="quests" id="nrsw-next" aria-label="Challenges"></button>
+        <button class="nrsw-btn nrsw-btn-main nrsw-go" id="nrsw-play">
+          <svg class="nrsw-ic" aria-hidden="true"><use href="#nrsw-i-run" /></svg><span>Run</span><small id="nrsw-best"></small>
+        </button>
+        <nav class="nrsw-dock">
+          <button data-sheet="cloaks">
+            <svg class="nrsw-ic" aria-hidden="true"><use href="#nrsw-i-cloak" /></svg>Wardrobe</button
+          ><button data-sheet="souk">
+            <svg class="nrsw-ic" aria-hidden="true"><use href="#nrsw-i-souk" /></svg>Souk</button
+          ><button data-sheet="quests">
+            <svg class="nrsw-ic" aria-hidden="true"><use href="#nrsw-i-quests" /></svg>Challenges</button
+          ><button data-sheet="jinn">
+            <svg class="nrsw-ic" aria-hidden="true"><use href="#nrsw-i-jinn" /></svg>Codex
+          </button>
+        </nav>
+        <div class="nrsw-duo">
+          <div class="nrsw-menutop" id="nrsw-menutop" hidden>
+            <button class="nrsw-quiet" data-sheet="ranks">
+              <svg class="nrsw-ic" aria-hidden="true"><use href="#nrsw-i-trophy" /></svg>Leaderboard</button
+            ><button class="nrsw-quiet" data-sheet="account">
+              <svg class="nrsw-ic" aria-hidden="true"><use href="#nrsw-i-user" /></svg><span id="nrsw-acctopen">Sign in</span>
+            </button>
+          </div>
+
+          <button class="nrsw-quiet" data-motion>Enable Motion</button
+          ><button class="nrsw-quiet nrsw-install" id="nrsw-install" hidden>
+            <svg class="nrsw-ic" aria-hidden="true"><use href="#nrsw-i-install" /></svg>Install game
+          </button>
+        </div>
+        <p class="nrsw-note" data-motionnote role="status"></p>
+        <ul class="nrsw-moves" id="nrsw-moves">
+          <li><b>Swipe</b> dodge, jump, slide</li>
+          <li><b>Hold</b> sprint</li>
+          <li><b>Shake</b> Storm Dash</li>
+          <li><b>Tap a pocket</b> use a power</li>
+          <li><b>Double tap</b> talisman</li>
+        </ul>
+      </div>
+    </main>
+
+    <div class="nrsw-screen nrsw-panel" data-screen="paused">
+      <div class="nrsw-box">
+        <h2>Paused</h2>
+        <div class="nrsw-missbox" id="nrsw-pausemiss"></div>
+        <button class="nrsw-btn nrsw-btn-main" id="nrsw-resume">
+          <svg class="nrsw-ic" aria-hidden="true"><use href="#nrsw-i-run" /></svg><span>Resume</span>
+        </button>
+        <div class="nrsw-triple">
+          <button class="nrsw-btn nrsw-tall" id="nrsw-restart">
+            <svg class="nrsw-ic" aria-hidden="true"><use href="#nrsw-i-again" /></svg>Restart</button
+          ><button class="nrsw-btn nrsw-tall" data-sheet="settings">
+            <svg class="nrsw-ic" aria-hidden="true"><use href="#nrsw-i-gear" /></svg>Settings</button
+          ><button class="nrsw-btn nrsw-tall" id="nrsw-quit">
+            <svg class="nrsw-ic" aria-hidden="true"><use href="#nrsw-i-home" /></svg>Quit
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="nrsw-screen nrsw-panel" data-screen="gameover">
+      <div class="nrsw-box nrsw-results">
+        <h2 id="nrsw-cause"></h2>
+        <p class="nrsw-reached"><span id="nrsw-r-biome"></span></p>
+        <div class="nrsw-lead">
+          <p class="nrsw-reachdist"><b id="nrsw-r-dist"></b><i>m</i></p>
+          <p class="nrsw-newbest" id="nrsw-newbest" hidden>New best score</p>
+        </div>
+        <dl class="nrsw-tiles">
+          <div>
+            <dt>Score</dt>
+            <dd id="nrsw-r-score"></dd>
+          </div>
+          <div>
+            <dt>Best</dt>
+            <dd id="nrsw-r-best"></dd>
+          </div>
+          <div>
+            <dt>Level</dt>
+            <dd id="nrsw-r-level"></dd>
+          </div>
+          <div>
+            <dt>Coins</dt>
+            <dd id="nrsw-r-coins"></dd>
+          </div>
+        </dl>
+        <dl class="nrsw-stats nrsw-extra">
+          <dt class="nrsw-r-opt">Goals done</dt>
+          <dd class="nrsw-r-opt" id="nrsw-r-goals"></dd>
+          <dt class="nrsw-r-opt">Jinn driven off</dt>
+          <dd class="nrsw-r-opt" id="nrsw-r-foe"></dd>
+          <dt class="nrsw-r-opt">Storm Dashes</dt>
+          <dd class="nrsw-r-opt" id="nrsw-r-dash"></dd>
+          <dt class="nrsw-r-opt">Relics found</dt>
+          <dd class="nrsw-r-opt" id="nrsw-r-relic"></dd>
+        </dl>
+        <div class="nrsw-won" id="nrsw-badge" hidden></div>
+        <div class="nrsw-missbox" id="nrsw-overmiss"></div>
+        <button class="nrsw-btn nrsw-btn-main" id="nrsw-revive"></button>
+        <p class="nrsw-revnote" id="nrsw-revnote"></p>
+        <div class="nrsw-pair">
+          <button class="nrsw-btn" id="nrsw-retry">
+            <svg class="nrsw-ic" aria-hidden="true"><use href="#nrsw-i-again" /></svg><span>Run again</span></button
+          ><button class="nrsw-btn" id="nrsw-home">
+            <svg class="nrsw-ic" aria-hidden="true"><use href="#nrsw-i-home" /></svg><span>Menu</span>
+          </button>
+        </div>
+        <div class="nrsw-pair nrsw-pair-more">
+          <button class="nrsw-quiet" id="nrsw-overranks" data-sheet="ranks" hidden>
+            <svg class="nrsw-ic" aria-hidden="true"><use href="#nrsw-i-trophy" /></svg>Leaderboard</button
+          ><button class="nrsw-quiet nrsw-overwear" data-sheet="cloaks">
+            <svg class="nrsw-ic" aria-hidden="true"><use href="#nrsw-i-cloak" /></svg>Wardrobe</button
+          ><button class="nrsw-quiet" data-sheet="souk">
+            <svg class="nrsw-ic" aria-hidden="true"><use href="#nrsw-i-souk" /></svg>Souk
+          </button>
+        </div>
+        <p class="nrsw-touchtip">Two-finger swipe down to retry</p>
+      </div>
+    </div>
+
+    <section class="nrsw-sheet" id="nrsw-sheet-settings" aria-label="Settings" inert>
+      <div class="nrsw-setbox">
+        <div class="nrsw-wardhead">
+          <h2>Settings</h2>
+          <button class="nrsw-round nrsw-x" data-close aria-label="Close">
+            <svg class="nrsw-ic" aria-hidden="true"><use href="#nrsw-i-close" /></svg>
+          </button>
+        </div>
+        <div class="nrsw-tabs">
+          <button data-tab="graphics">Graphics</button><button data-tab="controls">Controls</button><button data-tab="sound">Sound</button
+          ><button data-tab="game">Game</button>
+        </div>
+        <div class="nrsw-panes nrsw-scroll" id="nrsw-panes">
+          <div data-pane="graphics" id="nrsw-pane-graphics"></div>
+          <div data-pane="controls">
+            <button class="nrsw-btn" data-motion>Enable Motion</button>
+            <p class="nrsw-note" data-motionnote></p>
+            <div data-meter hidden>
+              <div class="nrsw-met"><div class="nrsw-metdot"></div></div>
+              <p class="nrsw-mettxt" id="nrsw-mettxt"></p>
+              <button class="nrsw-btn" id="nrsw-calib">Set current angle as centre</button>
+            </div>
+            <div id="nrsw-pane-controls"></div>
+          </div>
+          <div data-pane="sound" id="nrsw-pane-sound"></div>
+          <div data-pane="game">
+            <div id="nrsw-pane-game"></div>
+            <div class="nrsw-syncrow" id="nrsw-syncrow" hidden>
+              <span id="nrsw-syncnote" role="status"></span><button type="button" id="nrsw-syncnow">Sync now</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="nrsw-sheet" id="nrsw-sheet-quests" aria-label="Challenges" inert>
+      <div class="nrsw-setbox">
+        <div class="nrsw-wardhead">
+          <h2>Challenges</h2>
+          <span class="nrsw-misscount" id="nrsw-misscount"></span
+          ><button class="nrsw-round nrsw-x" data-close aria-label="Close">
+            <svg class="nrsw-ic" aria-hidden="true"><use href="#nrsw-i-close" /></svg>
+          </button>
+        </div>
+        <div class="nrsw-panes nrsw-scroll" id="nrsw-questlist"></div>
+      </div>
+    </section>
+
+    <section class="nrsw-sheet" id="nrsw-sheet-souk" aria-label="Souk" inert>
+      <div class="nrsw-setbox">
+        <div class="nrsw-wardhead">
+          <h2>Souk</h2>
+          <span class="nrsw-coin nrsw-pill" id="nrsw-soukpurse"></span
+          ><button class="nrsw-round nrsw-x" data-close aria-label="Close">
+            <svg class="nrsw-ic" aria-hidden="true"><use href="#nrsw-i-close" /></svg>
+          </button>
+        </div>
+        <div class="nrsw-tabs">
+          <button data-stall="tickets">Next run</button><button data-stall="training">Training</button
+          ><button data-stall="charms">Talisman</button>
+        </div>
+        <div class="nrsw-panes nrsw-scroll">
+          <p class="nrsw-souknote" id="nrsw-souknote"></p>
+          <div id="nrsw-souklist"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="nrsw-sheet nrsw-wardrobe" id="nrsw-sheet-cloaks" aria-label="Wardrobe" inert>
+      <div class="nrsw-setbox">
+        <div class="nrsw-wardhead">
+          <h2>Wardrobe</h2>
+          <span class="nrsw-coin nrsw-pill" id="nrsw-purse"></span
+          ><button class="nrsw-round nrsw-x" data-close aria-label="Close">
+            <svg class="nrsw-ic" aria-hidden="true"><use href="#nrsw-i-close" /></svg>
+          </button>
+        </div>
+        <div class="nrsw-tabs">
+          <button data-wear="heroes">Heroes</button><button data-wear="cloaks">Cloaks</button><button data-wear="outfits">Outfits</button>
+        </div>
+        <div class="nrsw-panes nrsw-scroll"><div id="nrsw-cloaklist"></div></div>
+      </div>
+    </section>
+
+    <section class="nrsw-sheet nrsw-wardrobe nrsw-psheet" id="nrsw-sheet-profile" aria-label="Profile" inert>
+      <div class="nrsw-setbox">
+        <div class="nrsw-wardhead">
+          <h2>Profile</h2>
+          <button class="nrsw-round nrsw-x" data-close aria-label="Close">
+            <svg class="nrsw-ic" aria-hidden="true"><use href="#nrsw-i-close" /></svg>
+          </button>
+        </div>
+        <div class="nrsw-ptop">
+          <input class="nrsw-pname" id="nrsw-pname" maxlength="16" aria-label="Player name" autocomplete="off" spellcheck="false" /><select
+            class="nrsw-pland"
+            id="nrsw-pland"
+            aria-label="Country"
+          ></select
+          ><span class="nrsw-prank" id="nrsw-prank"></span><span class="nrsw-pleft" id="nrsw-pleft"></span>
+          <div class="nrsw-pxpline"><i id="nrsw-pxp"></i></div>
+        </div>
+        <div class="nrsw-tabs">
+          <button data-card="about">Stats</button><button data-card="world">World</button><button data-card="badges">Badges</button
+          ><button data-card="runs">Runs</button>
+        </div>
+        <div class="nrsw-panes nrsw-scroll"><div id="nrsw-pbody"></div></div>
+        <div class="nrsw-pfoot">
+          <span id="nrsw-psync" role="status"></span><button id="nrsw-pexport">Export</button><button id="nrsw-pimport">Import</button
+          ><input type="file" id="nrsw-pfile" accept="application/json,.json" hidden />
+        </div>
+      </div>
+    </section>
+
+    <section class="nrsw-sheet" id="nrsw-sheet-ranks" aria-label="Leaderboard" inert>
+      <div class="nrsw-setbox nrsw-rankbox">
+        <div class="nrsw-wardhead">
+          <h2>Leaderboard</h2>
+          <button class="nrsw-round nrsw-x" data-close aria-label="Close">
+            <svg class="nrsw-ic" aria-hidden="true"><use href="#nrsw-i-close" /></svg>
+          </button>
+        </div>
+        <div class="nrsw-tabs">
+          <button data-board="world">World</button><button data-board="country">Country</button><button data-board="week">This week</button
+          ><button data-board="countries">Countries</button>
+        </div>
+        <select class="nrsw-rankland" id="nrsw-rankland" aria-label="Country" hidden></select>
+        <div class="nrsw-panes nrsw-scroll" id="nrsw-rankscroll">
+          <p class="nrsw-ranknote" id="nrsw-ranknote" role="status"></p>
+          <ol class="nrsw-ranklist" id="nrsw-ranklist"></ol>
+        </div>
+        <div class="nrsw-rankme" id="nrsw-rankme"><span id="nrsw-rankline"></span><button type="button" id="nrsw-rankbtn"></button></div>
+      </div>
+    </section>
+
+    <section class="nrsw-sheet nrsw-acct" id="nrsw-sheet-account" aria-label="Account" inert>
+      <div class="nrsw-scroll nrsw-acctbox">
+        <button type="button" class="nrsw-round nrsw-x nrsw-acctclose" data-close aria-label="Close">
+          <svg class="nrsw-ic" aria-hidden="true"><use href="#nrsw-i-close" /></svg>
+        </button>
+        <form data-acct="in" novalidate>
+          <h2>Sign in</h2>
+          <p class="nrsw-acctnote" id="nrsw-acctintro"></p>
+          <label class="nrsw-acctfield"
+            >Email<input
+              type="email"
+              name="email"
+              autocomplete="username"
+              inputmode="email"
+              autocapitalize="none"
+              spellcheck="false"
+              maxlength="254"
+          /></label>
+          <label class="nrsw-acctfield"
+            >Password<span class="nrsw-acctpw"
+              ><input
+                class="nrsw-acctsecret"
+                type="password"
+                name="password"
+                autocomplete="current-password"
+                autocapitalize="none"
+                spellcheck="false"
+                maxlength="72"
+              /><button type="button" class="nrsw-acctshow" aria-pressed="false">Show</button></span
+            ></label
+          >
+          <button type="button" class="nrsw-acctlink" data-go="forgot">Forgot password?</button>
+          <p class="nrsw-accterr" role="alert"></p>
+          <button type="submit" class="nrsw-btn nrsw-btn-main" data-busy="Signing in">Sign in</button>
+          <button type="button" class="nrsw-btn" id="nrsw-acctnew" data-go="up">Create account</button>
+          <button type="button" class="nrsw-btn" id="nrsw-acctother" hidden>Use another account</button>
+        </form>
+        <form data-acct="up" novalidate hidden>
+          <h2>Create account</h2>
+          <p class="nrsw-acctnote">Your username and country appear on the leaderboard. Your email never does.</p>
+          <label class="nrsw-acctfield"
+            >Username<input
+              name="username"
+              autocomplete="nickname"
+              autocapitalize="none"
+              spellcheck="false"
+              maxlength="16"
+              data-username
+            /><small class="nrsw-accthint" role="status">3 to 16 letters, numbers or _</small></label
+          ><label class="nrsw-acctfield">Country<select class="nrsw-acctland" name="country" autocomplete="country"></select></label>
+          <label class="nrsw-acctfield"
+            >Email<input
+              type="email"
+              name="email"
+              autocomplete="email"
+              inputmode="email"
+              autocapitalize="none"
+              spellcheck="false"
+              maxlength="254"
+          /></label>
+          <label class="nrsw-acctfield"
+            >Password, 8 characters or more<span class="nrsw-acctpw"
+              ><input
+                class="nrsw-acctsecret"
+                type="password"
+                name="fresh"
+                autocomplete="new-password"
+                autocapitalize="none"
+                spellcheck="false"
+                maxlength="72"
+              /><button type="button" class="nrsw-acctshow" aria-pressed="false">Show</button></span
+            ></label
+          >
+          <p class="nrsw-accterr" role="alert"></p>
+          <button type="submit" class="nrsw-btn nrsw-btn-main" data-busy="Creating account">Create account</button>
+          <button type="button" class="nrsw-acctlink" data-go="in">I have an account</button>
+        </form>
+        <form data-acct="code" novalidate hidden>
+          <h2>Check your email</h2>
+          <p class="nrsw-acctnote">
+            Enter the code sent to <b data-acctemail></b>. Nothing there? Look in spam. If you already have an account with this email, sign
+            in instead.
+          </p>
+          <label class="nrsw-acctfield" data-codefield
+            >Code<input class="nrsw-acctcode" name="code" autocomplete="one-time-code" inputmode="numeric" maxlength="12"
+          /></label>
+          <label class="nrsw-acctfield" id="nrsw-codepass" hidden
+            >Password, 8 characters or more<span class="nrsw-acctpw"
+              ><input
+                class="nrsw-acctsecret"
+                type="password"
+                name="fresh"
+                autocomplete="new-password"
+                autocapitalize="none"
+                spellcheck="false"
+                maxlength="72"
+                disabled
+              /><button type="button" class="nrsw-acctshow" aria-pressed="false">Show</button></span
+            ></label
+          >
+          <p class="nrsw-accterr" role="alert"></p>
+          <button type="submit" class="nrsw-btn nrsw-btn-main" data-busy="Checking">Confirm</button>
+          <button type="button" class="nrsw-acctlink" data-resend>Send a new code</button>
+          <button type="button" class="nrsw-acctlink" data-go="in">Back to sign in</button>
+        </form>
+        <form data-acct="forgot" novalidate hidden>
+          <h2>Forgot password</h2>
+          <p class="nrsw-acctnote">We will email you a code to set a new one.</p>
+          <label class="nrsw-acctfield"
+            >Email<input
+              type="email"
+              name="email"
+              autocomplete="username"
+              inputmode="email"
+              autocapitalize="none"
+              spellcheck="false"
+              maxlength="254"
+          /></label>
+          <p class="nrsw-accterr" role="alert"></p>
+          <button type="submit" class="nrsw-btn nrsw-btn-main" data-busy="Sending">Send code</button>
+          <button type="button" class="nrsw-acctlink" data-go="in">Back to sign in</button>
+        </form>
+        <form data-acct="reset" novalidate hidden>
+          <h2>New password</h2>
+          <p class="nrsw-acctnote">If <b data-acctemail></b> has an account, a code is on its way.</p>
+          <label class="nrsw-acctfield" data-codefield
+            >Code<input class="nrsw-acctcode" name="code" autocomplete="one-time-code" inputmode="numeric" maxlength="12"
+          /></label>
+          <label class="nrsw-acctfield"
+            >New password, 8 characters or more<span class="nrsw-acctpw"
+              ><input
+                class="nrsw-acctsecret"
+                type="password"
+                name="fresh"
+                autocomplete="new-password"
+                autocapitalize="none"
+                spellcheck="false"
+                maxlength="72"
+              /><button type="button" class="nrsw-acctshow" aria-pressed="false">Show</button></span
+            ></label
+          >
+          <p class="nrsw-accterr" role="alert"></p>
+          <button type="submit" class="nrsw-btn nrsw-btn-main" data-busy="Saving">Save password</button>
+          <button type="button" class="nrsw-acctlink" data-resend>Send a new code</button>
+          <button type="button" class="nrsw-acctlink" data-go="in">Back to sign in</button>
+        </form>
+        <form data-acct="name" novalidate hidden>
+          <h2>Choose a username</h2>
+          <p class="nrsw-acctnote">Other players will see this name and country on the leaderboard.</p>
+          <label class="nrsw-acctfield"
+            >Username<input
+              name="username"
+              autocomplete="nickname"
+              autocapitalize="none"
+              spellcheck="false"
+              maxlength="16"
+              data-username
+            /><small class="nrsw-accthint" role="status">3 to 16 letters, numbers or _</small></label
+          ><label class="nrsw-acctfield">Country<select class="nrsw-acctland" name="country" autocomplete="country"></select></label>
+          <p class="nrsw-accterr" role="alert"></p>
+          <button type="submit" class="nrsw-btn nrsw-btn-main" data-busy="Saving">Save</button>
+        </form>
+        <div data-acct="me" hidden>
+          <h2 id="nrsw-acctname"></h2>
+          <dl class="nrsw-stats">
+            <dt>Email</dt>
+            <dd id="nrsw-acctmail"></dd>
+            <dt>Country</dt>
+            <dd id="nrsw-acctplace"></dd>
+            <dt>Online save</dt>
+            <dd id="nrsw-acctstate" role="status"></dd>
+          </dl>
+          <p class="nrsw-accterr" id="nrsw-acctwarn" role="alert" hidden>
+            Some progress is not saved online yet. Signing out now would lose it.
+          </p>
+          <div class="nrsw-pair">
+            <button type="button" class="nrsw-btn" id="nrsw-acctsave">Sync now</button
+            ><button type="button" class="nrsw-btn" id="nrsw-acctout">Sign out</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="nrsw-sheet" id="nrsw-sheet-install" aria-label="Install game" inert>
+      <div class="nrsw-scroll">
+        <div class="nrsw-wardhead">
+          <h2>Install game</h2>
+          <button class="nrsw-round nrsw-x" data-close aria-label="Close">
+            <svg class="nrsw-ic" aria-hidden="true"><use href="#nrsw-i-close" /></svg>
+          </button>
+        </div>
+        <ol class="nrsw-steps" id="nrsw-steps"></ol>
+      </div>
+    </section>
+
+    <section class="nrsw-sheet" id="nrsw-sheet-jinn" aria-label="Codex" inert>
+      <div class="nrsw-scroll">
+        <div class="nrsw-wardhead">
+          <h2>Codex</h2>
+          <button class="nrsw-round nrsw-x" data-close aria-label="Close">
+            <svg class="nrsw-ic" aria-hidden="true"><use href="#nrsw-i-close" /></svg>
+          </button>
+        </div>
+        <div class="nrsw-tabs" role="group" aria-label="Codex">
+          <button data-page="powers">Powers</button><button data-page="combos">Combinations</button
+          ><button data-page="artefacts">Artefacts</button><button data-page="jinn">Jinn</button>
+        </div>
+        <p class="nrsw-jinnnote" id="nrsw-codexnote"></p>
+        <div id="nrsw-jinnlist"></div>
+      </div>
+    </section>
+
+    <div class="nrsw-fps" id="nrsw-fps" hidden></div>
+    <div class="nrsw-wipe" id="nrsw-wipe"></div>
+    <div class="nrsw-load" id="nrsw-load">
+      <p>Nomad's Run</p>
+      <span class="nrsw-hem"></span>
+      <div class="nrsw-loadtrack"><div class="nrsw-loadbar" id="nrsw-loadbar"></div></div>
+      <small id="nrsw-loadmsg" role="status"></small>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

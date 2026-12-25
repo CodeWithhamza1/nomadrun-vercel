@@ -14,6 +14,12 @@ import { debris } from './game/debris.js';
 import { buildGear, carpet, coinMesh, falcon, gearFx, guardMesh, iconTex, pick3d, updateGear } from './game/gear-effects.js';
 import { mind } from './game/jinn-mind.js';
 import { warden } from './game/jinn.js';
+import { COIN } from './data/economy.js';
+import { hoard } from './game/hoard.js';
+import { finds } from './game/finds.js';
+import { forks } from './game/forks.js';
+import { riddle } from './game/riddle.js';
+import { satchel } from './game/satchel.js';
 import { blade } from './game/khanjar.js';
 import { Nomad } from './game/nomad.js';
 import { buildTrack } from './game/obstacles.js';
@@ -34,20 +40,24 @@ import { session } from './account/session.js';
 import { cloud } from './player/cloud.js';
 import { BADGES, profile } from './player/profile.js';
 import { Burst } from './render/burst.js';
-import { resize, updateCamera } from './render/camera.js';
+import { fit, resize, updateCamera } from './render/camera.js';
 import { pace, perf } from './render/performance.js';
 import { post } from './render/post.js';
 import { U, stage } from './render/stage.js';
-import { TEX, TEX_JOBS, buildSurface } from './render/textures.js';
+import { TEX, buildTextures, refineTextures } from './render/textures.js';
 import { app } from './ui/install.js';
 import { ui } from './ui/index.js';
 import { buildLife, flock, jellies } from './world/life.js';
 import { biome, look, setBiome, syncZone } from './world/look.js';
+import { landmarks } from './world/landmarks.js';
 import { buildScenery } from './world/scenery.js';
 import { buildSilhouettes, buildSky } from './world/sky.js';
 import { buildGround, groundMats, groundMesh, scenery, silMeshes, zone } from './world/terrain.js';
 import { WEATHER, buildStorm, cardMesh, particleMesh } from './world/weather.js';
 import { buildSealife } from './world/sealife.js';
+import { bendAt } from './world/path.js';
+import { buildPrints, prints } from './world/prints.js';
+import { buildRivers, river, riverParts } from './world/rivers.js';
 import { buildMood } from './world/mood.js';
 import { buildLights, updateWorld } from './world/world.js';
 
@@ -127,6 +137,7 @@ export function update(dt) {
   stage.fx.update(dt, dz);
   debris.update(dt, dz);
   ui.meter();
+  prints.update(G.dist);
   updateWorld(
     dt,
     G.dist,
@@ -184,10 +195,30 @@ export function update(dt) {
     rain: events.rain,
     dust: events.dust,
     quake: events.quake,
-    gold: events.gold
+    gold: events.gold,
+    river: river.near(G.dist)
   });
   updateCamera(real);
   if (state === 'playing' || state === 'gameover') ui.hud();
+}
+/* Milliseconds between pictures when nobody is steering. The road needs every frame; a menu does not, and a paused game
+   needs a new picture only when something on it has changed. Counted in frames, this is most of what a phone's battery
+   is spent on between runs. */
+let since = 0,
+  was = '';
+export function idle(t) {
+  const now = state + document.body.dataset.sheet;
+  if (now !== was) {
+    was = now;
+    since = t;
+    stage.fresh = true;
+  }
+  if (state === 'playing' || state === 'calibrating') return 0;
+  const still = t - since;
+  if (state === 'paused') return stage.fresh || still < 400 ? 33 : 1000;
+  if (state === 'gameover') return still < 2600 ? 0 : still < 30000 ? 33 : 100;
+  if (ui.sheet && ui.sheet.dataset.preview !== 'true') return 66;
+  return still < 90000 ? 33 : 66;
 }
 export let lastRaf = 0;
 export function frame(t) {
@@ -198,11 +229,13 @@ export function frame(t) {
     stage.last = t;
     return;
   }
+  pace.idle = idle(t);
   if (!pace.ready(t)) return;
   const raw = Math.min(0.25, (t - stage.last) / 1000 || 0.016);
   stage.last = t;
   perf.sample(raw);
-  const dt = pace.smooth(raw),
+  stage.fresh = false;
+  const dt = pace.idle ? Math.min(raw, 0.1) : pace.smooth(raw),
     n = Math.ceil(dt / 0.022);
   for (let i = 0; i < n; i++) update(dt / n);
   post.render();
@@ -230,17 +263,17 @@ export async function boot() {
   post.scale = SAVE.autoScale;
   stage.scene = new THREE.Scene();
   stage.scene.fog = new THREE.FogExp2(0xffffff, 0.01);
-  stage.camera = new THREE.PerspectiveCamera(60, 1, 0.1, 900);
-  for (let i = 0; i < TEX_JOBS.length; i++) {
-    await breathe(i / (TEX_JOBS.length + 3));
-    buildSurface(...TEX_JOBS[i]);
-  }
+  stage.camera = new THREE.PerspectiveCamera(60, 1, 0.12, 1000);
+  await buildTextures((k) => (bar.style.transform = `scaleX(${0.7 * k})`));
   buildLights();
   buildSky();
   buildSilhouettes();
   buildGround();
+  buildRivers();
+  buildPrints();
   await breathe(0.75);
   buildScenery();
+  landmarks.build();
   stage.weather = WEATHER.map((w) => particleMesh(Object.assign({}, w, { n: Math.round(w.n * 1.4) })));
   stage.wisps = particleMesh({ n: 240, size: 0.5, asp: 2.4, col: 0x332222, a: 0.5, vel: [0, 0, 0], sway: 1, add: 0 });
   buildStorm();
@@ -253,19 +286,23 @@ export async function boot() {
   buildTrack();
   warden.build();
   blade.build();
+  finds.build();
+  forks.build();
+  riddle.build();
   buildGear();
   buildMood();
   debris.init();
   stage.nomad = new Nomad();
   post.init();
   resetRun();
-  setBiome(0, true);
+  setBiome(G.order[0], true);
   syncZone(G.dist);
   track.clear(1e12);
   ui.init();
   input.init();
   resize();
   addEventListener('resize', resize);
+  setInterval(fit, 1000);
   if ((SAVE.tilt || SAVE.motion) && !motion.asks.length) motion.enable();
   addEventListener('orientationchange', () => setTimeout(resize, 200));
   document.addEventListener('visibilitychange', () => {
@@ -290,6 +327,7 @@ export async function boot() {
   });
   stage.weather.forEach((m) => (m.visible = true));
   silMeshes.forEach((m) => (m.visible = true));
+  riverParts().forEach((m) => (m.visible = true));
   jellies.visible = flock.visible = stage.wisps.visible = true;
   stage.stormSides.forEach((m) => (m.visible = true));
   for (const k in TEX) for (const q of ['map', 'normal', 'orm']) if (TEX[k][q]) stage.renderer.initTexture(TEX[k][q]);
@@ -322,6 +360,18 @@ export async function boot() {
   debris.spray(0, 1, -5, 2, 0xffffff, 0, 0, 0);
   debris.update(0.001, 0);
   track.update(0.001, G.dist);
+  for (let b = 0; b < NB; b++) {
+    forks.warm(b);
+    track.add(b, 'guard', 1, G.dist + 20);
+  }
+  forks.show(true);
+  finds.add('key', G.dist + 9, 0);
+  finds.add('wood', G.dist + 9, 0);
+  finds.add('iron', G.dist + 9, 0);
+  riddle.lay(G.dist + 9, 2);
+  finds.update(G.dist);
+  riddle.update(G.dist);
+  landmarks.list.forEach((q) => (q.m.visible = true));
   warden.root.visible = true;
   warden.forms.forEach((g) => (g.visible = true));
   warden.root.position.set(0, 1, -12);
@@ -329,6 +379,14 @@ export async function boot() {
   post.render();
   blade.list.forEach((b) => (b.o.visible = true));
   post.render();
+  forks.show(false);
+  landmarks.list.forEach((q) => (q.m.visible = q.on));
+  /* the lands out of reach go back to sleep */
+  scenery.forEach((m) => {
+    if (!m.userData.asleep) return;
+    m.count = m.userData.all = 0;
+    m.visible = false;
+  });
   blade.list.forEach((b) => (b.o.visible = false));
   warden.root.visible = false;
   for (const k in warden.pool) warden.pool[k].forEach((o) => (o.visible = false));
@@ -360,11 +418,23 @@ export async function boot() {
   track.clear(1e12);
   debris.list.forEach((d) => (d.l = 0));
   await breathe(1);
-  setBiome(0, true);
+  setBiome(G.order[0], true);
   update(0.001);
   $('nrsw-load').classList.add('nrsw-done');
+  setTimeout(refineTextures, 2500);
   if (import.meta.env.VITE_TEST && location.hash === '#dev')
     window.nomadDev = {
+      bendAt,
+      river,
+      landmarks,
+      satchel,
+      hoard,
+      forks,
+      finds,
+      riddle,
+      COIN,
+      fit,
+
       app,
       profile,
       cloud,

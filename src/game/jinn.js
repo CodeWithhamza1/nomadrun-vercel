@@ -4,11 +4,17 @@ import { audio } from '../audio/audio.js';
 import { BIOME_LEN, LANE } from '../core/constants.js';
 import { buzz, clamp, damp, lerp, pick, rand, seeded, smooth } from '../core/helpers.js';
 import { SAVE, persist } from '../core/save.js';
-import { biomeAt } from '../data/biomes.js';
+import { BIOMES, biomeAt, natural } from '../data/biomes.js';
 import { hero } from '../data/heroes.js';
 import { JINN } from '../data/jinn.js';
 import { debris } from './debris.js';
 import { mind } from './jinn-mind.js';
+import { FEARS } from '../data/combos.js';
+import { PAY } from '../data/economy.js';
+import { forks } from './forks.js';
+import { hoard } from './hoard.js';
+import { riddle } from './riddle.js';
+import { satchel } from './satchel.js';
 import { GEO, OBMAT } from './obstacles.js';
 import { coins, powers } from './powerups.js';
 import { tune } from '../data/levels.js';
@@ -1375,7 +1381,8 @@ export const warden = {
   begin() {
     this.on = true;
     this.met++;
-    this.become(JINN[biomeAt(G.run)]);
+    const b = biomeAt(G.run);
+    this.become(JINN[natural(b) ? BIOMES[b].jinn : b]);
     profile.add('jinnMet');
     profile.tally('met', this.kind.id);
     const J = SAVE.jinn;
@@ -1397,6 +1404,15 @@ export const warden = {
     ui.cine(2.2);
     ui.foe(this);
     ui.levelCard2(this.kind.name, this.met < 3 ? 'Throw your khanjar at it' : 'Throw, dodge, dash');
+    /* what it fears is somewhere on the road ahead, unless the runner carries it already */
+    const fear = FEARS[this.kind.id];
+    if (!satchel.slots.some((s) => s.k === fear)) {
+      if (track.item && track.item.s - G.dist > 25) track.item.k = fear;
+      else {
+        track.counter = fear;
+        track.itemAt = 0;
+      }
+    }
     stage.shake = Math.max(stage.shake, 0.5);
     stage.flash = 1;
   },
@@ -1421,9 +1437,10 @@ export const warden = {
       const b = biomeAt(G.run);
       if (b < SAVE.shards.length) SAVE.shards[b]++;
       G.relics++;
-      coins.add(25 + 10 * this.met);
+      const pay = PAY.jinn(this.met);
+      coins.add(pay);
       persist();
-      ui.toast(this.kind.name + ' defeated  +' + (25 + 10 * this.met) + ' coins', 'relic');
+      ui.toast(this.kind.name + ' defeated  +' + pay + ' coins', 'relic');
       audio.play('foeDie');
       audio.play('relic');
       stage.flash = 1;
@@ -1607,6 +1624,16 @@ export const warden = {
     audio.play('foeMiss');
     if (this.guard >= this.need && this.st !== 'charge' && this.on) this.expose();
   },
+  /* the power it fears: a third of its strength gone, and it stands there open */
+  dread(k) {
+    this.clearShots();
+    this.struck({ x: this.pos.x, y: 1.8, z: this.pos.z }, Math.max(3, Math.ceil(this.hpMax * 0.35)));
+    if (!this.on || this.hp <= 0) return;
+    this.expose();
+    ui.toast(this.kind.name + ' fears it\nopen now, dash', 'relic');
+    stage.flash = 1;
+    audio.play('foeWound');
+  },
   expose() {
     if (this.st === 'expose') return;
     this.set('expose');
@@ -1673,7 +1700,9 @@ export const warden = {
         p.dash <= 0 &&
         !track.ride &&
         !events.k &&
-        !track.zone
+        !track.zone &&
+        !forks.cur &&
+        !riddle.now
       )
         this.begin();
     }
@@ -1777,7 +1806,7 @@ export const warden = {
             this.wound();
             break;
           }
-          if (T > 7.5) {
+          if (T > (hoard.opened(2) ? 8.5 : 7.5)) {
             this.set('stalk');
             this.wait = 0.8;
             ui.toast(this.kind.name + ' recovers', 'warn');

@@ -3,7 +3,12 @@ import { DASH_COOLDOWN, LEVEL_LEN } from '../core/constants.js';
 import { $, clamp } from '../core/helpers.js';
 import { SAVE, persist } from '../core/save.js';
 import { hero } from '../data/heroes.js';
-import { ICON, POWERS } from '../data/powers.js';
+import { FEARS } from '../data/combos.js';
+import { GLYPHS } from '../data/glyphs.js';
+import { ICON, POWERS, powerOf } from '../data/powers.js';
+import { SIDES } from '../game/forks.js';
+import { hoard } from '../game/hoard.js';
+import { HAND_TIME, satchel } from '../game/satchel.js';
 import { blade } from '../game/khanjar.js';
 import { charm } from '../game/charm.js';
 import { powers } from '../game/powerups.js';
@@ -11,7 +16,84 @@ import { scoreMul } from '../game/rules.js';
 import { G, p, state } from '../game/state.js';
 import { motion } from '../input/motion.js';
 
+const KEY = 'M22 9a13 13 0 1 0 8 23l4 4v6h6v6h6v6h8v-8L34 26A13 13 0 0 0 22 9zM19 16a4 4 0 1 1 0 8 4 4 0 1 1 0-8z';
+const icon = (k) => (k === 'key' ? KEY : ICON[k]);
+
 export const hudUi = {
+  /* the pockets: an icon each, a dot for a second one of the same kind, a ring while the hand decides */
+  satchel() {
+    const box = $('nrsw-satchel'),
+      hand = satchel.hand,
+      open = hoard.opened(0);
+    if (this.cache.satV !== satchel.v || this.cache.satO !== open) {
+      this.cache.satV = satchel.v;
+      this.cache.satO = open;
+      box.dataset.swap = !!hand;
+      for (const b of box.children) {
+        const i = b.dataset.slot,
+          s = i === 'hand' ? hand && { k: hand.k, n: 1 } : satchel.slots[i],
+          q = s && powerOf(s.k);
+        b.hidden = i === 'hand' ? !hand : i === '2' && !open;
+        b.dataset.full = !!s;
+        b.dataset.two = !!s && s.n > 1;
+        b.style.backgroundColor = q ? '#' + new THREE.Color(q.col).multiplyScalar(0.42).getHexString() : '';
+        b.setAttribute('aria-label', q ? (i === 'hand' ? 'Use now: ' : hand ? 'Swap for: ' : 'Use: ') + q.name : 'Empty pocket');
+        b.innerHTML = q
+          ? `<svg viewBox="0 0 60 60" aria-hidden="true"><path d="${ICON[s.k]}"/></svg>${i === 'hand' ? '<svg class="nrsw-actring" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18"/></svg><b>Use now</b>' : ''}`
+          : '';
+        b.classList.remove('nrsw-pop');
+        if (q) {
+          void b.offsetWidth;
+          b.classList.add('nrsw-pop');
+        }
+      }
+    }
+    if (hand) box.querySelector('.nrsw-hand circle').style.strokeDashoffset = (113.1 * (1 - hand.left / HAND_TIME)).toFixed(1);
+    const rest = satchel.rest > 0;
+    if (this.cache.satR !== rest) box.dataset.rest = this.cache.satR = rest;
+    const keys = hoard.keys;
+    if (this.cache.keys !== keys) {
+      this.cache.keys = keys;
+      const e = $('nrsw-keyhud');
+      e.hidden = !keys;
+      e.lastElementChild.textContent = keys;
+      e.setAttribute('aria-label', keys + ' keys');
+    }
+  },
+  /* what waits on either side of a fork */
+  fork(q, keys) {
+    const e = $('nrsw-fork'),
+      on = q ? q.kind + q.risk + keys : '';
+    if (this.cache.fork === on) return;
+    this.cache.fork = on;
+    e.dataset.on = !!q;
+    if (!q) return;
+    [...e.children].forEach((c, i) => {
+      const risk = (q.risk === 2) === (i === 1),
+        [text, k] = SIDES[q.kind][risk ? 1 : 0];
+      c.dataset.risk = risk;
+      c.querySelector('path').setAttribute('d', icon(k));
+      c.querySelector('b').textContent = q.kind === 'vault' && risk ? (keys ? `Costs a key, you have ${keys}` : 'Locked, no key') : text;
+    });
+  },
+  riddle(order, at, hidden, failed) {
+    const e = $('nrsw-riddle'),
+      on = order ? order.join('') + at + !!hidden + !!failed : '';
+    if (this.cache.riddle === on) return;
+    this.cache.riddle = on;
+    e.dataset.on = !!order && !failed;
+    if (!order) return;
+    e.innerHTML =
+      '<b>Run over these, in this order</b>' +
+      order
+        .map((n, i) => {
+          const g = GLYPHS[n],
+            shut = hidden && i >= at;
+          return `<svg viewBox="0 0 60 60" data-now="${i === at}" data-done="${i < at}" style="color:#${g.col.toString(16).padStart(6, '0')}">${shut ? '<path d="M20 22a10 10 0 1 1 14 9c-3 2-4 4-4 7M30 46v3" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/>' : `<path fill="currentColor" fill-rule="evenodd" d="${g.d}"/>`}</svg>`;
+        })
+        .join('');
+  },
+  discs: {},
   meter() {
     if (!motion.live) return;
     const k = motion.steer(),
@@ -64,17 +146,19 @@ export const hudUi = {
     if (this.cache.foek === k) return;
     this.cache.foek = k;
     $('nrsw-foename').textContent = w.kind.name;
+    $('nrsw-foefear').setAttribute('d', ICON[FEARS[w.kind.id]]);
+    $('nrsw-foefearname').textContent = powerOf(FEARS[w.kind.id]).name;
     $('nrsw-foehp').style.transform = `scaleX(${(w.hp / w.hpMax).toFixed(3)})`;
     $('nrsw-foetip').textContent = w.st === 'expose' ? 'Open: double damage' : `Dodge ${w.guard}/${w.need}`;
     e.dataset.open = w.st === 'expose';
   },
   cine(sec) {
-    if (!SAVE.bars || (SAVE.focus && state !== 'gameover')) {
+    clearTimeout(this.ct);
+    if (!sec || !SAVE.bars || (SAVE.focus && state !== 'gameover')) {
       document.body.classList.remove('nrsw-cine');
       return;
     }
     document.body.classList.add('nrsw-cine');
-    clearTimeout(this.ct);
     this.ct = setTimeout(() => document.body.classList.remove('nrsw-cine'), sec * 1000);
   },
   hint(t) {
@@ -117,6 +201,9 @@ export const hudUi = {
         wave: touch ? 'Wave: swipe up to jump it' : 'Wave: jump it',
         mire: 'Soft ground: go round, or jump it',
         spire: 'Spires: change lane between them',
+        guard: 'Stone guard: it follows you. Change lane late',
+        satchel: touch ? 'Tap a pocket to use a power' : 'Press 1 or 2 to use a power',
+        swap: touch ? 'Pockets full: tap one to swap, or use it now' : 'Pockets full: 1 or 2 swaps, G uses it now',
         charm: touch ? 'Double tap: talisman' : 'Q: talisman',
         foeBolt: 'Lightning: leave the marked lane',
         foeLow: 'Low wave: jump it',
@@ -130,24 +217,41 @@ export const hudUi = {
     persist();
   },
   hud() {
-    this.set('nrsw-coinhud', SAVE.coins.toLocaleString('en'));
-    {
-      let h = '';
-      for (const q of POWERS) if (powers.on(q.k)) h += q.k + Math.ceil(powers.live[q.k]) + ';';
-      if (this.cache.acts !== h) {
-        this.cache.acts = h;
-        const box = $('nrsw-acts');
-        box.textContent = '';
-        for (const q of POWERS)
-          if (powers.on(q.k)) {
-            const d = document.createElement('div');
-            d.innerHTML = `<svg viewBox="0 0 60 60" aria-hidden="true"><path d="${ICON[q.k]}"/></svg><span>${Math.ceil(powers.live[q.k])}</span><i style="transform:scaleX(${clamp(powers.live[q.k] / (powers.full[q.k] || 1), 0, 1).toFixed(2)})"></i>`;
-            d.style.background = '#' + new THREE.Color(q.col).multiplyScalar(0.45).getHexString();
-            box.append(d);
-          }
+    this.satchel();
+    if (this.cache.purse !== SAVE.coins) {
+      const more = SAVE.coins > this.cache.purse,
+        e = $('nrsw-coinhud');
+      this.cache.purse = SAVE.coins;
+      e.textContent = SAVE.coins.toLocaleString('en');
+      if (more && performance.now() > (this.coinAt || 0)) {
+        this.coinAt = performance.now() + 460;
+        e.classList.remove('nrsw-pop');
+        requestAnimationFrame(() => e.classList.add('nrsw-pop'));
       }
     }
-    this.set('nrsw-dist', Math.max(0, Math.floor(G.run)) + ' m');
+    /* one disc per running power; its ring counts down */
+    for (const q of POWERS) {
+      const on = powers.on(q.k);
+      let d = this.discs[q.k];
+      if (on && !d) {
+        d = this.discs[q.k] = document.createElement('div');
+        d.innerHTML = `<svg class="nrsw-actring" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18"/></svg><svg class="nrsw-acticon" viewBox="0 0 60 60" aria-hidden="true"><path d="${ICON[q.k]}"/></svg>`;
+        d.style.background = '#' + new THREE.Color(q.col).multiplyScalar(0.45).getHexString();
+        d.setAttribute('aria-label', q.n || q.k);
+        $('nrsw-acts').append(d);
+      } else if (!on && d) {
+        d.remove();
+        delete this.discs[q.k];
+      }
+      if (on) {
+        const k = Math.max(0, Math.ceil(powers.live[q.k]) - 1) / (powers.full[q.k] || 1);
+        if (d.k !== k) {
+          d.k = k;
+          d.querySelector('circle').style.strokeDashoffset = (113.1 * (1 - clamp(k, 0, 1))).toFixed(1);
+        }
+      }
+    }
+    this.set('nrsw-dist', Math.max(0, Math.floor(G.run)).toLocaleString('en'));
     this.set('nrsw-score', Math.floor(G.score).toLocaleString('en'));
     this.set('nrsw-combo', '×' + G.combo);
     this.css('nrsw-combo', 'opacity', G.combo > 1 ? '1' : '0');
@@ -163,7 +267,7 @@ export const hudUi = {
       $('nrsw-gap').dataset.near = near;
     }
     const mul = scoreMul();
-    this.set('nrsw-lvmini', 'Level ' + G.level + (mul > 1 ? '  score ×' + mul : ''));
+    this.set('nrsw-lvmini', 'Level ' + G.level + (mul > 1 ? '   ×' + mul : ''));
     const low = G.winded > 0 || G.stamina < 18;
     if (this.cache.low !== low) {
       this.cache.low = low;
@@ -198,7 +302,6 @@ export const hudUi = {
         this.teach('charm');
       }
     }
-    this.set('nrsw-lvtxt', 'Level ' + G.level);
     this.css('nrsw-lvfill', 'transform', `scaleX(${((Math.max(0, G.run) % LEVEL_LEN) / LEVEL_LEN).toFixed(2)})`);
     {
       const c = blade.cool > 0 ? 1 - blade.cool / blade.max : 1,
@@ -216,6 +319,6 @@ export const hudUi = {
       this.cache.rd = rd;
       $('nrsw-dash').dataset.ready = rd;
     }
-    this.set('nrsw-dashtxt', rd ? 'Dash' : Math.ceil(p.cool));
+    this.set('nrsw-dashtxt', rd ? '' : Math.ceil(p.cool));
   }
 };

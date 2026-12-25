@@ -1,7 +1,7 @@
 import { audio } from '../audio/audio.js';
 import { SAVE } from '../core/save.js';
 import { CHARMS, CHARM_COINS } from '../data/souk.js';
-import { powers } from './powerups.js';
+import { satchel } from './satchel.js';
 import { quests } from './quests.js';
 import { p, state } from './state.js';
 import { train } from './train.js';
@@ -32,7 +32,7 @@ export const charm = {
   use() {
     if (state !== 'playing' || !this.ready || p.ride) return false;
     this.have = 0;
-    powers.fire(this.kind);
+    satchel.fire(this.kind);
     quests.mark('power');
     profile.add('charm');
     ui.flash();

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bend } from '../world/path.js';
 import { audio } from '../audio/audio.js';
 import { LANE, SETTLE } from '../core/constants.js';
 import { clamp, damp, rand } from '../core/helpers.js';
@@ -219,7 +220,7 @@ export const SEA_TRAPS = {
               side: THREE.DoubleSide,
               uniforms: {
                 uTime: U.uTime,
-                uBend: U.uBend,
+                ...bend,
                 uNoise: U.uNoise,
                 uHazeC: U.uHazeC,
                 uFogD: U.uFogD,

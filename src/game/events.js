@@ -1,8 +1,10 @@
 import { audio } from '../audio/audio.js';
 import { clamp, damp, pick, rand } from '../core/helpers.js';
 import { baseSpeed, levelOf, tune } from '../data/levels.js';
+import { forks } from './forks.js';
 import { warden } from './jinn.js';
 import { G, p, state } from './state.js';
+import { riddle } from './riddle.js';
 import { track } from './track.js';
 import { profile } from '../player/profile.js';
 import { stage } from '../render/stage.js';
@@ -62,7 +64,7 @@ export const events = {
         if (Z ? G.dist > Z.s1 : (this.left -= dt) <= 0) this.end();
       } else if (Z) {
         if (G.dist > Z.s0) this.start(Z.k);
-      } else if (G.run > this.at && !warden.on && !p.ride && !track.ride) {
+      } else if (G.run > this.at && !warden.on && !p.ride && !track.ride && !forks.cur && !riddle.now) {
         const k = this.choose();
         if (k === 'quake' || k === 'gold') {
           const v = baseSpeed(G.run + 200);
@@ -79,6 +81,6 @@ export const events = {
       ['quake', 2],
       ['gold', 2]
     ])
-      this[k] = damp(this[k], this.k === k ? 1 : 0, r, dt);
+      this[k] = damp(this[k], this.k === k || (k === 'dust' && forks.storming) ? 1 : 0, r, dt);
   }
 };

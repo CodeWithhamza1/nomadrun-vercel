@@ -212,18 +212,26 @@ export const audio = {
       this.punch(0.25, name === 'foeEnter' || name === 'foeDie' ? 1.4 : 0.32);
     switch (name) {
       case 'step':
-        if (SAVE.stepVol > 0)
-          this.sample('step' + [0, 1, 2, 3, 1, 2, 3, 3][biome], { pan: o && o.pan, vol: SAVE.stepVol * 0.6, rate: rand(0.8, 0.92) });
+        /* water always answers; every other surface only if steps are turned up in Settings */
+        if (o && o.on === 'water') this.sample('wade', { pan: o.pan, vol: 0.34, rate: rand(0.88, 1.12) });
+        else if (SAVE.stepVol > 0 && o && o.on === 'wood')
+          this.sample('plank', { pan: o.pan, vol: SAVE.stepVol * 0.7, rate: rand(0.9, 1.08) });
+        else if (SAVE.stepVol > 0)
+          this.sample('step' + [0, 1, 2, 3, 1, 2, 3, 3, 4, 4, 3, 5][biome], {
+            pan: o && o.pan,
+            vol: SAVE.stepVol * 0.6,
+            rate: rand(0.8, 0.92)
+          });
         break; // off unless turned up in Settings
       /* a landing is the ground it happens on and how hard it was */
       case 'land': {
         const hit = (o && o.hit) || 1;
         this.sample('land', { vol: 0.35 + hit * 0.6, rate: 1.18 - hit * 0.22 });
-        this.sample('step' + [0, 1, 2, 3, 1, 2, 3, 3][biome], { vol: 0.5 * hit, rate: 0.72 });
+        this.sample('step' + [0, 1, 2, 3, 1, 2, 3, 3, 4, 4, 3, 5][biome], { vol: 0.5 * hit, rate: 0.72 });
         break;
       }
       case 'slide':
-        this.sample('slide', { rate: [1, 0.92, 1.3, 0.84, 0.95, 1.36, 0.88, 1.05][biome], vol: 0.95 });
+        this.sample('slide', { rate: [1, 0.92, 1.3, 0.84, 0.95, 1.36, 0.88, 1.05, 0.95, 1, 0.9, 1.2][biome], vol: 0.95 });
         break;
       case 'combo':
         /* each step of the combo is the next note of the scale */
@@ -328,8 +336,8 @@ export const audio = {
   },
   /* layered bed for each biome; only the audible ones are kept alive */
   bed(bi) {
-    const b = [0, 1, 2, 3, 1, 2, 3, 4][bi],
-      KEY = [1, 1, 1, 1, 1.189, 0.841, 0.891, 1][bi];
+    const b = [0, 1, 2, 3, 1, 2, 3, 4, 1, 0, 2, 2][bi],
+      KEY = [1, 1, 1, 1, 1.189, 0.841, 0.891, 1, 1.122, 1.122, 0.891, 0.944][bi];
     const c = this.ctx,
       out = c.createGain(),
       nodes = [],
@@ -460,8 +468,8 @@ export const audio = {
       const t = this.next,
         s = this.step++,
         o = bed.out,
-        b = [0, 1, 2, 3, 1, 2, 3, 4][this.cur],
-        st = (n) => Math.pow(2, (n + [0, 0, 0, 0, 3, -3, -2, 0][this.cur]) / 12),
+        b = [0, 1, 2, 3, 1, 2, 3, 4, 1, 0, 2, 2][this.cur],
+        st = (n) => Math.pow(2, (n + [0, 0, 0, 0, 3, -3, -2, 0, 2, 2, -2, -1][this.cur]) / 12),
         hit = Math.random(),
         e = s % 16,
         duel = this.duel && running;

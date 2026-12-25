@@ -1,336 +1,18 @@
 import * as THREE from 'three';
+import { TOUCH } from '../core/device.js';
 import { clamp, lerp, seeded, smooth } from '../core/helpers.js';
 import { stage } from './stage.js';
+import { TABLE, bake, fbm, tnoise } from './surfaces.js';
 
-/* Each set = albedo canvas, normal canvas, ORM canvas (R = glow mask, G = roughness, B = metalness) */
-export const TABLE = (() => {
-  const r = seeded(7919),
-    t = new Float32Array(65536);
-  for (let i = 0; i < 65536; i++) t[i] = r();
-  return t;
-})();
-export const cell = (x, y, s) => TABLE[(x * 157 + y * 7919 + s * 3571) & 65535];
-/* tileable value noise, u/v in 0..1, per = lattice period */
-export function tnoise(u, v, per, s) {
-  const x = u * per,
-    y = v * per,
-    xi = Math.floor(x),
-    yi = Math.floor(y);
-  let fx = x - xi,
-    fy = y - yi;
-  fx = fx * fx * (3 - 2 * fx);
-  fy = fy * fy * (3 - 2 * fy);
-  const x0 = ((xi % per) + per) % per,
-    y0 = ((yi % per) + per) % per,
-    x1 = (x0 + 1) % per,
-    y1 = (y0 + 1) % per;
-  const a = cell(x0, y0, s),
-    b = cell(x1, y0, s),
-    c = cell(x0, y1, s),
-    d = cell(x1, y1, s);
-  return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
-}
-export function fbm(u, v, per, oct, s) {
-  let a = 0.5,
-    t = 0,
-    n = 0;
-  for (let i = 0; i < oct; i++) {
-    t += a * tnoise(u, v, per, s + i);
-    n += a;
-    a *= 0.5;
-    per *= 2;
-  }
-  return t / n;
-}
-export const VOR = [0, 0, 0];
-/* tileable voronoi -> [F1, F2, cell id] */
-export function voronoi(u, v, per, s) {
-  const x = u * per,
-    y = v * per,
-    xi = Math.floor(x),
-    yi = Math.floor(y);
-  let f1 = 9,
-    f2 = 9,
-    id = 0;
-  for (let j = -1; j < 2; j++)
-    for (let i = -1; i < 2; i++) {
-      const cx = (((xi + i) % per) + per) % per,
-        cy = (((yi + j) % per) + per) % per;
-      const dx = xi + i + 0.1 + 0.8 * cell(cx, cy, s) - x,
-        dy = yi + j + 0.1 + 0.8 * cell(cx, cy, s + 9) - y,
-        d = Math.sqrt(dx * dx + dy * dy);
-      if (d < f1) {
-        f2 = f1;
-        f1 = d;
-        id = cell(cx, cy, s + 21);
-      } else if (d < f2) f2 = d;
-    }
-  VOR[0] = f1;
-  VOR[1] = f2;
-  VOR[2] = id;
-  return VOR;
-}
+export { TABLE, fbm, tnoise };
 export function canvasOf(w, h = w) {
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
   return c;
 }
-export const SURFACES = {
-  /* o = {h, r, g, b, rough, metal, glow}; colours are sRGB 0..1 */
-  salt(u, v, o) {
-    const wu = u + (fbm(u, v, 6, 3, 3) - 0.5) * 0.05,
-      wv = v + (fbm(u, v, 6, 3, 13) - 0.5) * 0.05;
-    const q = voronoi(wu, wv, 7, 1),
-      e = q[1] - q[0],
-      id = q[2],
-      ridge = 1 - smooth(e / 0.13),
-      f = fbm(u, v, 24, 4, 5),
-      g = tnoise(u, v, 128, 8);
-    o.h = ridge * 0.7 + f * 0.35 + g * 0.08;
-    const t = 0.7 + f * 0.22 + ridge * 0.1 - id * 0.05;
-    o.r = t * 1.02;
-    o.g = t * 0.945 - (1 - ridge) * 0.015;
-    o.b = t * 0.86 - (1 - ridge) * 0.03;
-    o.rough = 0.82 - ridge * 0.3 + g * 0.1;
-    o.glow = 0;
-  },
-  moss(u, v, o) {
-    const wu = u + (fbm(u, v, 5, 3, 31) - 0.5) * 0.16,
-      wv = v + (fbm(u, v, 5, 3, 41) - 0.5) * 0.16;
-    const q = voronoi(wu, wv, 6, 33),
-      e = q[1] - q[0],
-      f = fbm(u, v, 12, 5, 35),
-      m = fbm(u, v, 4, 2, 37),
-      g = tnoise(u, v, 90, 39);
-    const vein = (1 - smooth(e / 0.045)) * smooth((m - 0.46) / 0.16);
-    o.h = f * 0.9 + g * 0.22 + vein * 0.15;
-    o.r = 0.1 + f * 0.2 + g * 0.05;
-    o.g = 0.15 + f * 0.26 + g * 0.08;
-    o.b = 0.17 + f * 0.2;
-    const dot = voronoi(u, v, 26, 43);
-    const s = dot[2] > 0.86 ? 1 - smooth(dot[0] / 0.16) : 0;
-    o.glow = Math.max(vein * 0.8, s);
-    o.rough = 0.92 - vein * 0.3;
-  },
-  ice(u, v, o) {
-    const wu = u + (fbm(u, v, 4, 4, 51) - 0.5) * 0.12,
-      wv = v + (fbm(u, v, 4, 4, 61) - 0.5) * 0.12;
-    const a = voronoi(wu, wv, 4, 53),
-      e1 = a[1] - a[0],
-      b = voronoi(wv, wu, 9, 55),
-      e2 = b[1] - b[0];
-    const crack = Math.max(1 - smooth(e1 / 0.04), (1 - smooth(e2 / 0.035)) * 0.5),
-      f = fbm(u, v, 6, 5, 57),
-      snow = smooth((f - 0.5) / 0.09),
-      g = tnoise(u, v, 128, 59);
-    o.h = snow * 0.55 + g * snow * 0.1 - crack * 0.25 * (1 - snow) + f * 0.2;
-    const d = 0.55 + f * 0.3;
-    o.r = lerp(0.24 * d + crack * 0.5, 0.9, snow);
-    o.g = lerp(0.58 * d + crack * 0.4, 0.95, snow);
-    o.b = lerp(0.82 * d + crack * 0.25, 0.99, snow);
-    o.rough = lerp(0.13 + crack * 0.3, 0.88, snow);
-    o.glow = crack * 0.1 * (1 - snow);
-  },
-  basalt(u, v, o) {
-    const wu = u + (fbm(u, v, 5, 4, 71) - 0.5) * 0.12,
-      wv = v + (fbm(u, v, 5, 4, 81) - 0.5) * 0.12;
-    const q = voronoi(wu, wv, 6, 73),
-      e = q[1] - q[0],
-      id = q[2],
-      f = fbm(u, v, 16, 5, 75),
-      m = fbm(u, v, 3, 2, 77);
-    const crack = 1 - smooth(e / 0.075),
-      hot = smooth((m - 0.47) / 0.13);
-    o.h = smooth(e / 0.25) * 0.7 + f * 0.5;
-    const t = 0.13 + f * 0.17 + id * 0.06;
-    o.r = t * 1.06;
-    o.g = t;
-    o.b = t * 0.98;
-    o.rough = 0.72 + f * 0.25;
-    o.glow = crack * hot;
-    if (crack > 0.3) {
-      o.r *= 0.5;
-      o.g *= 0.4;
-      o.b *= 0.4;
-    }
-  },
-  strata(u, v, o) {
-    const w = v + (fbm(u, v, 3, 3, 91) - 0.5) * 0.09,
-      b = tnoise(0.3, w, 11, 93),
-      b2 = tnoise(0.7, w, 34, 95),
-      f = fbm(u, v, 14, 4, 97);
-    o.h = b * 0.5 + b2 * 0.4 + f * 0.35;
-    const t = 0.72 + f * 0.24;
-    o.r = t * lerp(0.92, 1.05, b);
-    o.g = t * lerp(0.68, 0.88, b);
-    o.b = t * lerp(0.52, 0.76, b2 * 0.5 + b * 0.5);
-    o.rough = 0.85;
-    o.glow = 0;
-  },
-  marsh(u, v, o) {
-    const f = fbm(u, v, 6, 5, 401),
-      m = smooth((fbm(u + 0.3, v, 5, 4, 411) - 0.47) / 0.1),
-      q = voronoi(u + (f - 0.5) * 0.1, v, 9, 413),
-      e = 1 - smooth((q[1] - q[0]) / 0.09),
-      g = tnoise(u, v, 110, 415),
-      lf = voronoi(u, v, 26, 417),
-      leaf = lf[2] > 0.8 ? 1 - smooth((lf[0] - 0.22) / 0.1) : 0;
-    o.h = f * 0.5 + m * 0.45 + g * m * 0.35 - e * (1 - m) * 0.3 + leaf * 0.2;
-    const t = 0.4 + f * 0.4;
-    o.r = lerp(t * 0.82, 0.22 + f * 0.2 + g * 0.08, m);
-    o.g = lerp(t * 0.68, 0.36 + f * 0.26 + g * 0.1, m);
-    o.b = lerp(t * 0.46, 0.13 + f * 0.1, m);
-    if (leaf > 0.4) {
-      o.r = 0.52;
-      o.g = 0.5;
-      o.b = 0.2;
-    }
-    o.rough = lerp(0.62, 0.92, m);
-    o.glow = 0;
-  },
-  geode(u, v, o) {
-    const wu = u + (fbm(u, v, 5, 3, 421) - 0.5) * 0.06,
-      q = voronoi(wu, v, 11, 423),
-      e = q[1] - q[0],
-      id = q[2],
-      f = fbm(u, v, 8, 4, 425),
-      b = voronoi(v, wu, 4, 427),
-      vein = (1 - smooth((b[1] - b[0]) / 0.035)) * smooth((fbm(u, v, 3, 2, 429) - 0.4) / 0.2),
-      k = 1 - smooth(e / 0.07);
-    o.h = (id * 0.6 + (1 - q[0]) * 0.5) * smooth(e / 0.1) + f * 0.2;
-    const t = 0.28 + id * 0.34 + f * 0.16;
-    o.r = t * 0.78 + k * 0.1;
-    o.g = t * 0.56;
-    o.b = t * 1.08 + k * 0.12;
-    o.rough = 0.22 + id * 0.3;
-    o.glow = Math.max(vein, id > 0.93 ? 0.7 * smooth(e / 0.15) : 0);
-  },
-  slate(u, v, o) {
-    const wv = v + (fbm(u, v, 4, 4, 431) - 0.5) * 0.12,
-      q = voronoi(u, wv * 1, 5, 433),
-      e = q[1] - q[0],
-      f = fbm(u, v, 14, 5, 435),
-      l = Math.abs(tnoise(u * 0.5, wv, 26, 437) * 2 - 1),
-      k = 1 - smooth(e / 0.05),
-      hot = smooth((fbm(u, v, 3, 2, 439) - 0.56) / 0.08);
-    o.h = q[2] * 0.5 + l * 0.25 + f * 0.35 - k * 0.5;
-    const t = 0.3 + q[2] * 0.2 + f * 0.22 + l * 0.05 - k * 0.16;
-    o.r = t * 0.9;
-    o.g = t * 0.98;
-    o.b = t * 1.08;
-    o.rough = 0.5 + f * 0.35;
-    o.glow = k * hot;
-  },
-  /* fine grain shared by all ground and rock: grit, small stones, hairline cracks */
-  grit(u, v, o) {
-    const q = voronoi(u, v, 22, 301),
-      st = q[2] > 0.52 ? 1 - smooth((q[0] - 0.16 - q[2] * 0.12) / 0.16) : 0,
-      r = voronoi(u + 0.37, v, 48, 311),
-      s2 = r[2] > 0.6 ? 1 - smooth((r[0] - 0.2) / 0.15) : 0,
-      f = fbm(u, v, 40, 3, 321),
-      g = tnoise(u, v, 128, 331),
-      c = voronoi(u + (fbm(u, v, 6, 3, 341) - 0.5) * 0.12, v, 5, 351),
-      k = 1 - smooth((c[1] - c[0]) / 0.022);
-    o.h = st * 0.9 + s2 * 0.5 + f * 0.35 + g * 0.28 - k * 0.5;
-    const t = 0.5 + (st * (q[2] - 0.74) * 1.1 + s2 * 0.1) + (f - 0.5) * 0.4 + (g - 0.5) * 0.3 - k * 0.3;
-    o.r = o.g = o.b = clamp(t, 0.04, 1);
-    o.rough = 0.8;
-    o.glow = 0;
-  },
-  weave(u, v, o) {
-    // cloth: over-under threads with slubs
-    const x = u * 40,
-      y = v * 40,
-      ix = Math.floor(x),
-      iy = Math.floor(y),
-      a = Math.sin((x - ix) * Math.PI),
-      b = Math.sin((y - iy) * Math.PI),
-      over = (ix + iy) & 1,
-      sl = cell(ix, over ? 3 : iy & 255, 5),
-      f = fbm(u, v, 5, 4, 141);
-    o.h = over ? a * 0.8 : b * 0.8;
-    const t = 0.62 + o.h * 0.3 + (sl - 0.5) * 0.16 + (f - 0.5) * 0.42;
-    o.r = o.g = o.b = t;
-    o.rough = 0.95 - o.h * 0.15;
-    o.glow = 0;
-  },
-  leather(u, v, o) {
-    const q = voronoi(u, v, 30, 151),
-      e = smooth((q[1] - q[0]) / 0.3),
-      f = fbm(u, v, 5, 5, 153),
-      w = 1 - smooth(Math.abs(fbm(u, v, 4, 3, 157) - 0.5) / 0.035);
-    o.h = e * 0.5 + f * 0.3 - w * 0.4;
-    const t = 0.55 + f * 0.5 - w * 0.16 + e * 0.06;
-    o.r = t;
-    o.g = t * 0.97;
-    o.b = t * 0.93;
-    o.rough = 0.5 + f * 0.35;
-    o.glow = 0;
-  },
-  bark(u, v, o) {
-    const w = u + (fbm(u, v, 4, 3, 101) - 0.5) * 0.08,
-      r = Math.abs(tnoise(w, v * 0.5, 22, 103) * 2 - 1),
-      f = fbm(u, v, 10, 4, 105);
-    const q = voronoi(u, v, 8, 107),
-      s = q[2] > 0.55 ? 1 - smooth((q[0] - 0.08) / 0.12) : 0;
-    o.h = r * 0.8 + f * 0.3 + s * 0.35;
-    const t = 0.5 + f * 0.3 + r * 0.2;
-    o.r = t * 0.95;
-    o.g = t * 0.92;
-    o.b = t;
-    o.rough = 0.8 - s * 0.4;
-    o.glow = s;
-  }
-};
 export const TEX = {};
-
-export function buildSurface(name, size, bump) {
-  const fn = SURFACES[name],
-    n = size * size,
-    h = new Float32Array(n),
-    o = { metal: 0 };
-  const cs = [canvasOf(size), canvasOf(size), canvasOf(size)],
-    cx = cs.map((c) => c.getContext('2d')),
-    im = cx.map((c) => c.createImageData(size, size));
-  const [A, N, M] = im.map((i) => i.data);
-  for (let y = 0, i = 0; y < size; y++)
-    for (let x = 0; x < size; x++, i++) {
-      fn(x / size, y / size, o);
-      h[i] = o.h;
-      const k = i * 4;
-      A[k] = o.r * 255;
-      A[k + 1] = o.g * 255;
-      A[k + 2] = o.b * 255;
-      A[k + 3] = 255;
-      M[k] = o.glow * 255;
-      M[k + 1] = o.rough * 255;
-      M[k + 2] = o.metal * 255;
-      M[k + 3] = 255;
-    }
-  const w = size - 1,
-    s = (bump * size) / 256;
-  for (let y = 0, i = 0; y < size; y++)
-    for (let x = 0; x < size; x++, i++) {
-      const dx = (h[y * size + ((x + 1) & w)] - h[y * size + ((x - 1) & w)]) * s,
-        dy = (h[((y + 1) & w) * size + x] - h[((y - 1) & w) * size + x]) * s;
-      const l = 1 / Math.sqrt(dx * dx + dy * dy + 1),
-        k = i * 4;
-      N[k] = (-dx * l * 0.5 + 0.5) * 255;
-      N[k + 1] = (dy * l * 0.5 + 0.5) * 255;
-      N[k + 2] = (l * 0.5 + 0.5) * 255;
-      N[k + 3] = 255;
-    }
-  const t = cs.map((c, i) => {
-    cx[i].putImageData(im[i], 0, 0);
-    const q = new THREE.CanvasTexture(c);
-    q.wrapS = q.wrapT = THREE.RepeatWrapping;
-    q.anisotropy = stage.maxAniso;
-    if (i === 0) q.colorSpace = THREE.SRGBColorSpace;
-    return q;
-  });
-  TEX[name] = { map: t[0], normal: t[1], orm: t[2] };
-}
+/* name, size, depth of relief */
 export const TEX_JOBS = [
   ['salt', 512, 3.2],
   ['moss', 512, 3.4],
@@ -339,12 +21,93 @@ export const TEX_JOBS = [
   ['marsh', 512, 3.4],
   ['geode', 512, 3],
   ['slate', 512, 3.6],
+  ['meadow', 512, 3],
+  ['litter', 512, 3.4],
+  ['snow', 512, 2.4],
+  ['granite', 512, 4],
   ['strata', 256, 3],
   ['bark', 256, 3.2],
   ['grit', 512, 3],
   ['weave', 256, 2.2],
   ['leather', 256, 1.6]
 ];
+const GROUND = 11; // the first of these lie underfoot and get a finer version on computers
+function put(name, size, data) {
+  const old = TEX[name],
+    t = data.map((d, i) => {
+      const q = old ? old[['map', 'normal', 'orm'][i]] : new THREE.DataTexture(d, size, size);
+      if (old) {
+        q.dispose();
+        q.image = { data: d, width: size, height: size };
+      }
+      q.wrapS = q.wrapT = THREE.RepeatWrapping;
+      q.minFilter = THREE.LinearMipmapLinearFilter;
+      q.magFilter = THREE.LinearFilter;
+      q.generateMipmaps = q.flipY = q.needsUpdate = true;
+      q.anisotropy = stage.maxAniso;
+      if (i === 0) q.colorSpace = THREE.SRGBColorSpace;
+      return q;
+    });
+  if (!old) TEX[name] = { map: t[0], normal: t[1], orm: t[2] };
+}
+/* a few workers share the list; whatever they can not do, the page does itself */
+const cores = navigator.hardwareConcurrency || 2;
+function crew(n, jobs, done) {
+  return new Promise((resolve) => {
+    const list = [...jobs],
+      left = new Set(jobs);
+    let live = n;
+    const end = () => {
+      for (const j of left) done(j, bake(...j));
+      left.clear();
+      resolve();
+    };
+    const hire = () => {
+      let w;
+      try {
+        w = new Worker(new URL('./surface-worker.js', import.meta.url), { type: 'module' });
+      } catch (e) {
+        if (!--live) end();
+        return;
+      }
+      let job = null;
+      const next = () => {
+          job = list.shift();
+          if (job) w.postMessage(job);
+          else leave();
+        },
+        leave = () => {
+          w.terminate();
+          if (!--live) end();
+        };
+      w.onmessage = (e) => {
+        left.delete(job);
+        done(job, e.data);
+        next();
+      };
+      w.onerror = leave;
+      next();
+    };
+    for (let i = 0; i < n; i++) hire();
+  });
+}
+export function buildTextures(progress) {
+  let n = 0;
+  return crew(clamp(cores, 1, 4), TEX_JOBS, ([name, size], data) => {
+    put(name, size, data);
+    progress(++n / TEX_JOBS.length);
+  });
+}
+/* computers with cores to spare redraw the ground at twice the detail while the menu is up, one texture at a time */
+export function refineTextures() {
+  if (TOUCH || cores < 6) return;
+  crew(
+    1,
+    TEX_JOBS.slice(0, GROUND).map(([n, s, b]) => [n, s * 2, b]),
+    ([name, size], data) => put(name, size, data)
+  );
+}
+
 /* tileable RGB cloud noise shared by wet patches, cloud shadows, mist and lava flow */
 export function noiseTexture() {
   const S = 256,
@@ -627,6 +390,60 @@ export function silhouette(kind, layer) {
     }
     g.fillStyle = body;
     g.fillRect(0, H - 14, W, 14);
+  } else if (kind > 7) {
+    /* the high ranges: sharp ridges with snow on the crown; the near row is wooded in the forest and rolling on the steppe */
+    const soft = kind === 9,
+      woods = kind === 8 && layer;
+    for (let row = 0; row < 2; row++) {
+      g.fillStyle = row ? body : shade;
+      const top = [],
+        n = 96,
+        A = H * (layer ? 0.42 : 0.74) * (row ? 0.78 : 1) * (soft ? 0.5 : 1);
+      for (let i = 0; i <= n; i++) {
+        const u = (i % n) / n,
+          a = tnoise(u, row * 0.31 + layer * 0.17, 6, 601 + kind + row),
+          b = tnoise(u, 0.4, 16, 611 + kind + row),
+          c = tnoise(u, 0.7, 48, 617 + row),
+          f = (x) => (soft ? x : 1 - Math.abs(2 * x - 1));
+        top.push(H - A * (0.12 + f(a) * 0.62 + f(b) * 0.2 * f(a) + c * (soft ? 0.02 : 0.07)));
+      }
+      g.beginPath();
+      g.moveTo(0, H);
+      top.forEach((y, i) => g.lineTo((i / n) * W, y));
+      g.lineTo(W, H);
+      g.fill();
+      if (woods && row)
+        for (let i = 0; i < 260; i++) {
+          const x = r() * W,
+            y = top[Math.min(n, Math.round((x / W) * n))] + 4,
+            h = 14 + r() * 20;
+          g.beginPath();
+          g.moveTo(x - h * 0.24, y);
+          g.lineTo(x, y - h);
+          g.lineTo(x + h * 0.24, y);
+          g.fill();
+        }
+      else if (!soft)
+        /* snow lies in the light on one side of every ridge, breaking into streaks lower down */
+        for (let i = 0; i < n; i++) {
+          const k = (H - top[i]) / A;
+          if (k < 0.3) continue;
+          const x = (i / n) * W,
+            w = W / n,
+            down = top[i + 1] > top[i];
+          for (let j = 0; j < 5; j++) {
+            const d = A * (k - 0.26) * (0.25 + r() * 0.7) * (down ? 1 : 0.55),
+              x0 = x + (w * j) / 5,
+              y0 = lerp(top[i], top[i + 1], j / 5);
+            g.fillStyle = `rgba(${down ? 255 : 190},${down ? 255 : 190},${down ? 255 : 190},${row ? 0.95 : 0.7})`;
+            g.beginPath();
+            g.moveTo(x0, y0);
+            g.lineTo(x0 + w / 5 + 1, lerp(top[i], top[i + 1], (j + 1) / 5));
+            g.lineTo(x0 + (down ? 3 : -2) + d * 0.22 * (down ? 1 : -1), y0 + d);
+            g.fill();
+          }
+        }
+    }
   } else if (kind === 7) {
     // low islands with palms, a lighthouse, and lateen sails on the horizon
     for (let i = 0; i < (layer ? 5 : 9); i++) {

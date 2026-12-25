@@ -107,7 +107,7 @@ export const HEROES = [
     head: 'turban',
     dashMul: 1.35,
     coolMul: 0.5,
-    loot: 3,
+    loot: 1,
     own: 'drum'
   }
 ];

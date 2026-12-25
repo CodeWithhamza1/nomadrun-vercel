@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bend } from '../world/path.js';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { audio } from '../audio/audio.js';
 import { seeded } from '../core/helpers.js';
@@ -6,10 +7,11 @@ import { BIOMES, NB } from '../data/biomes.js';
 import { debris } from './debris.js';
 import { G } from './state.js';
 import { TRAPS } from './traps.js';
-import { M4, cone, cyl, lathe, merge, part, rock } from '../render/geometry.js';
+import { M4, cone, cyl, lathe, merge, part, rock, cliff } from '../render/geometry.js';
 import { BEND_GLSL, THREE_PROJECT, stdMat } from '../render/shaders.js';
 import { U, stage } from '../render/stage.js';
 import { canvasOf } from '../render/textures.js';
+import { natureDrop } from '../world/nature.js';
 import { seaDrop } from '../world/sea.js';
 import { fluted, obstacleGeometry, pillarGeometry, shardGeometry, tumbleGeometry, ventGeometry } from '../world/models.js';
 
@@ -27,15 +29,22 @@ export function buildTrack() {
   OBMAT[4] = stdMat('strata', { mark: 0xff4f86, tint: 0xf4f6dc, top: 0x86a552, side: THREE.DoubleSide });
   OBMAT[5] = stdMat('ice', { mark: 0xffd83a, ice: 1, rough: 0.4, tint: 0xb46cff, side: THREE.DoubleSide });
   OBMAT[6] = stdMat('slate', { mark: 0xffa62a, tint: 0xd8e4f0, glow: 0x4aa8ff, glowK: 1.2, side: THREE.DoubleSide });
+  /* natural hazards wear natural colours, so their lit edge carries the warning */
+  OBMAT[8] = stdMat('bark', { lift: 1.5, mark: 0xffb12e, side: THREE.DoubleSide });
+  OBMAT[9] = stdMat('bark', { lift: 1.4, mark: 0xff4a2a, side: THREE.DoubleSide });
+  OBMAT[10] = stdMat('granite', { lift: 2, mark: 0xff6a24, tint: 0xf4f0ea, side: THREE.DoubleSide });
+  OBMAT[11] = stdMat('bark', { lift: 1.4, mark: 0xff5a2a, side: THREE.DoubleSide });
   OBMAT[7] = stdMat(null, { mark: 0xff5a24, rough: 0.8, side: THREE.DoubleSide });
   for (let b = 0; b < NB; b++) {
     for (const t of ['low', 'over', 'block']) for (const w of t === 'block' ? [0] : [0, 1]) GEO[b + t + w] = obstacleGeometry(b, t, w);
     GEO[b + 'topple'] = pillarGeometry(b);
     GEO[b + 'boulder'] = part(
       rock(1.08, 0.13, 140 + b, 3),
-      [0xf0b07a, 0xc79adb, 0x9fd0ff, 0xe8d8d2, 0xe6dcbc, 0xffffff, 0xc4d0dc, 0xf0d8b0][b]
+      [0xf0b07a, 0xc79adb, 0x9fd0ff, 0xe8d8d2, 0xe6dcbc, 0xffffff, 0xc4d0dc, 0xf0d8b0, 0xa8a498, 0xd6c096, 0xc2bcb2, 0xf0f6fc][b]
     );
-    const tint = [0xc98556, 0x8f7a9e, 0xe8f7ff, 0xd0c0bc, 0xb9a06c, 0xffffff, 0xaab6c2, 0x9a6a40][b];
+    const tint = [0xc98556, 0x8f7a9e, 0xe8f7ff, 0xd0c0bc, 0xb9a06c, 0xffffff, 0xaab6c2, 0x9a6a40, 0x7a5c44, 0x9a7c58, 0x80695a, 0x6a5648][
+      b
+    ];
     GEO[b + 'frame'] = merge([
       ...[-1, 1].map((k) => part(cyl(0.26, 0.42, 8, 8), tint, M4(k * 5.4, 3.6, 0, 0, 0, k * 0.05), 0, 2)),
       part(cyl(0.24, 0.24, 11.4, 8), tint, M4(0, 7.4, 0, 0, 0, Math.PI / 2), 0, 2),
@@ -103,6 +112,7 @@ export function buildTrack() {
     part(cone(0.36, 2.1, 6), 0xffffff, M4(0.45, 1.9, 0.1, Math.PI, 0, 0.1), 0.3, 1, true),
     part(cyl(0.75, 0.82, 0.12, 8), 0xffd0ff, M4(0, 0.06, 0), 1)
   ]);
+  for (let b = 8; b < NB; b++) GEO[b + 'drop'] = natureDrop(b);
   GEO['7drop'] = seaDrop();
   GEO['6drop'] = merge([part(rock(0.95, 0.24, 330, 2), 0xaab6c2, M4(0, 0.85, 0)), part(cyl(1, 1.1, 0.08, 9), 0x8fd8ff, M4(0, 0.05, 0), 1)]);
   /* crystal beam emitters, dust devil, snapping plant, lightning mast */
@@ -207,7 +217,7 @@ export function buildTrack() {
       blending: add ? THREE.AdditiveBlending : THREE.NormalBlending
     });
     m.onBeforeCompile = (s) => {
-      s.uniforms.uBend = U.uBend;
+      Object.assign(s.uniforms, bend);
       s.vertexShader = s.vertexShader
         .replace('#include <common>', '#include <common>\n' + BEND_GLSL)
         .replace('#include <project_vertex>', THREE_PROJECT);
@@ -251,31 +261,26 @@ export function buildTrack() {
   motesMesh = new THREE.InstancedMesh(mg, stdMat(null, { glowRef: moteGlow, glowK: 1.3, rough: 0.3, ao: 0 }), 90);
   motesMesh.frustumCulled = false;
   stage.scene.add(motesMesh);
-  /* courier waypost marking each 250 m level line */
+  /* every 250 m two old marker stones stand beside the trail, a band of brass round each and a strip of red cloth */
   gate = new THREE.Mesh(
-    merge([
-      ...[-1, 1].flatMap((k) => [
-        part(cyl(0.13, 0.2, 6.4, 8), 0x6b4a30, M4(k * 4.9, 3.1, 0, 0, 0, k * -0.04), 0, 2),
-        part(new THREE.OctahedronGeometry(0.28, 0), 0xffcf5e, M4(k * 4.78, 6.6, 0), 1.6),
-        part(new THREE.PlaneGeometry(0.95, 2.6), 0xd3283a, M4(k * 4.3, 4.6, 0.06), 0.22),
-        part(new THREE.PlaneGeometry(0.95, 0.28), 0xffcf5e, M4(k * 4.3, 3.5, 0.08), 0.7)
-      ]),
-      part(cyl(0.04, 0.04, 9.6, 5), 0x3b2a1e, M4(0, 6.1, 0, 0, 0, Math.PI / 2)),
-      ...Array.from({ length: 11 }, (_, i) =>
-        part(
-          new THREE.PlaneGeometry(0.42, 0.6),
-          [0xd3283a, 0xf4e7c6, 0x3f4fb8][i % 3],
-          M4((i - 5) * 0.8, 5.76 - Math.pow((i - 5) / 5, 2) * -0.2, 0.02),
-          0.3
-        )
-      )
-    ]),
-    stdMat(null, { side: THREE.DoubleSide, ao: 0, rough: 0.9 })
+    merge(
+      [-1, 1].flatMap((k) => {
+        const m = M4(k * 5.7, 0, 0, 0.03 * k, k * 0.4, k * -0.05);
+        return [
+          part(cliff(1.5, 6.6, 1.05, 510 + k, { sx: 4, sy: 10, sz: 3, taper: 0.35 }), 0x8f8578),
+          part(new THREE.CylinderGeometry(0.72, 0.76, 0.3, 10).scale(1, 1, 0.74), 0xe0a83a, M4(0, 3.9, 0), 0.5),
+          part(new THREE.PlaneGeometry(0.62, 1.7, 1, 3), 0xb3202c, M4(-k * 0.1, 2.95, 0.56, 0.06), 0.14),
+          part(rock(0.7, 0.26, 515 + k, 0), 0x7d7468, M4(k * 0.9, 0.1, 0.5)),
+          part(rock(0.5, 0.26, 518 + k, 0), 0x857b6e, M4(-k * 0.6, 0.05, 0.7))
+        ].map((g) => g.applyMatrix4(m));
+      })
+    ),
+    stdMat('granite', { side: THREE.DoubleSide, lift: 3.4 })
   );
   gate.frustumCulled = false;
   gate.castShadow = true;
   stage.scene.add(gate);
-  gateGlow = new THREE.Mesh(new THREE.PlaneGeometry(9.4, 5).translate(0, 1.6, 0), soft(0xffcf5e, 0.28, true));
+  gateGlow = new THREE.Mesh(new THREE.PlaneGeometry(9.4, 3).translate(0, 0.9, 0), soft(0xffcf5e, 0.28, true));
   gateGlow.frustumCulled = false;
   gateGlow.renderOrder = 4;
   stage.scene.add(gateGlow);
@@ -310,6 +315,7 @@ export function puffStreak() {
 export function take(key, make) {
   const p = pools[key] || (pools[key] = []);
   const o = p.pop() || make();
+  if (!o.parent) stage.scene.add(o);
   o.visible = true;
   o.rotation.set(0, 0, 0);
   o.scale.setScalar(1);
@@ -317,7 +323,9 @@ export function take(key, make) {
   return o;
 }
 export function give(o) {
+  /* parked objects leave the scene: left in, three would work out their matrices again for every picture */
   o.visible = false;
+  o.removeFromParent();
   pools[o.userData.key].push(o);
 }
 export const solid = (g, m) => () => {
@@ -443,7 +451,7 @@ export function shatter(o) {
     o.type === 'over' ? 1.6 : 0.9,
     z,
     o.type === 'low' ? 9 : 14,
-    [0xd9925f, 0x9a7fa8, 0xdff2ff, 0x5a4a46, 0xdfd5b4, 0xc48aff, 0x8896a4, 0x8a5a34][o.b],
+    [0xd9925f, 0x9a7fa8, 0xdff2ff, 0x5a4a46, 0xdfd5b4, 0xc48aff, 0x8896a4, 0x8a5a34, 0x7a5c44, 0xb09a70, 0x9a948a, 0xe8f0f8][o.b],
     0,
     3,
     -G.speed * 0.35

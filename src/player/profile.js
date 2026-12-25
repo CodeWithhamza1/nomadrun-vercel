@@ -3,6 +3,8 @@ import { BIOMES, NB } from '../data/biomes.js';
 import { HEROES } from '../data/heroes.js';
 import { JINN } from '../data/jinn.js';
 import { MISSIONS } from '../data/missions.js';
+import { ARTEFACTS } from '../data/artefacts.js';
+import { COMBOS } from '../data/combos.js';
 import { POWERS } from '../data/powers.js';
 import { TRAINING } from '../data/souk.js';
 import { warden } from '../game/jinn.js';
@@ -56,11 +58,18 @@ export const STAT0 = () => ({
   quake: 0,
   roll: 0,
   charm: 0,
+  /* keys on the ring are what was found less what was spent */
+  key_got: 0,
+  key_used: 0,
+  chest: 0,
+  fork: 0,
+  riddle: 0,
   /* training bought in the Souk */
   ...Object.fromEntries(TRAINING.map((t) => ['up_' + t.k, 0]))
 });
 export const MAPS = {
-  powers: () => POWERS.map((q) => q.k),
+  /* power-ups used, artefacts owned and combinations discovered: 39 names, and the server takes 40 */
+  powers: () => [...POWERS, ...ARTEFACTS, ...COMBOS].map((q) => q.k),
   met: () => JINN.map((j) => j.id),
   beaten: () => JINN.map((j) => j.id),
   biomes: () => BIOMES.map((_, i) => String(i)),
@@ -71,26 +80,26 @@ export const MAPS = {
 const FIRST_EIGHT = ['magnet', 'shield', 'carpet', 'slow', 'double', 'gust', 'fire', 'horn'];
 /* id, name, what it asks, coins, progress [have, need] */
 export const BADGES = [
-  ['first', 'First steps', 'Finish a run', 20, (s) => [s.stats.runs, 1]],
-  ['km1', 'One kilometre', 'Run 1,000 m in one go', 50, () => [SAVE.bestDist, 1000]],
-  ['km3', 'Far country', 'Run 3,000 m in one go', 150, () => [SAVE.bestDist, 3000]],
-  ['km6', 'Edge of the map', 'Run 6,000 m in one go', 400, () => [SAVE.bestDist, 6000]],
-  ['lands', 'Every land', 'Set foot in all eight lands', 200, (s) => [BIOMES.filter((_, i) => s.maps.biomes[i] > 0).length, NB]],
-  ['level10', 'Tenth level', 'Reach level 10', 100, () => [SAVE.bestLevel, 10]],
-  ['jinn1', 'Smoke and steel', 'Drive off a jinn', 60, (s) => [s.stats.jinnBeaten, 1]],
-  ['jinn7', 'Known by name', 'Drive off all eight jinn', 500, (s) => [JINN.filter((j) => s.maps.beaten[j.id] > 0).length, JINN.length]],
-  ['near', 'Close enough', '100 near misses', 120, (s) => [s.stats.near, 100]],
-  ['coins', 'Full purse', 'Collect 1,000 coins', 150, (s) => [s.stats.coins, 1000]],
+  ['first', 'First steps', 'Finish a run', 10, (s) => [s.stats.runs, 1]],
+  ['km1', 'One kilometre', 'Run 1,000 m in one go', 20, () => [SAVE.bestDist, 1000]],
+  ['km3', 'Far country', 'Run 3,000 m in one go', 60, () => [SAVE.bestDist, 3000]],
+  ['km6', 'Edge of the map', 'Run 6,000 m in one go', 160, () => [SAVE.bestDist, 6000]],
+  ['lands', 'Every land', 'Set foot in all twelve lands', 80, (s) => [BIOMES.filter((_, i) => s.maps.biomes[i] > 0).length, NB]],
+  ['level10', 'Tenth level', 'Reach level 10', 40, () => [SAVE.bestLevel, 10]],
+  ['jinn1', 'Smoke and steel', 'Drive off a jinn', 25, (s) => [s.stats.jinnBeaten, 1]],
+  ['jinn7', 'Known by name', 'Drive off all eight jinn', 200, (s) => [JINN.filter((j) => s.maps.beaten[j.id] > 0).length, JINN.length]],
+  ['near', 'Close enough', '100 near misses', 50, (s) => [s.stats.near, 100]],
+  ['coins', 'Full purse', 'Collect 1,000 coins', 60, (s) => [s.stats.coins, 1000]],
   [
     'powers',
     'Eight gifts',
     'Use the eight classic power-ups',
-    120,
+    50,
     (s) => [FIRST_EIGHT.filter((k) => s.maps.powers[k] > 0).length, FIRST_EIGHT.length]
   ],
-  ['goals', 'Goal keeper', 'Finish 25 level goals', 120, (s) => [s.stats.goals, 25]],
-  ['heroes', 'Whole caravan', 'Unlock every hero', 300, () => [SAVE.heroes.length, HEROES.length]],
-  ['runs', 'Road habit', 'Finish 50 runs', 200, (s) => [s.stats.runs, 50]]
+  ['goals', 'Goal keeper', 'Finish 25 level goals', 50, (s) => [s.stats.goals, 25]],
+  ['heroes', 'Whole caravan', 'Unlock every hero', 120, () => [SAVE.heroes.length, HEROES.length]],
+  ['runs', 'Road habit', 'Finish 50 runs', 80, (s) => [s.stats.runs, 50]]
 ];
 export const uid = () =>
   crypto.randomUUID
@@ -267,7 +276,9 @@ export const profile = {
     return { n, title: RANKS.filter((r) => r[0] <= n).pop()[1], k: (x - a) / (b - a), left: b - x };
   },
   top(map) {
-    const e = Object.entries(this.data.maps[map]).sort((a, b) => b[1] - a[1])[0];
+    const e = Object.entries(this.data.maps[map])
+      .filter(([k]) => !/^(art|c)_/.test(k))
+      .sort((a, b) => b[1] - a[1])[0];
     return e && e[1] > 0 ? e[0] : null;
   },
   /* what a database row set needs: identity, progress, totals, badges */

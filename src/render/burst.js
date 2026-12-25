@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bend } from '../world/path.js';
 import { clamp, rand } from '../core/helpers.js';
 import { BEND_GLSL } from './shaders.js';
 import { U, stage } from './stage.js';
@@ -25,7 +26,7 @@ export class Burst {
       new THREE.ShaderMaterial({
         transparent: true,
         depthWrite: false,
-        uniforms: { uBend: U.uBend, uNoise: U.uNoise, uSunC: U.uSunC },
+        uniforms: { ...bend, uNoise: U.uNoise, uSunC: U.uSunC },
         vertexShader: `${BEND_GLSL} attribute vec4 aP,aC; attribute float aR; varying vec2 vC; varying vec4 vK; varying float vR,vY; void main(){ vC=position.xy; vK=aC; vR=aR; vY=aP.y+position.y*aP.w; vec4 mv=bendView(modelViewMatrix*vec4(aP.xyz,1.0)); mv.xy+=position.xy*aP.w; gl_Position=projectionMatrix*mv; }`,
         fragmentShader: `uniform sampler2D uNoise; uniform vec3 uSunC; varying vec2 vC; varying vec4 vK; varying float vR,vY; void main(){ float n=texture2D(uNoise,vC*0.17+vec2(vR*7.0,vR*3.0)).r; float a=smoothstep(1.0,0.15,length(vC)+(n-0.5)*0.75)*smoothstep(-0.02,0.4,vY); gl_FragColor=vec4(vK.rgb*(0.72+0.5*n+0.2*vC.y)+uSunC*0.08*n,a*vK.a);
         #include <tonemapping_fragment>

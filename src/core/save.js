@@ -57,6 +57,7 @@ export const DEFAULTS = {
   tips: true,
   jinn: 1,
   autoThrow: false,
+  autoPower: false,
   mind: {},
   charm: 'shield',
   tickets: {},

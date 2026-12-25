@@ -4,6 +4,7 @@ import { lerp, smooth } from '../core/helpers.js';
 import { BIOMES, biomeAt } from '../data/biomes.js';
 import { G, state } from '../game/state.js';
 import { U } from '../render/stage.js';
+import { landmarks } from './landmarks.js';
 import { reseed } from './scenery.js';
 import { groundMats, groundMesh, setGround, zone } from './terrain.js';
 
@@ -30,12 +31,13 @@ export const COLS = [
     'strata',
     'dust'
   ],
-  NUMS = ['sunI', 'hemiI', 'rimI', 'fog', 'ice', 'wet', 'sat', 'shaftA', 'mistA', 'glare'];
+  NUMS = ['sunI', 'hemiI', 'rimI', 'fog', 'ice', 'wet', 'sat', 'shaftA', 'mistA', 'glare', 'wild'];
 export function readLook(b) {
   const s = BIOMES[b],
     o = {};
   for (const c of COLS) o[c] = new THREE.Color(s[c]);
   for (const n of NUMS) o[n] = s[n];
+  if (s.wild === undefined) o.wild = 1; // how strongly the trail winds here
   o.dir = new THREE.Vector3(...s.sunDir).normalize();
   o.stars = s.p[1];
   o.aurora = s.p[2];
@@ -61,8 +63,11 @@ export function syncZone(dist) {
   if (key !== zone.key) {
     const run = key.split('|')[3];
     if (run !== zone.run) {
+      /* leaving the menu keeps the land he is standing in: only what lies out of sight is laid afresh */
+      const same = zone.run && zone.run[0] === '0' && run[0] !== '0' && zone.a === a;
       zone.run = run;
-      reseed(dist);
+      reseed(dist, same);
+      if (!same) landmarks.reset(dist);
     }
     zone.key = key;
     setGround('A', a);

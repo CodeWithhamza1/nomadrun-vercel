@@ -6,6 +6,7 @@ import { hero } from '../data/heroes.js';
 import { ICON, POWERS } from '../data/powers.js';
 import { OBMAT } from './obstacles.js';
 import { powers } from './powerups.js';
+import { satchel } from './satchel.js';
 import { simurgh } from './simurgh.js';
 import { G, p, state } from './state.js';
 import { track } from './track.js';
@@ -680,7 +681,10 @@ export function updateGear(dt) {
   const t = U.uTime.value,
     playing = state === 'playing',
     h = hero();
-  if (playing) powers.tick(dt);
+  if (playing) {
+    powers.tick(dt);
+    satchel.tick(dt);
+  }
   const q = track.item;
   pick3d.visible = !!q;
   if (q) {

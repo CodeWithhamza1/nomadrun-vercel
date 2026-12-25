@@ -4,6 +4,10 @@ export const ICON = {
     'M23 12a5 5 0 1 0 0 10a5 5 0 1 0 0-10zM15 48c0-14 3-22 8-22s8 8 8 22zM40 17a4 4 0 1 0 0 8a4 4 0 1 0 0-8zM35 48c1-12 2-19 5-19 4 0 6 8 6 19z',
   feather: 'M45 10c-16 1-27 9-28 24l-5 14 4 1 4-11c14 0 24-9 25-28zM21 36L38 18',
   gold: 'M13 34v-9a3 3 0 0 1 6 0v-9a3 3 0 0 1 6 0v-3a3 3 0 0 1 6 0v3a3 3 0 0 1 6 0v18l5-5a3 3 0 0 1 5 4L37 47H20zM45 9l2 5 5 2-5 2-2 5-2-5-5-2 5-2z',
+  tide: 'M30 9c7 9 13 15 13 24a13 13 0 0 1-26 0c0-9 6-15 13-24zM8 47c6-5 10 3 16-1s10 3 15-1 9 1 13-1v5c-5 2-8-2-13 1s-10-3-15 1-10-3-16 1z',
+  ember:
+    'M30 50C15 40 9 32 9 24a11 11 0 0 1 21-5 11 11 0 0 1 21 5c0 8-6 16-21 26zM30 41c5-4 7-8 5-12-2 1-3 2-3 4-2-3-2-6-1-9-5 3-9 9-6 14 1 2 3 3 5 3z',
+  cedar: 'M30 7l11 14h-5l9 11h-6l9 11H33v9h-6v-9H12l9-11h-6l9-11h-5z',
   chest: 'M10 27c0-9 6-14 20-14s20 5 20 14zM10 30h16v6h8v-6h16v18H10zM28 27h4v6h-4z',
   magnet: 'M16 13v19a14 14 0 0 0 28 0V13h-9v19a5 5 0 0 1-10 0V13zM16 13h9v6h-9zM35 13h9v6h-9z',
   shield: 'M30 9l18 6v15c0 11-8 17-18 21-10-4-18-10-18-21V15z',
@@ -30,6 +34,18 @@ export const POWERS = [
   { k: 'mirage', name: 'Mirage twins', tip: 'Two twins, each takes one hit', sec: 30, col: 0x8fd8ff, w: 0.9 },
   { k: 'feather', name: 'Roc feather', tip: 'Jump over walls', sec: 10, col: 0xbfe88a, w: 0.8 },
   { k: 'gold', name: 'Golden touch', tip: 'What blocks you turns to coins', sec: 8, col: 0xffd21f, w: 0.7 },
+  /* powers of the land: three times as common at home */
+  {
+    k: 'tide',
+    name: 'Tide pearl',
+    tip: 'Water and mud cannot touch you',
+    sec: 14,
+    col: 0x2fb7c9,
+    w: 0.5,
+    home: [4, 7]
+  },
+  { k: 'ember', name: 'Ember heart', tip: 'Melts whatever blocks your lane', sec: 9, col: 0xff7a3c, w: 0.5, home: [2, 3, 10, 11] },
+  { k: 'cedar', name: 'Cedar ward', tip: 'A shield that grows back', sec: 22, col: 0x6fae5a, w: 0.5, home: [1, 8, 9] },
   { k: 'chest', name: 'Caravan chest', tip: 'A surprise inside', sec: 0, col: 0xe0a060, w: 0.7 },
   /* signature powers: only their own hero ever finds these */
   { k: 'veil', name: 'Rose veil', tip: 'Pass through anything', sec: 7, col: 0xff7fa6, w: 2.6, only: 1 },

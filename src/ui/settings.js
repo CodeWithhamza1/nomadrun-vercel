@@ -109,6 +109,7 @@ export const settingsUi = {
       ]
     ],
     ['game', 'autoThrow', 'Throw khanjar automatically', 'sw'],
+    ['game', 'autoPower', 'Use powers the moment I find them', 'sw'],
     ['game', 'fov', 'Field of view', 'range', [-10, 20, 2, 1, '°']],
     ['game', 'shakeAmt', 'Camera shake', 'range', [0, 150, 10, 100, '%']],
     ['game', 'bars', 'Cinematic bars', 'sw'],

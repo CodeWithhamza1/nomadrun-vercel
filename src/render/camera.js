@@ -6,6 +6,7 @@ import { G, p, state } from '../game/state.js';
 import { motion } from '../input/motion.js';
 import { perf } from './performance.js';
 import { U, stage } from './stage.js';
+import { bendAt } from '../world/path.js';
 import { silMeshes } from '../world/terrain.js';
 
 export let viewB = 0,
@@ -14,12 +15,32 @@ export let viewB = 0,
   fov = 60,
   wasInstant = 0;
 export const camAt = new THREE.Vector3();
+const ahead = { x: 0, y: 0 },
+  UP = new THREE.Vector3(0, 1, 0);
+let turn = 0,
+  climb = 0;
 export function resize() {
   perf.reset();
   stage.W = Math.max(1, innerWidth);
   stage.H = Math.max(1, innerHeight);
   stage.camera.aspect = stage.W / stage.H;
   perf.apply();
+}
+/* The picture must always be exactly as large as the window. Phones resize late, or without telling the page at all (the
+   address bar, the keyboard, a turn while a sheet is open), so every change of state and every second checks it. */
+export function fit() {
+  if (!stage.camera) return;
+  if (scrollX || scrollY) scrollTo(0, 0);
+  const c = stage.renderer.domElement,
+    r = stage.renderer.getPixelRatio();
+  if (
+    stage.W !== Math.max(1, innerWidth) ||
+    stage.H !== Math.max(1, innerHeight) ||
+    c.width !== Math.floor(stage.W * r) ||
+    c.height !== Math.floor(stage.H * r) ||
+    Math.abs(stage.camera.aspect - stage.W / stage.H) > 1e-6
+  )
+    resize();
 }
 export function updateCamera(dt) {
   if (state === 'menu') stage.camT = damp(stage.camT, 0, 4, dt);
@@ -41,8 +62,8 @@ export function updateCamera(dt) {
   camFly = damp(camFly, p.fly > 0 ? 1.9 : p.ride ? 1 : 0, 3, dt);
   const prev = stage.viewBack >= 0 && state === 'menu';
   const az = lerp(Math.PI + 0.5 + idle - viewB * 2.7, sw * 0.34 + orbit, t),
-    rad = sw * 1.1 + lerp(tall ? 4.7 : 3.9, dead ? 5.6 : tall ? 7.6 : 7.1, t),
-    y = lerp(1.35, dead ? 2.6 : (tall ? 4.4 : 3.6) + F * 1.15 - (p.slide > 0 && !F ? 0.25 : 0) - sw * 1.5, t);
+    rad = sw * 1.1 + lerp(tall ? 4.7 : 3.9, dead ? 5.6 : tall ? 6.7 : 6.6, t),
+    y = lerp(1.35, dead ? 2.6 : (tall ? 3.75 : 3.3) + F * 0.55 - (p.slide > 0 && !F ? 0.25 : 0) - sw * 1.5, t);
   stage.camera.position.set(
     camX * t + Math.sin(az) * rad,
     y + p.y * (F ? 0.1 : 0.22) * t + camFly * t + (stage.nomad ? stage.nomad.sq * (F ? 0.35 : 0.7) * t : 0),
@@ -51,7 +72,7 @@ export function updateCamera(dt) {
   const mx = tall ? 0 : 1.55;
   camAt.set(
     lerp(mx, camX * 1.12, t),
-    lerp(prev ? (tall ? -0.35 : 1) : tall ? -0.25 : 1.05, dead ? 0.8 : 1.15, t) + p.y * (F ? 0.08 : 0.2) * t,
+    lerp(prev ? (tall ? -0.72 : 1) : tall ? 0.74 : 1.02, dead ? 0.8 : tall ? 1.72 : 1.5, t) + p.y * (F ? 0.08 : 0.2) * t,
     lerp(0, dead ? -1.5 : (tall ? -7 : -4.6) - F * 1.2, t)
   );
   /* handheld drift that tightens with speed */
@@ -65,12 +86,20 @@ export function updateCamera(dt) {
     stage.camera.position.y += rand(-s, s);
   }
   stage.camera.lookAt(camAt);
+  /* he looks where the trail goes: into the bend, up the hill, and leans a little with it */
+  bendAt(34, ahead);
+  const comfort = REDUCED ? 0.4 : 1;
+  turn = damp(turn, clamp(ahead.x / 34, -0.2, 0.2), 2.6, dt);
+  climb = damp(climb, clamp(ahead.y / 34, -0.1, 0.1), 2.6, dt);
+  stage.camera.rotateOnWorldAxis(UP, -turn * 0.62 * t * comfort);
+  stage.camera.rotateX(climb * 0.5 * t * comfort);
+  stage.camera.rotateZ(-turn * 0.24 * t * comfort);
   stage.fill.position.set(stage.camera.position.x, 5, stage.camera.position.z);
   stage.fill.intensity = lerp(2.1, 1.15, t);
   stage.camera.rotateZ(-p.vx * (F ? 0.0012 : 0.0035) * t - (SAVE.tilt && motion.live ? motion.steer() * 0.035 * t : 0));
   fov = damp(
     fov,
-    (tall ? 66 : 54) +
+    (tall ? 68 : 56) +
       SAVE.fov +
       ((p.dash > 0 ? (F ? 9 : 17) : G.sprinting ? (F ? 3 : 6) : 0) + clamp(G.speed - 12, 0, 46) * 0.24 + G.kick * (F ? 0 : 7)) * t,
     6,

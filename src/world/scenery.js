@@ -1,19 +1,26 @@
 import * as THREE from 'three';
 import { BIOME_LEN } from '../core/constants.js';
-import { rand, seeded } from '../core/helpers.js';
+import { clamp, lerp, rand, seeded } from '../core/helpers.js';
 import { gfx } from '../core/quality.js';
 import { SAVE } from '../core/save.js';
-import { BIOMES, NB, SEA } from '../data/biomes.js';
+import { BIOMES, NB, SEA, natural } from '../data/biomes.js';
 import { G, state } from '../game/state.js';
 import { M4, merge, part, rock } from '../render/geometry.js';
+import { floraDepth, shots } from '../render/flora.js';
+import { layerMat, natureArch, natureLayers } from './nature.js';
+import { river } from './rivers.js';
 import { depthMat, stdMat } from '../render/shaders.js';
 import { stage } from '../render/stage.js';
 import { archGeometry, coverGeometry, mushroom, sceneryGeometries } from './models.js';
-import { scenery, terrainAt, zoneAt } from './terrain.js';
+import { open, scenery, terrainAt, zoneAt } from './terrain.js';
 
 export const CELL = 2,
-  G_FRONT = -214,
-  G_BACK = 66;
+  SNAP = 8;
+/* ground rows, back to front: 2 m apart near the runner, then 4 m, then 8 m out to the horizon */
+export const ROWS = [];
+for (let z = 64; z > -96; z -= 2) ROWS.push(z);
+for (let z = -96; z > -208; z -= 4) ROWS.push(z);
+for (let z = -208; z >= -392; z -= 8) ROWS.push(z);
 export let PROP_MATS;
 /* Scenery pools. Every slot knows its place on the road and which biome owns that place; only slots that are both
    in range and owned are copied to the GPU, nearest first, so shadows can stop early. */
@@ -23,8 +30,9 @@ export const REACH = { 0: 205, 1: 185, 2: 120, 6: 62, 7: 95, 8: 210, 9: 130 },
   FAR = {};
 for (const v in REACH) FAR[v] = { value: REACH[v] };
 export const SHADOW_REACH = 46;
-export function pool(b, v, geo, mat, step, cast) {
-  const n = Math.ceil((REACH[v] + 44) / step),
+export function pool(b, v, geo, mat, step, cast, spec) {
+  const reach = spec ? spec.reach : REACH[v],
+    n = Math.ceil((reach + 44) / step),
     m = new THREE.InstancedMesh(geo, mat, n);
   m.frustumCulled = false;
   m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -33,6 +41,8 @@ export function pool(b, v, geo, mat, step, cast) {
   m.userData = {
     b,
     v,
+    reach,
+    spec,
     step,
     n: k,
     span: k * step,
@@ -44,13 +54,21 @@ export function pool(b, v, geo, mat, step, cast) {
   };
   if (cast) {
     m.castShadow = true;
-    m.customDepthMaterial = depthMat({ far: FAR[v] });
+    m.customDepthMaterial = spec && spec.flora ? floraDepth({ far: spec.far0 }) : depthMat({ far: spec ? spec.far0 : FAR[v] });
     m.onBeforeShadow = () => {
       m.count = m.userData.near;
     };
     m.onAfterShadow = () => {
       m.count = m.userData.all;
     };
+  }
+  if (spec && spec.far) {
+    /* the same plants, further off, as pictures of themselves */
+    const l = new THREE.InstancedMesh(spec.far, shots.material(spec.far0), n);
+    l.frustumCulled = false;
+    l.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    m.userData.lod = l;
+    stage.scene.add(l);
   }
   stage.scene.add(m);
   scenery.push(m);
@@ -65,9 +83,21 @@ export function buildScenery() {
     (b) => stdMat('strata', Object.assign({ tint: 0xe8efd0, top: 0x7d9a4c }, b)),
     (b) => stdMat('ice', Object.assign({ ice: 1, rough: 0.4, tint: 0xc58aff }, b)),
     (b) => stdMat('slate', Object.assign({ tint: 0xffffff, top: 0x707c88, glow: 0x4aa8ff, glowK: 1.1 }, b)),
-    (b) => stdMat(null, Object.assign({ rough: 0.85, glowK: 0.9 }, b))
+    (b) => stdMat(null, Object.assign({ rough: 0.85, glowK: 0.9 }, b)),
+    (b) => stdMat('bark', b),
+    (b) => stdMat('bark', b),
+    (b) => stdMat('granite', Object.assign({ lift: 2 }, b)),
+    (b) => stdMat('granite', Object.assign({ lift: 2, top: 0xf4f8fc }, b))
   ];
   for (let b = 0; b < NB; b++) {
+    if (natural(b)) {
+      pool(b, 8, natureArch(b), PROP_MATS[b](Object.assign({ side: THREE.DoubleSide, ao: 0 }, F(8))), 230, true);
+      natureLayers(b).forEach((l, i) => {
+        l.far0 = { value: l.reach };
+        pool(b, 10 + i, l.geo, layerMat(b, l, l.far0), l.step, l.cast, l);
+      });
+      continue;
+    }
     pool(b, 8, archGeometry(b), PROP_MATS[b](Object.assign({ side: THREE.DoubleSide, ao: 0 }, F(8))), 230, true);
     sceneryGeometries(b).forEach((geo, v) => pool(b, v, geo, PROP_MATS[b](F(v)), v === 0 ? 9 : 6.5, v < 2));
     const q = seeded(b * 71 + 3),
@@ -132,6 +162,8 @@ export const _m = new THREE.Matrix4(),
   _e = new THREE.Euler(),
   _v = new THREE.Vector3(),
   _s = new THREE.Vector3();
+/* how much larger than their models the great shapes of the first eight lands stand */
+const HUGE = [2.5, 2.1, 1.9, 2.1, 1.75, 1.8, 2, 1];
 export function placeProp(m, i, s) {
   const d = m.userData,
     side = i & 1 ? 1 : -1,
@@ -148,6 +180,27 @@ export function placeProp(m, i, s) {
     _m.toArray(d.M, i * 16);
     return;
   }
+  if (d.spec) {
+    const l = d.spec;
+    x = side * lerp(l.x[0], l.x[1], Math.pow(Math.random(), l.pw || 1));
+    k = rand(l.k[0], l.k[1]);
+    /* giants stand back from a clearing and crowd in where the land closes */
+    if (l.tall) {
+      const o = open(d.b, s);
+      x += side * o * l.tall * Math.max(0, 1 - Math.abs(x) / 60);
+    }
+    /* what grows low keeps off the trail; a crown high above it may meet the one across */
+    if (l.r) x = side * Math.max(Math.abs(x), 4.8 + l.r * k * 0.8);
+    const y = terrainAt(x, s);
+    /* nothing grows in a stream, and trees keep clear of its banks */
+    if (river.of(s) && Math.abs(river.offset(x, s)) < river.of(s).hw * (l.reach > 100 ? 1.7 : 1.25) + (l.reach > 100 ? 2 : 0)) {
+      d.live[i] = 0;
+      return;
+    }
+    _e.set(0, rand(6.28), 0);
+    _m.compose(_v.set(x, y - (l.low || 0) * k, -s), _q.setFromEuler(_e), _s.set(k, k * rand(0.86, 1.18), k)).toArray(d.M, i * 16);
+    return;
+  }
   if (d.v === 9) {
     x = side * rand(4.75, 5.6);
     k = rand(0.5, 1.25);
@@ -158,11 +211,11 @@ export function placeProp(m, i, s) {
     x = side * (4.9 + Math.pow(Math.random(), 1.8) * (lava ? 1.5 : 7));
     k = rand(0.8, 1.9);
   } else if (d.v === 0) {
-    x = side * (lava ? rand(6.6, 8) : rand(9, 21));
-    k = rand(0.75, 1.35);
+    k = rand(0.8, 1.35) * HUGE[d.b];
+    x = side * (lava ? rand(7.4, 10) + HUGE[d.b] : rand(8, 13) + HUGE[d.b] * rand(1.6, 9));
   } else {
     x = side * (lava ? rand(6, 7) : rand(6.6, 17));
-    k = rand(0.6, 1.2);
+    k = rand(0.7, 1.7);
   }
   let low = d.v > 5 ? 0 : 0.25,
     turn = rand(6.28);
@@ -177,10 +230,26 @@ export function placeProp(m, i, s) {
   _e.set(0, turn, 0);
   _m.compose(_v.set(x, y - low, -s), _q.setFromEuler(_e), _s.set(k, k * rand(0.85, 1.25), k)).toArray(d.M, i * 16);
 }
-export function reseed(dist) {
+let phase = 0;
+export function reseed(dist, keep) {
+  lands(dist);
   for (const m of scenery) {
     const d = m.userData;
-    for (let i = 0; i < d.n; i++)
+    if (d.v !== 8 && !awake.has(d.b)) {
+      /* laid out when its turn comes */
+      if (keep && d.all) continue;
+      for (let i = 0; i < d.n; i++) {
+        d.s[i] = dist - 42 - stride(i, d.n) * d.step - 1e-3;
+        d.live[i] = 0;
+      }
+      d.asleep = true;
+      d.all = m.count = 0;
+      m.visible = false;
+      if (d.lod) d.lod.visible = false;
+      continue;
+    }
+    for (let i = 0; i < d.n; i++) {
+      if (keep && d.v !== 8 && d.s[i] < dist + 160 && d.s[i] > dist - 60) continue;
       placeProp(
         m,
         i,
@@ -188,38 +257,89 @@ export function reseed(dist) {
           ? SAVE.focus
             ? G.start + (Math.max(0, Math.floor((dist - G.start) / BIOME_LEN)) + 1 + i) * BIOME_LEN + 12
             : Math.round(dist) + 130 + i * 230
-          : dist - 42 + stride(i, d.n) * d.step
+          : keep
+            ? d.s[i]
+            : dist - 42 + stride(i, d.n) * d.step
       );
+    }
+    /* spread the copying: pools take turns instead of all doing it in the same frame */
     d.at = -1e9;
+    d.asleep = false;
+  }
+  phase = 0;
+}
+/* The lands that will be in reach soon. How soon depends on how fast he runs: a pool needs a few seconds to be laid out. */
+const awake = new Set();
+function lands(dist) {
+  awake.clear();
+  const ahead = 330 + G.speed * 5;
+  for (let s = dist - 60; s < dist + ahead + 60; s += 60) {
+    const z = zoneAt(Math.min(s, dist + ahead));
+    awake.add(z[0]);
+    awake.add(z[1]);
   }
 }
 export function updateScenery(dist) {
   const back = state === 'menu' || stage.camT < 0.98 ? 42 : 11,
-    thin = gfx().scenery;
+    thin = gfx().scenery,
+    step = clamp(G.speed * 0.14, 3, 7); // copy the instances less often when the ground goes by faster
+  lands(dist);
+  let wake = 1;
   for (const m of scenery) {
     const d = m.userData;
+    /* A land that is nowhere near costs nothing at all. When it comes into reach its pools are woken one a frame, far
+       beyond what can be seen, so there is never a frame with all the work in it. */
+    if (d.v !== 8) {
+      if (!awake.has(d.b) && (d.asleep || !d.all)) {
+        d.asleep = true;
+        continue;
+      }
+      if (d.asleep) {
+        if (!wake) continue;
+        wake--;
+        d.asleep = false;
+      }
+    }
     m.position.z = dist;
-    let dirty = Math.abs(dist - d.at) > 3 || d.back !== back || d.thin !== thin;
+    if (d.lod) d.lod.position.z = dist;
+    let dirty = Math.abs(dist - d.at) > step || d.back !== back || d.thin !== thin;
     for (let i = 0; i < d.n; i++)
       if (d.s[i] < dist - 42) {
         placeProp(m, i, d.s[i] + (d.v === 8 && SAVE.focus ? BIOME_LEN * 2 : Math.ceil((dist - 42 - d.s[i]) / d.span) * d.span));
         dirty = true;
       }
     if (!dirty) continue;
-    d.at = dist;
+    d.at = d.at < -1e8 ? dist - ((phase += 0.618) % 1) * step : dist;
     d.back = back;
     d.thin = thin;
     const A = m.instanceMatrix.array,
-      lim = d.v === 8 ? d.n : Math.max(4, Math.round(d.n * thin));
-    let c = 0;
+      lim = d.v === 8 ? d.n : Math.max(4, Math.round(d.n * thin)),
+      L = d.lod,
+      swap = L ? d.spec.swap * (thin < 0.9 ? 0.65 : 1) : 1e9;
+    let c = 0,
+      e = 0;
     for (let ring = 0; ring < 2; ring++) {
       for (let i = 0; i < lim; i++) {
         const z = d.s[i] - dist;
-        if (!d.live[i] || z < -back || z > REACH[d.v] + 3 || z < SHADOW_REACH === !!ring) continue;
+        if (!d.live[i] || z < -back || z > d.reach + step || z < SHADOW_REACH === !!ring) continue;
+        if (z > swap) {
+          L.instanceMatrix.array.set(d.M.subarray(i * 16, i * 16 + 16), e * 16);
+          e++;
+          continue;
+        }
         A.set(d.M.subarray(i * 16, i * 16 + 16), c * 16);
         c++;
       }
       if (!ring) d.near = c;
+    }
+    if (L) {
+      L.count = e;
+      L.visible = e > 0;
+      if (e) {
+        L.instanceMatrix.clearUpdateRanges();
+        L.instanceMatrix.addUpdateRange(0, e * 16);
+        L.instanceMatrix.needsUpdate = true;
+      }
     }
     m.count = d.all = c;
     m.visible = c > 0;

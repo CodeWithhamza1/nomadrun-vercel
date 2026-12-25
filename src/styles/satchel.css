@@ -1,0 +1,334 @@
+/* the pockets, above the khanjar; the signs at a fork; the order of the talking stones */
+.nrsw-satchel {
+  position: absolute;
+  left: calc(19px + env(safe-area-inset-left));
+  bottom: calc(96px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+body[data-lefty='true'] .nrsw-satchel {
+  left: auto;
+  right: calc(19px + env(safe-area-inset-right));
+}
+.nrsw-slot {
+  pointer-events: auto;
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  border: 1.5px dashed rgba(247, 241, 229, 0.34);
+  border-radius: 17px;
+  padding: 0;
+  background-color: rgba(17, 22, 28, 0.2);
+  cursor: pointer;
+  touch-action: none;
+  transition:
+    transform 0.14s,
+    opacity 0.2s;
+}
+.nrsw-slot[hidden] {
+  display: none;
+}
+.nrsw-slot[data-full='false'] {
+  opacity: 0.55;
+}
+.nrsw-slot[data-full='true'] {
+  border: 1.5px solid rgba(255, 250, 240, 0.62);
+}
+.nrsw-slot:active {
+  transform: scale(0.9);
+}
+.nrsw-slot svg {
+  width: 32px;
+  height: 32px;
+}
+.nrsw-slot path {
+  fill: #fffaf0;
+  stroke: #fffaf0;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+.nrsw-slot[data-two='true']::after {
+  content: '2';
+  position: absolute;
+  right: -5px;
+  top: -6px;
+  min-width: 19px;
+  height: 19px;
+  border-radius: 10px;
+  background: #f2b84b;
+  color: #1a1512;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 19px;
+}
+.nrsw-slot.nrsw-pop {
+  animation: nrsw-bloom 0.4s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+.nrsw-satchel[data-rest='true'] .nrsw-slot[data-full='true'] {
+  opacity: 0.6;
+}
+.nrsw-satchel[data-swap='true'] .nrsw-slot:not(.nrsw-hand) {
+  border-color: #f2b84b;
+  animation: nrsw-beat 0.45s infinite alternate;
+}
+.nrsw-hand {
+  width: 62px;
+  height: 62px;
+  margin: 0 0 14px -4px;
+  border-radius: 50%;
+}
+.nrsw-hand .nrsw-actring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+.nrsw-hand circle {
+  fill: none;
+  stroke: #f2b84b;
+  stroke-width: 3;
+  stroke-dasharray: 113.1;
+}
+.nrsw-hand b {
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 1px);
+  transform: translateX(-50%);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-shadow: 0 0 6px rgba(10, 14, 18, 0.95);
+}
+.nrsw-keyhud {
+  position: absolute;
+  right: calc(70px + env(safe-area-inset-right));
+  top: calc(50px + env(safe-area-inset-top));
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 15px;
+  font-weight: 600;
+  color: #f5cd7c;
+  text-shadow: 0 0 8px rgba(10, 14, 18, 0.85);
+}
+.nrsw-keyhud[hidden] {
+  display: none;
+}
+.nrsw-keyhud svg {
+  width: 17px;
+  height: 17px;
+}
+.nrsw-fork {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 25%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18%;
+  padding: 0 16px;
+  opacity: 0;
+  transform: scale(0.96);
+  transition:
+    opacity 0.18s,
+    transform 0.18s;
+}
+.nrsw-fork[data-on='true'] {
+  opacity: 1;
+  transform: none;
+}
+.nrsw-side {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 6px;
+  color: #fbf5e9;
+  text-align: center;
+}
+.nrsw-side svg {
+  width: 32px;
+  height: 32px;
+  padding: 11px;
+  border-radius: 50%;
+  background: rgba(24, 78, 62, 0.86);
+}
+.nrsw-side[data-risk='true'] svg {
+  background: rgba(150, 28, 38, 0.9);
+}
+.nrsw-side path {
+  fill: #fffaf0;
+  fill-rule: evenodd;
+  stroke: #fffaf0;
+  stroke-width: 1.2;
+}
+.nrsw-side b {
+  max-width: 150px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.25;
+  text-shadow:
+    0 0 5px rgba(10, 14, 18, 0.95),
+    0 0 14px rgba(10, 14, 18, 0.8);
+}
+.nrsw-riddle {
+  position: absolute;
+  left: 50%;
+  top: calc(66px + env(safe-area-inset-top));
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 12px;
+  width: 200px;
+  transform: translateX(-50%);
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.nrsw-riddle[data-on='true'] {
+  opacity: 1;
+}
+.nrsw-riddle b {
+  flex: 0 0 100%;
+  font-size: 13.5px;
+  font-weight: 600;
+  text-align: center;
+  text-shadow: 0 0 8px rgba(10, 14, 18, 0.95);
+}
+.nrsw-riddle svg {
+  width: 36px;
+  height: 36px;
+  padding: 6px;
+  border-radius: 12px;
+  background: rgba(17, 22, 28, 0.72);
+}
+.nrsw-riddle svg[data-now='true'] {
+  box-shadow: 0 0 0 2px #fbf5e9;
+}
+.nrsw-riddle svg[data-done='true'] {
+  opacity: 0.35;
+}
+/* news waits below the signs */
+.nrsw-riddle[data-on='true'] ~ .nrsw-toast {
+  top: calc(146px + env(safe-area-inset-top));
+}
+.nrsw-foefear {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+}
+.nrsw-foefear svg {
+  width: 19px;
+  height: 19px;
+}
+.nrsw-foefear path {
+  fill: #f5cd7c;
+}
+.nrsw-foefear i {
+  font-style: normal;
+  color: #f5cd7c;
+}
+@media (max-height: 560px) {
+  .nrsw-satchel {
+    flex-direction: row-reverse;
+    bottom: calc(22px + env(safe-area-inset-bottom));
+    left: calc(100px + env(safe-area-inset-left));
+  }
+  body[data-lefty='true'] .nrsw-satchel {
+    right: calc(100px + env(safe-area-inset-right));
+  }
+  .nrsw-hand {
+    margin: -4px 0 0 6px;
+  }
+  .nrsw-fork {
+    top: 18%;
+    gap: 30%;
+  }
+}
+.nrsw-lore {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  padding: 12px 0;
+  border-bottom: 1px solid rgba(247, 241, 229, 0.09);
+}
+.nrsw-lore[data-dim='true'] {
+  opacity: 0.62;
+}
+.nrsw-loreicons {
+  display: flex;
+  flex: none;
+}
+.nrsw-loreicons .nrsw-wareicon {
+  display: block;
+  width: 44px;
+  height: 44px;
+}
+.nrsw-loreicons .nrsw-wareicon + .nrsw-wareicon {
+  margin-left: -10px;
+  box-shadow: 0 0 0 2px #161c23;
+}
+.nrsw-loreicons svg,
+.nrsw-fear svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.nrsw-lore h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+.nrsw-lore p {
+  margin: 2px 0 0;
+  font-size: 14px;
+  color: #d5d2ca;
+}
+.nrsw-lore small {
+  display: block;
+  margin-top: 3px;
+  font-size: 13px;
+  color: #9aa3ab;
+}
+.nrsw-fear {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  color: #f5cd7c;
+}
+.nrsw-fear .nrsw-wareicon {
+  display: block;
+  width: 28px;
+  height: 28px;
+}
+/* the narrowest phones */
+@media (max-width: 350px) {
+  .nrsw-results {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 18px 14px 10px;
+  }
+  .nrsw-results h2 {
+    font-size: 27px;
+  }
+  .nrsw-tiles dd {
+    font-size: 14.5px;
+  }
+  .nrsw-tabs {
+    gap: 0;
+  }
+  .nrsw-tabs button {
+    padding: 4px 1px;
+    font-size: 13px;
+    letter-spacing: -0.02em;
+  }
+  #nrsw-best {
+    display: none;
+  }
+  .nrsw-riddle {
+    top: calc(82px + env(safe-area-inset-top));
+  }
+}

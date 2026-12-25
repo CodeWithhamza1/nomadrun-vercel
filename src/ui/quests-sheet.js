@@ -31,10 +31,20 @@ function row(q, have, done, small) {
 
 export const questsUi = {
   /* the three missions of this run, on the pause and results screens */
-  missionBox(id) {
+  missionBox(id, open) {
     const box = $(id);
     box.textContent = '';
-    for (const m of quests.active) box.append(row(m, quests.progress(m), quests.finished(m)));
+    for (const m of quests.active) if (!open || !quests.finished(m)) box.append(row(m, quests.progress(m), quests.finished(m)));
+  },
+  /* the mission closest to done, on the menu */
+  nextGoal() {
+    if (state === 'menu') quests.begin();
+    const box = $('nrsw-next'),
+      m = [...quests.active]
+        .filter((q) => !quests.finished(q))
+        .sort((a, b) => quests.progress(b) / b.need - quests.progress(a) / a.need)[0];
+    box.textContent = '';
+    if (m) box.append(row(m, quests.progress(m), false));
   },
   questSheet() {
     const box = $('nrsw-questlist');
@@ -62,8 +72,8 @@ export const questsUi = {
         d.have,
         d.done,
         d.streak
-          ? `${d.streak} ${d.streak === 1 ? 'day' : 'days'} in a row. Each day pays 20 more, up to 7`
-          : 'Finish one every day and each pays 20 more, up to 7'
+          ? `${d.streak} ${d.streak === 1 ? 'day' : 'days'} in a row. Each day pays 8 more, up to 7`
+          : 'Finish one every day and each pays 8 more, up to 7'
       )
     );
     head('This week');

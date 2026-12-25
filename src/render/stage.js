@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bend } from '../world/path.js';
 
 /* Objects that many files read and a few replace while the game starts or runs: renderer, scene, camera, effects. */
 export const stage = {
@@ -27,13 +28,14 @@ export const stage = {
   nextFlash: 3,
   pits: 0,
   rain: null,
-  last: 0
+  last: 0,
+  fresh: true // something changed: draw even a picture that stands still
 };
 
 export const U = {
   // uniforms shared by every patched material
   uTime: { value: 0 },
-  uBend: { value: new THREE.Vector2() },
+  ...bend,
   uMix: { value: 0 },
   uBd: { value: 0 },
   uCalm: { value: 1 },
@@ -43,6 +45,19 @@ export const U = {
   uRipB: { value: new THREE.Vector2() },
   uKA: { value: new THREE.Vector4() },
   uKB: { value: new THREE.Vector4() },
+  uMA: { value: new THREE.Vector4() },
+  uMB: { value: new THREE.Vector4() },
+  uDirtA: { value: 0 },
+  uDirtB: { value: 0 },
+  uSnowA: { value: 1e4 },
+  uSnowB: { value: 1e4 },
+  uRiv: { value: new THREE.Vector4(0, 6, 0, 0) },
+  /* the runner's feet and how hard he stirs the air: plants lean away from him */
+  uFoot: { value: new THREE.Vector4() },
+  /* last frame at half size, mirrored in water */
+  uScr: { value: null },
+  uScrK: { value: 0 },
+  uScrS: { value: new THREE.Vector2(1, 1) },
   uOA: { value: new THREE.Vector2() },
   uOB: { value: new THREE.Vector2() },
   uBase: { value: 0 },

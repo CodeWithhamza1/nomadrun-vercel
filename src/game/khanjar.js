@@ -113,7 +113,7 @@ export const blade = {
     if (!b) return;
     profile.add('khanjar');
     const T = this.target();
-    this.max = this.cool = (T && T.ob ? 5 : 0.85) * (hero().haste || 1) * (powers.on('fire') ? 0.4 : 1);
+    this.max = this.cool = (T && T.ob ? 5 : 0.85) * (hero().haste || 1) * (powers.still > 0 ? 0.12 : powers.on('fire') ? 0.4 : 1);
     b.on = true;
     b.t = 0;
     b.T = T;

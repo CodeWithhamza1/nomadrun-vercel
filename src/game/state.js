@@ -1,13 +1,16 @@
 import { audio } from '../audio/audio.js';
 import { buzz } from '../core/helpers.js';
 import { SAVE, persist } from '../core/save.js';
-import { BIOMES, SEA } from '../data/biomes.js';
+import { FOREST, PASS, STEPPE, journey } from '../data/biomes.js';
 import { charm } from './charm.js';
 import { director } from './director.js';
 import { events } from './events.js';
 import { warden } from './jinn.js';
 import { blade } from './khanjar.js';
 import { powers } from './powerups.js';
+import { satchel } from './satchel.js';
+import { hoard } from './hoard.js';
+import { KEYS_MAX } from '../data/economy.js';
 import { quests } from './quests.js';
 import { setGoal } from './rules.js';
 import { tickets } from './tickets.js';
@@ -66,7 +69,14 @@ export function resetPlayer() {
     air: 0
   });
 }
-export function resetRun() {
+/* every run sets out from somewhere else; the very first from the cedar forest */
+let last = -1;
+function first() {
+  if (last < 0 && !profile.data.maps.biomes[FOREST]) return (last = FOREST);
+  const q = [FOREST, STEPPE, 0, PASS].filter((b) => b !== last);
+  return (last = q[Math.floor(Math.random() * q.length)]);
+}
+export function resetRun(keep) {
   resetPlayer();
   Object.assign(G, {
     start: G.dist + 16.2,
@@ -78,15 +88,8 @@ export function resetRun() {
     stamina: 100,
     winded: 0,
     gap: 60,
-    order: [
-      0,
-      /* a land he has never seen comes first; the rest in a fresh order each time */
-      ...BIOMES.map((_, i) => i)
-        .slice(1)
-        .map((v) => [Math.random() - (v === SEA && !profile.data.maps.biomes[v] ? 1 : 0), v])
-        .sort((a, c) => a[0] - c[0])
-        .map((v) => v[1])
-    ],
+    /* the run starts in the land shown on the menu */
+    order: keep ? G.order : journey(first(), profile.data.maps.biomes),
     coins: 0,
     revives: 0,
     risen: 0,
@@ -123,8 +126,8 @@ export function go(next, data) {
     if (from !== 'menu') ui.wipe();
     audio.ambient(0);
     director.begin();
-    resetRun();
-    setBiome(0, from !== 'menu');
+    resetRun(from === 'menu');
+    setBiome(G.order[0], from !== 'menu');
     G.calib = 0;
     G.samples = [];
     G.beep = 0;
@@ -134,6 +137,8 @@ export function go(next, data) {
     if (from === 'paused' || from === 'gameover') G.slow = 0.15;
     else {
       audio.play('go');
+      /* a good collection of artefacts puts a key on the ring */
+      if (hoard.opened(1) && !hoard.keys && KEYS_MAX) profile.add('key_got');
       tickets.use();
     }
   }
@@ -145,7 +150,7 @@ export function go(next, data) {
     ui.wipe();
     audio.ambient(0);
     resetRun();
-    setBiome(0, true);
+    setBiome(G.order[0], true);
     track.clear(1e12);
     stage.camT = 0;
   }
@@ -154,6 +159,7 @@ export function go(next, data) {
     warden.reset();
     blade.reset();
     powers.reset();
+    satchel.reset();
     charm.reset();
     events.reset();
     quests.begin();

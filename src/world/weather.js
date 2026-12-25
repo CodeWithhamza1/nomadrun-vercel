@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bend } from './path.js';
 import { rand } from '../core/helpers.js';
 import { gfx } from '../core/quality.js';
 import { BEND_GLSL } from '../render/shaders.js';
@@ -15,7 +16,12 @@ export const WEATHER = [
   { n: 260, size: 0.07, asp: 1, col: 0xd8ff7a, a: 0.85, vel: [0.4, 0.15, 0.3], sway: 1.8, add: 1 },
   { n: 380, size: 0.06, asp: 1, col: 0xf0b8ff, a: 0.95, vel: [0.3, -0.35, 0.3], sway: 0.9, add: 1 },
   { n: 720, size: 0.34, asp: 0.035, col: 0xbcd6ea, a: 0.5, vel: [3, -24, 4], sway: 0.1, add: 0 },
-  { n: 300, size: 0.05, asp: 1, col: 0xffffff, a: 0.6, vel: [5, 0.8, 3], sway: 1.1, add: 0 }
+  { n: 300, size: 0.05, asp: 1, col: 0xffffff, a: 0.6, vel: [5, 0.8, 3], sway: 1.1, add: 0 },
+  /* lit pollen and falling needles, seed heads on the wind, a few flakes at altitude, steady snow */
+  { n: 300, size: 0.05, asp: 1.5, col: 0xffe6a0, a: 0.75, vel: [0.7, -0.5, 0.5], sway: 1.6, add: 1 },
+  { n: 300, size: 0.055, asp: 1.3, col: 0xfff0c8, a: 0.7, vel: [4.5, 0.25, 2], sway: 1.2, add: 0 },
+  { n: 260, size: 0.05, asp: 1, col: 0xffffff, a: 0.6, vel: [5, -1.6, 2.5], sway: 1, add: 0 },
+  { n: 900, size: 0.075, asp: 1, col: 0xffffff, a: 0.92, vel: [3.4, -2.8, 2], sway: 0.9, add: 0 }
 ];
 export const BOX = new THREE.Vector3(44, 17, 64);
 export function particleMesh(w) {
@@ -34,7 +40,7 @@ export function particleMesh(w) {
       blending: w.add ? THREE.AdditiveBlending : THREE.NormalBlending,
       uniforms: {
         uTime: U.uTime,
-        uBend: U.uBend,
+        ...bend,
         uOff: { value: new THREE.Vector3() },
         uBox: { value: BOX },
         uSize: { value: w.size },
@@ -80,7 +86,7 @@ export function cardMesh(n, kind) {
       blending: THREE.AdditiveBlending,
       uniforms: {
         uTime: U.uTime,
-        uBend: U.uBend,
+        ...bend,
         uNoise: U.uNoise,
         uSunW: U.uSunW,
         uD: { value: 0 },

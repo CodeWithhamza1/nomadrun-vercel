@@ -1,14 +1,18 @@
 import { audio } from '../audio/audio.js';
-import { $ } from '../core/helpers.js';
+import { $, clamp } from '../core/helpers.js';
 import { SAVE, persist } from '../core/save.js';
 import { charm } from '../game/charm.js';
 import { revive } from '../game/powerups.js';
 import { act } from '../game/rules.js';
-import { go, start, state } from '../game/state.js';
+import { satchel } from '../game/satchel.js';
+import { BIOMES } from '../data/biomes.js';
+import { G, go, start, state } from '../game/state.js';
 import { motion } from '../input/motion.js';
 import { cloud } from '../player/cloud.js';
 import { profile } from '../player/profile.js';
+import { fit } from '../render/camera.js';
 import { stage } from '../render/stage.js';
+import { back } from './back.js';
 
 export const ui = {
   sheet: null,
@@ -62,6 +66,15 @@ export const ui = {
       e.preventDefault();
       charm.use();
     });
+    /* click, not press: a swipe that happens to start on a pocket is still a swipe */
+    for (const b of document.querySelectorAll('[data-slot]'))
+      b.addEventListener('click', () => (b.dataset.slot === 'hand' ? satchel.useHand() : satchel.use(+b.dataset.slot)));
+    for (const b of document.querySelectorAll('[data-page]'))
+      b.addEventListener('click', () => {
+        audio.play('tap');
+        this.page = b.dataset.page;
+        this.codex();
+      });
     for (const b of document.querySelectorAll('[data-stall]'))
       b.addEventListener('click', () => {
         audio.play('tap');
@@ -84,6 +97,12 @@ export const ui = {
         this.card = b.dataset.card;
         this.profile();
       });
+    /* a tap beside a sheet closes it */
+    for (const e of document.querySelectorAll('.nrsw-sheet'))
+      e.addEventListener('click', (v) => {
+        if (v.target === e) this.closeSheet();
+      });
+    back.init();
     this.initProfile();
     this.initAccount();
     this.initRanks();
@@ -112,19 +131,28 @@ export const ui = {
       this.hint('');
     }
     if (s === 'paused') this.missionBox('nrsw-pausemiss');
+    /* the film bars belong to the fall and to the start of a run. Any other state gets the whole screen back at once */
     if (s === 'calibrating') this.cine(2.3);
-    if (s === 'gameover') this.cine(60);
-    else if (s === 'menu') this.cine(0);
+    else if (s === 'gameover')
+      this.cine(1.1); // only while he falls: the results get the whole screen
+    else this.cine(0);
+    fit();
+    back.sync();
   },
   menuLine() {
-    $('nrsw-wallet').textContent = SAVE.coins.toLocaleString('en') + ' coins';
+    const r = profile.rank;
+    $('nrsw-wallet').textContent = SAVE.coins.toLocaleString('en');
     $('nrsw-hello').textContent = profile.data.player.name;
-    $('nrsw-best').textContent = SAVE.best
-      ? 'Best ' + SAVE.best.toLocaleString('en') + ' · ' + SAVE.bestDist.toLocaleString('en') + ' m'
-      : '';
+    $('nrsw-chiprank').textContent = r.n;
+    $('nrsw-chiptitle').textContent = r.title;
+    $('nrsw-chipxp').style.strokeDashoffset = (119.4 * (1 - clamp(r.k, 0, 1))).toFixed(1);
+    $('nrsw-from').textContent = BIOMES[G.order[0]].name;
+    $('nrsw-best').textContent = SAVE.best ? `Best ${SAVE.bestDist.toLocaleString('en')} m\n${SAVE.best.toLocaleString('en')} points` : '';
+    $('nrsw-moves').hidden = SAVE.best > 0;
+    this.nextGoal();
   },
   openSheet(n) {
-    this.closeSheet();
+    this.closeSheet(true);
     document.body.dataset.sheet = n;
     this.sheet = $('nrsw-sheet-' + n);
     this.sheet.classList.add('nrsw-on');
@@ -143,14 +171,19 @@ export const ui = {
       stage.viewBack = 0;
       this.profile();
     }
+    back.sync();
   },
-  closeSheet() {
+  closeSheet(swap) {
     stage.viewBack = -1;
     document.body.dataset.sheet = '';
     if (!this.sheet) return;
     this.sheet.classList.remove('nrsw-on');
     this.sheet.inert = true;
     this.sheet = null;
+    if (!swap) {
+      if (state === 'menu') this.menuLine();
+      back.sync();
+    }
   },
   wipe() {
     const e = $('nrsw-wipe');

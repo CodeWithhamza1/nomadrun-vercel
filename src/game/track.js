@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { river } from '../world/rivers.js';
 import { audio } from '../audio/audio.js';
 import { BIOME_LEN, LANE, LEVEL_LEN, SETTLE } from '../core/constants.js';
 import { clamp, damp, lerp, pick, rand, smooth } from '../core/helpers.js';
@@ -6,6 +7,8 @@ import { BIOMES, SEA, biomeAt } from '../data/biomes.js';
 import { hero } from '../data/heroes.js';
 import { LEVELS, NATIVE, baseSpeed, levelOf, since, tune } from '../data/levels.js';
 import { debris } from './debris.js';
+import { finds } from './finds.js';
+import { forks } from './forks.js';
 import { coinMesh } from './gear-effects.js';
 import {
   GEO,
@@ -25,7 +28,8 @@ import {
 import { coinValue } from './coin-value.js';
 import { pitMesh, shapePit, showPits } from './pits.js';
 import { director } from './director.js';
-import { powers } from './powerups.js';
+import { riddle } from './riddle.js';
+import { satchel } from './satchel.js';
 import { G, state } from './state.js';
 import { train } from './train.js';
 import { TRAPS, crumble, trapNames } from './traps.js';
@@ -71,8 +75,9 @@ export const HW = {
   spire: 0.95,
   ...Object.fromEntries(trapNames.map((k) => [k, TRAPS[k].hw]))
 };
-/* gold, blue (worth 2), red (worth 3) */
-const COIN_TINT = [null, new THREE.Color(1, 1, 1), new THREE.Color(0.12, 0.62, 2.6), new THREE.Color(1.15, 0.16, 0.3)];
+/* bronze, silver and gold differ in colour and in size, so they can be told apart far off and without colour */
+const COIN_TINT = [null, new THREE.Color(0.86, 0.4, 0.17), new THREE.Color(0.95, 1.3, 2.4), new THREE.Color(1.5, 1.12, 0.62)],
+  COIN_SIZE = [0, 0.98, 1.2, 1.5];
 export const track = {
   obs: [],
   motes: [],
@@ -93,6 +98,13 @@ export const track = {
     this.relicAt = start + rand(220, 380);
     this.last = '';
     this.seen = {};
+    this.counter = '';
+    this.chestAt = start + rand(420, 620);
+    this.keyAt = start + rand(700, 1100);
+    this.riddleAt = start + rand(1000, 1500);
+    finds.clear();
+    forks.reset(start);
+    riddle.clear();
   },
   add(b, type, lane, s, wide) {
     const hz = type in HW,
@@ -188,7 +200,7 @@ export const track = {
         next = free === 1 ? pick([0, 2]) : 1,
         shut = [0, 1, 2].filter((l) => l !== next);
       for (const l of levelOf(run) > 9 ? shut : [free]) this.add(b, 'spire', l, at);
-      for (let j = -2; j < 3; j++) this.motes.push({ s: at + j * v * 0.09, x: (next - 1) * LANE, y: 1.95, c: coinValue(run) });
+      for (let j = -1; j < 1; j++) this.motes.push({ s: at + j * v * 0.12, x: (next - 1) * LANE, y: 1.95, c: coinValue(run, 1) });
       free = next;
     }
     return len;
@@ -215,6 +227,7 @@ export const track = {
       ['overAll', at(2, 1.1)],
       ['gate', at(3, 1.5)],
       ['mix', at(3, 1.3)],
+      ['guard', at(9, 1.3)],
       from('gap', 1.7),
       from('topple', 1.3),
       from('slider', 1.4),
@@ -338,6 +351,13 @@ export const track = {
           extra = v * 0.95;
         }
         arc = true;
+        break;
+      case 'guard':
+        this.add(b, 'guard', L, s);
+        if (n > 21) {
+          this.add(b, 'guard', others[0], s + v * 1.35);
+          extra = v * 1.35;
+        }
         break;
       case 'hawk':
         this.add(b, 'hawk', L, s);
@@ -519,48 +539,91 @@ export const track = {
         this.next = start + (into > 400 ? Math.ceil(run / BIOME_LEN) : Math.floor(run / BIOME_LEN)) * BIOME_LEN + 41;
         if (this.trail !== this.next) {
           this.trail = this.next;
-          for (let i = 0; i < 12; i++)
+          for (let i = 0; i < 12; i += 4)
             this.motes.push({ s: this.next - 52 + i * 3.4, x: Math.round(Math.sin(i * 0.55) * 1.2) * LANE, y: 0.85, c: 1 });
         }
         continue;
       }
       /* a caravan has been through here: nothing but coins, in a winding line */
       if (this.zone && this.zone.k === 'gold' && s < this.zone.s1) {
-        const step = v * 0.085;
-        for (let i = 0; i < 12; i++) {
+        const step = v * 0.24;
+        for (let i = 0; i < 4; i++) {
           const u = s + i * step;
           this.motes.push({
             s: u,
             x: clamp(Math.round(Math.sin((u - this.zone.s0) / (v * 0.62)) * 1.3), -1, 1) * LANE,
             y: 0.85,
-            c: coinValue(run)
+            c: coinValue(run, 1)
           });
         }
-        this.next = s + 12 * step;
+        this.next = s + 4 * step;
+        continue;
+      }
+      /* a stream takes the road here: the crossing stays clear, with a line of coins over it */
+      const past = river.blocks(s, v * 0.5);
+      if (past) {
+        if (this.ford !== past) {
+          this.ford = past;
+          const mid = river.of(past - 6) || river.of(s);
+          for (let i = 0; i < 3; i++) this.motes.push({ s: mid.s - 6 + i * 6, x: 0, y: 0.85, c: coinValue(run) });
+        }
+        this.next = Math.max(past, s + 1);
         continue;
       }
       if (!this.zone && !this.ride && !this.duel && s > this.rideAt) {
         const need = v * 5.8;
-        if (into > 70 && into + need < BIOME_LEN - 30) {
+        if (into > 70 && into + need < BIOME_LEN - 30 && !(river.of(s) && river.of(s).s > s - 30 && river.of(s).s < s + need + 30)) {
           const len = this.crossing(s + v * 0.3, v, run);
           this.next = s + v * 1.35 + len;
           this.rideAt = this.next + rand(1500, 2300);
           continue;
         }
       }
+      /* the places where a choice has to be made; never while something else has the road */
+      if (!this.zone && !this.ride && !this.duel && !forks.cur && !riddle.now && into > 60) {
+        const wet = river.of(s),
+          room = Math.min(BIOME_LEN - 30 - into, wet && wet.s > s - 30 ? wet.s - 26 - s : 1e9);
+        const used = forks.plan(this, s, v, run, biomeAt(run), room);
+        if (used) {
+          this.next = s + used;
+          continue;
+        }
+        if (s > this.riddleAt && room > v * 7.4) {
+          this.next = s + v + riddle.lay(s + v * 0.7, v);
+          this.riddleAt = this.next + v * rand(52, 80);
+          continue;
+        }
+      }
       const { lane, arc, extra } = this.row(s, run, v),
         x = (lane - 1) * LANE;
       if (arc) {
-        const c = Math.random() < 0.5 ? coinValue(run) : 0;
-        for (let i = -2; i <= 2; i++) this.motes.push({ s: s + i * v * 0.115, x, y: 0.85 + 1.35 * (1 - (i * i) / 4.6), c });
+        /* over a danger: fewer, but better */
+        const c = Math.random() < 0.26 ? coinValue(run, 1) : 0;
+        for (let i = c ? -1 : -2; i <= (c ? 1 : 2); i++)
+          this.motes.push({ s: s + i * v * 0.115, x, y: 0.85 + 1.35 * (1 - (i * i) / 4.6), c });
       } else if (this.last !== 'gauntlet' && Math.random() < 0.62) {
         const k = 3 + Math.floor(rand(4));
-        const c = Math.random() < 0.68 ? coinValue(run) : 0;
-        for (let i = 0; i < k + (c ? 2 : 0); i++) this.motes.push({ s: s + extra + v * 0.3 + i * v * 0.075, x, y: 0.85, c });
+        const c = Math.random() < 0.23 ? coinValue(run) : 0;
+        for (let i = 0; i < k; i++) this.motes.push({ s: s + extra + v * 0.3 + i * v * 0.075, x, y: 0.85, c });
       }
       if (!this.item && s > this.itemAt) {
-        this.item = { s: s + extra + gap * 0.72, x, k: powers.roll() };
+        /* a jinn is here: the one thing it fears is about to turn up */
+        this.item = { s: s + extra + gap * 0.72, x, k: this.counter || satchel.roll() };
+        this.counter = '';
         this.itemAt = s + v * rand(11, 17) * (hero().often || 1) * (1 - 0.06 * train('often')) * director.help;
+      }
+      /* chests and keys stand right behind an obstacle, in its own lane */
+      const o = this.obs[this.obs.length - 1];
+      if (o && !this.duel && !o.solid && Math.abs(o.x) <= LANE && o.hw < 1.2 && o.type !== 'pit') {
+        const at = o.s + v * 0.36,
+          l = Math.round(o.x / LANE) + 1;
+        if (s > this.keyAt) {
+          finds.add('key', at, l);
+          this.keyAt = s + v * rand(60, 95);
+        } else if (s > this.chestAt) {
+          finds.add(Math.random() < 0.3 ? 'iron' : 'wood', at, l);
+          this.chestAt = s + v * rand(30, 48);
+        }
       }
       if (!this.relic && s > this.relicAt) {
         const l = pick([0, 1, 2]);
@@ -874,7 +937,9 @@ export const track = {
                 0.3,
                 z,
                 6,
-                [0xd9925f, 0xb5487f, 0x4f9bea, 0x4a3a38, 0xdfd5b4, 0xc48aff, 0x8896a4, 0x3a3f4e][o.b],
+                [0xd9925f, 0xb5487f, 0x4f9bea, 0x4a3a38, 0xdfd5b4, 0xc48aff, 0x8896a4, 0x3a3f4e, 0x8a8478, 0xc4ae84, 0xa09a90, 0xf0f6fc][
+                  o.b
+                ],
                 0,
                 3,
                 0,
@@ -911,7 +976,7 @@ export const track = {
         z = G.dist - (G.start + Math.ceil((G.run - 8) / LEVEL_LEN || 1) * LEVEL_LEN);
       gate.visible = gateGlow.visible = show && z > -190 && G.run > 1;
       gate.position.z = gateGlow.position.z = z;
-      gateGlow.material.opacity = 0.28 * clamp((-z - 2) / 14, 0, 1);
+      gateGlow.material.opacity = 0.14 * clamp((-z - 2) / 14, 0, 1);
     }
     let n = 0,
       nc = 0;
@@ -928,7 +993,7 @@ export const track = {
       if (o.c) {
         if (nc < 110) {
           _e.set(0, t * 3.4 + o.s * 0.35, 0);
-          _m.compose(_v.set(o.x, o.y, z), _q.setFromEuler(_e), _s.setScalar(1.12));
+          _m.compose(_v.set(o.x, o.y, z), _q.setFromEuler(_e), _s.setScalar(COIN_SIZE[o.c]));
           coinMesh.setColorAt(nc, COIN_TINT[o.c] || COIN_TINT[1]);
           coinMesh.setMatrixAt(nc++, _m);
         }
@@ -943,6 +1008,9 @@ export const track = {
     coinMesh.instanceMatrix.needsUpdate = coinMesh.instanceColor.needsUpdate = true;
     motesMesh.count = n;
     motesMesh.instanceMatrix.needsUpdate = true;
+    finds.update(dist);
+    forks.update(dt, dist);
+    riddle.update(dist);
     const r = this.relic;
     relicMesh.visible = relicBeam.visible = !!r;
     if (r) {

@@ -5,8 +5,11 @@ import { SAVE, persist } from '../core/save.js';
 import { biomeAt } from '../data/biomes.js';
 import { hero } from '../data/heroes.js';
 import { baseSpeed } from '../data/levels.js';
-import { POWERS, powerOf } from '../data/powers.js';
+import { powerOf } from '../data/powers.js';
+import { PAY, REVIVE } from '../data/economy.js';
 import { gearFx } from './gear-effects.js';
+import { hoard } from './hoard.js';
+import { satchel } from './satchel.js';
 import { warden } from './jinn.js';
 import { blade } from './khanjar.js';
 import { give, shatter } from './obstacles.js';
@@ -22,8 +25,9 @@ import { ui } from '../ui/ui.js';
 
 /* --- coins --- */
 export const coins = {
-  add(n, why) {
-    const m = n * (powers.on('double') ? 2 : 1);
+  /* road: picked up while running. Only that is doubled; a reward is what it says it is */
+  add(n, why, road) {
+    const m = n * (road && powers.on('double') ? 2 : 1);
     profile.add('coins', m);
     SAVE.coins += m;
     G.coins += m;
@@ -39,8 +43,15 @@ export const coins = {
 };
 /* --- continue from the game-over point --- */
 export const revive = {
+  price(n) {
+    if (!n && hoard.opened(3)) return 0;
+    return Math.round((REVIVE[Math.min(n, REVIVE.length - 1)] * (1 - 0.1 * train('grit'))) / 5) * 5;
+  },
   get cost() {
-    return Math.round((50 * Math.pow(2, Math.min(8, G.revives || 0)) * (1 - 0.1 * train('grit'))) / 5) * 5;
+    return this.price(G.revives || 0);
+  },
+  get next() {
+    return this.price((G.revives || 0) + 1);
   },
   use() {
     if (state !== 'gameover' || G.dead < 0.6 || !coins.spend(this.cost)) return false;
@@ -101,7 +112,7 @@ export const revive = {
     return true;
   }
 };
-/* --- power-ups: they start the moment they are picked up; a second one of the same kind adds its time --- */
+/* --- what each power does. game/satchel.js decides when --- */
 export const powers = {
   live: {},
   full: {},
@@ -115,25 +126,13 @@ export const powers = {
     p.fly = 0;
     p.air = 0;
     p.twins = 0;
+    p.plate = 0;
+    this.still = 0;
+    this.midas = false;
+    this.leaf = false;
   },
   on(k) {
     return (this.live[k] || 0) > 0;
-  },
-  roll() {
-    const c = POWERS.filter((q) => q.k !== this.last && (!q.only || hero().own === q.k) && !(q.k === 'fire' && !SAVE.jinn));
-    let r = rand(c.reduce((a, q) => a + q.w, 0));
-    for (const q of c) if ((r -= q.w) <= 0) return (this.last = q.k);
-    return (this.last = 'magnet');
-  },
-  pick(k) {
-    const q = powerOf(k);
-    audio.play('power');
-    stage.fx.burst(p.x, p.y + 1.2, 0, SAVE.focus ? 6 : 16, q.col, 3, 0.08, 0.5, 0);
-    ui.toast(SAVE.focus ? q.name : q.name + '\n' + q.tip, 'power');
-    profile.add('power');
-    profile.tally('powers', k);
-    quests.mark('power');
-    this.fire(k);
   },
   fire(k) {
     const q = powerOf(k),
@@ -150,10 +149,10 @@ export const powers = {
       p.fly = this.live.carpet;
       p.slide = 0;
       p.vy = 0;
-      for (let i = 0; i < 26; i++)
+      for (let i = 0; i < 10; i++)
         track.motes.push({
-          s: G.dist + 14 + i * Math.max(2.6, (G.speed * sec) / 34),
-          x: Math.round(Math.sin(i * 0.32) * 1.3) * LANE,
+          s: G.dist + 14 + i * Math.max(2.6, (G.speed * sec) / 13),
+          x: Math.round(Math.sin(i * 0.8) * 1.3) * LANE,
           y: 4.3,
           c: 1
         });
@@ -167,6 +166,9 @@ export const powers = {
       audio.play('dash');
     }
     if (k === 'mirage') p.twins = 2;
+    if (k === 'cedar') p.shield = 2;
+    if (k === 'tide') p.mire = 0;
+    if (k === 'feather') this.leaf = false;
     if (k === 'chest') this.open();
     if (k === 'gust') {
       G.gap = Math.min(100, G.gap + 40);
@@ -179,20 +181,52 @@ export const powers = {
       stage.flash = 0.7;
       audio.play('horn');
       audio.play('smash');
-      for (const o of track.obs)
-        if (o.type !== 'pit' && !o.gone && !o.passed && o.s - G.dist > 1 && o.s - G.dist < Math.max(48, G.speed * 1.9)) {
-          if (['beam', 'twister', 'geyser', 'spore'].includes(o.type)) o.passed = o.gone = true;
-          else shatter(o);
-        }
+      this.burn(Math.max(48, G.speed * 1.9));
       if (blade.fighting()) {
         warden.clearShots();
         warden.struck({ x: warden.pos.x, y: 1.8, z: warden.pos.z }, 3);
       }
     }
   },
+  /* what two powers do together (data/combos.js) */
+  combo(k) {
+    if (k === 'c_storm') {
+      this.burn(Math.max(60, G.speed * 2));
+      if (blade.fighting()) {
+        warden.clearShots();
+        warden.struck({ x: warden.pos.x, y: 1.8, z: warden.pos.z }, 4);
+      }
+    }
+    if (k === 'c_still') this.still = 8;
+    if (k === 'c_bronze') p.plate = 1;
+    if (k === 'c_leaf') this.leaf = true;
+    if (k === 'c_wind' && this.on('carpet')) p.fly = this.live.carpet = this.full.carpet = this.live.carpet + 3;
+    if (k === 'c_midas') this.midas = true;
+    if (k === 'c_monsoon') G.gap = 100;
+    if (k === 'c_hearth') {
+      G.stamina = 100;
+      charm.add(charm.need);
+    }
+    if (k === 'c_ghosts') p.twins = 3;
+  },
+  /* everything on the road up to `reach` metres ahead that can break, does */
+  burn(reach) {
+    for (const o of track.obs)
+      if (o.type !== 'pit' && o.type !== 'mire' && !o.solid && !o.gone && !o.passed && o.s - G.dist > 1 && o.s - G.dist < reach) {
+        if (['beam', 'twister', 'geyser', 'spore'].includes(o.type)) o.passed = o.gone = true;
+        else shatter(o);
+      }
+  },
   /* a hit was about to land: does a shield take it? */
   absorb() {
     if (!p.shield) return this.twin();
+    if (p.plate) {
+      p.plate = 0;
+      p.safe = Math.max(p.safe, 1.2);
+      audio.play('shieldBreak', 0, { rate: 0.7 });
+      ui.toast('Bronze holds', 'power');
+      return true;
+    }
     p.shield = 0;
     this.live.shield = 0;
     this.guardT = 0;
@@ -220,11 +254,9 @@ export const powers = {
   open() {
     const r = Math.random(),
       say = (t) => ui.toast(t, 'relic');
+    if (r < 0.4) return hoard.open(false);
     audio.play('relic');
-    if (r < 0.4) {
-      const n = Math.min(60, 20 + G.level * 2);
-      coins.add(n, 'Chest');
-    } else if (r < 0.6) {
+    if (r < 0.6) {
       G.score += 200 * G.level;
       say('Chest  +' + 200 * G.level + ' score');
     } else if (r < 0.78) {
@@ -234,15 +266,15 @@ export const powers = {
       G.gap = 100;
       G.stamina = 100;
       say('Chest  the storm falls back');
-    } else {
-      say('Chest  ' + found(biomeAt(G.run)));
-    }
+    } else say('Chest  ' + found(biomeAt(G.run)));
   },
   tick(dt) {
     for (const k in this.live)
       if (this.live[k] > 0 && (this.live[k] -= dt) <= 0) {
         this.live[k] = 0;
-        if (k === 'shield' && p.shield === 2) p.shield = 0;
+        if ((k === 'shield' || k === 'cedar') && p.shield === 2 && !this.on('shield') && !this.on('cedar')) p.shield = p.plate = 0;
+        if (k === 'gold') this.midas = false;
+        if (k === 'feather') this.leaf = false;
         if (k === 'mirage') p.twins = 0;
         if (k === 'veil') p.safe = Math.max(p.safe, 0.8);
         audio.play('powerEnd');
@@ -269,12 +301,30 @@ export const powers = {
     if (this.on('gold'))
       for (const o of track.obs) {
         const d = o.s - G.dist;
-        if (o.type === 'pit' || o.gone || o.passed || d < 0 || d > G.speed * 0.6 + 4 || Math.abs(o.x - p.x) > o.hw + 0.4) continue;
+        if (o.type === 'pit' || o.solid || o.gone || o.passed || d < 0 || d > G.speed * 0.6 + 4 || Math.abs(o.x - p.x) > o.hw + 0.4)
+          continue;
         if (['geyser', 'beam', 'spore', 'twister'].includes(o.type)) o.passed = o.gone = true;
         else shatter(o);
         stage.fx.burst(p.x, 1.1, -d, 16, 0xffd21f, 4, 0.1, 0.7, -2);
-        for (let i = 0; i < 4; i++) track.motes.push({ s: o.s + (i - 1) * 1.6, x: p.x, y: p.y + 0.85, c: 1 });
+        for (let i = 0; i < 2; i++) track.motes.push({ s: o.s + (i - 0.5) * 2.4, x: p.x, y: p.y + 0.85, c: this.midas ? 2 : 1 });
       }
+    /* ember heart: what blocks the lane melts while there is still time to see it go */
+    if (this.on('ember'))
+      for (const o of track.obs) {
+        const d = o.s - G.dist;
+        if (o.type === 'pit' || o.solid || o.gone || o.passed || d < 0 || d > G.speed * 0.75 + 4 || Math.abs(o.x - p.x) > o.hw + 0.4)
+          continue;
+        if (['geyser', 'beam', 'spore', 'twister', 'mire'].includes(o.type)) o.passed = o.gone = true;
+        else shatter(o);
+        stage.fx.burst(o.x, 1, -d, 20, 0xff7a3c, 4, 0.16, 0.8, 1);
+      }
+    /* cedar ward: a broken shield grows back */
+    if (this.on('cedar') && !p.shield && (this.grow = (this.grow || 0) + dt) > 5) {
+      this.grow = 0;
+      p.shield = 2;
+      audio.play('power');
+    }
+    this.still = Math.max(0, this.still - dt);
     /* war drum: one beat every .8 s breaks the nearest thing standing in the runner's way */
     if (this.on('drum') && (this.beat = (this.beat || 0) - dt) <= 0) {
       this.beat = 0.8;
@@ -284,6 +334,7 @@ export const powers = {
         const d = o.s - G.dist;
         if (
           o.type !== 'pit' &&
+          !o.solid &&
           !o.gone &&
           !o.passed &&
           d > 1.5 &&
@@ -296,7 +347,6 @@ export const powers = {
       if (best) {
         if (['geyser', 'beam', 'spore', 'twister'].includes(best.type)) best.passed = best.gone = true;
         else shatter(best);
-        coins.add(1);
         gearFx.ring({ col: 0xe8973a, y: 1, z: -1, vz: -60, r: 0.6, vr: 2, life: 0.4 });
       }
     }

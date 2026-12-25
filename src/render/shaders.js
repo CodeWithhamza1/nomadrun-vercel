@@ -1,31 +1,40 @@
 import * as THREE from 'three';
 import { BAND } from '../core/constants.js';
+import { BEND_GLSL } from '../world/path.js';
 import { U } from './stage.js';
 import { TEX } from './textures.js';
 
-export const BEND_GLSL = `
-uniform vec2 uBend;
-vec4 bendView(vec4 mv){ float d=max(0.0,-mv.z-9.0); mv.xy+=uBend*d*d; return mv; }`;
+export { BEND_GLSL };
 /* analytic sky, reused for reflections and for sun-lit fog so every surface agrees with the horizon */
 export const CINE_GLSL = `
 uniform vec3 uSunW,uSunC,uTopC,uHazeC; uniform float uFogD,uRefK;
 vec3 envSky(vec3 d){ float y=max(d.y,0.0); vec3 c=mix(uHazeC,uTopC,pow(smoothstep(0.0,0.62,y),0.7)); float s=max(dot(d,uSunW),0.0); return c+uSunC*(pow(s,420.0)*5.0+pow(s,90.0)*0.45+pow(s,7.0)*0.2); }
-vec3 airFog(vec3 col,vec3 vp,float depth){ float f=1.0-exp(-uFogD*uFogD*depth*depth); vec3 d=inverseTransformDirection(normalize(vp),viewMatrix); float s=max(dot(d,uSunW),0.0); return mix(col,uHazeC+uSunC*(pow(s,90.0)*0.45+pow(s,7.0)*0.2),f); }`;
+vec3 airFog(vec3 col,vec3 vp,float depth){ float f=1.0-exp(-uFogD*uFogD*depth*depth); vec3 d=inverseTransformDirection(normalize(vp),viewMatrix); float s=max(dot(d,uSunW),0.0); float hy=pow(smoothstep(0.0,0.62,d.y),0.7); return mix(col,mix(uHazeC,uTopC,hy*0.92)+uSunC*(pow(s,90.0)*0.45+pow(s,7.0)*0.2),f); }`;
+/* what water shows: the last frame upside down where it reaches, the sky where it does not */
+export const WATER_GLSL = `
+uniform sampler2D uScr; uniform float uScrK; uniform vec2 uScrS; uniform mat4 projectionMatrix;
+vec3 mirror(vec3 p,vec3 r){ vec3 w=inverseTransformDirection(r,viewMatrix); w.y=abs(w.y); vec3 sky=envSky(w); if(uScrK<0.5) return sky;
+  vec4 c=projectionMatrix*vec4(p+r*(6.0-p.z*0.55),1.0); vec2 u=c.xy/c.w*0.5+0.5; float e=smoothstep(0.0,0.09,u.x)*smoothstep(1.0,0.91,u.x)*smoothstep(1.0,0.86,u.y)*smoothstep(0.3,0.42,u.y); return mix(sky,min(texture2D(uScr,clamp(u,0.0,1.0)).rgb,vec3(3.0)),e*0.9); }`;
 export const AIR = `#include <opaque_fragment>
 gl_FragColor.rgb=airFog(gl_FragColor.rgb,-vViewPosition,vFogDepth);`;
 export const TERRAIN_GLSL = `
-uniform vec4 uKA,uKB; uniform vec2 uOA,uOB; uniform float uMix;
+uniform vec4 uKA,uKB,uMA,uMB,uRiv; uniform vec2 uOA,uOB; uniform float uMix;
 float th(vec2 p){ p=mod(p,289.0); vec3 q=fract(vec3(p.xyx)*0.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 float tn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(th(i),th(i+vec2(1,0)),f.x),mix(th(i+vec2(0,1)),th(i+vec2(1,1)),f.x),f.y); }
-float ground1(vec2 p,vec4 k,vec2 o){
+/* far ranges: ridged noise that rises M.y..M.y+M.z metres out, M.x tall */
+float range(vec2 p,float ax,vec4 M){ float r=smoothstep(M.y,M.y+M.z,ax); if(r<=0.0) return 0.0; float a=1.0-abs(2.0*tn(p*M.w+31.0)-1.0), b=1.0-abs(2.0*tn(p*M.w*2.7+11.0)-1.0); r*=1.0-0.86*smoothstep(118.0,184.0,ax); return M.x*r*(a*a*0.66+a*b*0.26+tn(p*M.w*7.1)*0.08); }
+/* the bed of a stream that crosses the trail: uRiv = track distance, half width, phase, kind (1 ford, 2 bridge) */
+float riverQ(vec2 p){ float ax=abs(p.x); return p.y-uRiv.x-(sin(p.x*0.05+uRiv.z)*9.0+p.x*0.22)*smoothstep(3.0,24.0,ax); }
+float carve(vec2 p,float h){ if(uRiv.w<0.5) return h; float ax=abs(p.x), q=abs(riverQ(p)); if(q>90.0) return h; float bed=uRiv.w>1.5?-2.2:mix(-0.11,-1.8,smoothstep(4.3,9.0,ax)); return mix(min(h,bed),h,smoothstep(uRiv.y,uRiv.y*1.7+1.5+max(h,0.0)*0.9,q)); }
+float ground1(vec2 p,vec4 k,vec2 o,vec4 M){
   float ax=abs(p.x), m=smoothstep(4.7,4.7+k.z,ax);
   float n=tn(p*k.y+7.0)*0.68+tn(p*k.y*2.9)*0.32; n=mix(n,1.0-abs(2.0*n-1.0),k.w);
   float berm=smoothstep(4.3,5.2,ax)*(1.0-smoothstep(5.4,8.0,ax))*(0.18+0.35*tn(p*0.7));
-  return berm+m*(k.x*n+o.x+o.y*(ax-4.7));
+  return berm+m*(k.x*n+o.x+o.y*(min(ax,60.0)-4.7))+range(p,ax,M);
 }
 uniform float uBd;
 float bmix(float s){ return uMix*smoothstep(-1.0,1.0,(s-uBd)/${BAND}.0); }
-float terrain(vec2 p){ float a=ground1(p,uKA,uOA), m=bmix(p.y); return m>0.0?mix(a,ground1(p,uKB,uOB),m):a; }`;
+float terrain(vec2 p){ float a=ground1(p,uKA,uOA,uMA), m=bmix(p.y); return carve(p,m>0.0?mix(a,ground1(p,uKB,uOB,uMB),m):a); }`;
 /* Adds world-bend, per-biome growth, glow mask, ice optics and terrain-following to a standard material */
 export function patch(mat, o = {}) {
   mat.onBeforeCompile = (s) => {
@@ -81,7 +90,10 @@ export function patch(mat, o = {}) {
       `
       float gm=vGlow; ${o.mask ? 'gm=max(gm,texture2D(roughnessMap,vRoughnessMapUv).r);' : ''}
       totalEmissiveRadiance+=${o.glow || o.glowRef ? 'uGlowCol' : 'vColor.rgb'}*gm*uGlowK*(0.85+0.15*sin(uTime*2.3))${o.far ? '*uCalm' : ''};
-      ${o.ice ? 'float fr=pow(1.0-saturate(dot(normal,normalize(vViewPosition))),3.0); vec3 rw=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix); totalEmissiveRadiance+=envSky(normalize(rw+vec3(0.0,0.15,0.0)))*(0.06+0.8*fr)*uRefK+vec3(0.0,0.05,0.09);' : 'float fr=pow(1.0-saturate(dot(normal,normalize(vViewPosition))),3.0); totalEmissiveRadiance+=uRim*fr*0.3*smoothstep(0.0,1.5,vHt);'}`
+      ${o.ice ? 'float fr=pow(1.0-saturate(dot(normal,normalize(vViewPosition))),3.0); vec3 rw=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix); totalEmissiveRadiance+=envSky(normalize(rw+vec3(0.0,0.15,0.0)))*(0.06+0.8*fr)*uRefK+vec3(0.0,0.05,0.09);' : 'float fr=pow(1.0-saturate(dot(normal,normalize(vViewPosition))),3.0); totalEmissiveRadiance+=uRim*fr*0.3*smoothstep(0.0,1.5,vHt);'}`.replace(
+        o.plain ? /float fr=[^]*$/ : '~',
+        ''
+      )
     );
     /* things that can end a run: lit edge in a colour the biome does not use, a little lift, and less haze, so they read early */
     if (o.mark)
@@ -93,7 +105,7 @@ export function patch(mat, o = {}) {
     s.fragmentShader = f;
   };
   mat.customProgramCacheKey = () =>
-    JSON.stringify([!!o.top, !!o.far, !!o.ice, !!o.mask, !!(o.glow || o.glowRef), !!o.mark, o.ao === 0, o.sway || '']);
+    JSON.stringify([!!o.top, !!o.far, !!o.ice, !!o.mask, !!(o.glow || o.glowRef), !!o.mark, !!o.plain, o.ao === 0, o.sway || '']);
   return mat;
 }
 /* scenery grows out of the haze at the edge of its range instead of popping in */
@@ -126,7 +138,7 @@ export function stdMat(tex, o = {}) {
       normalMap: t ? t.normal : null,
       roughnessMap: t ? t.orm : null,
       vertexColors: true,
-      color: o.tint || 0xffffff,
+      color: new THREE.Color(o.tint || 0xffffff).multiplyScalar(o.lift || 1),
       roughness: o.rough === undefined ? 1 : o.rough,
       metalness: o.metal || 0,
       flatShading: !!o.flat,

@@ -5,18 +5,46 @@ import { clamp, damp, pick, rand } from '../core/helpers.js';
    beat()   once a step of the music: players join the band as level, combo and danger rise
    Everything reads one picture of the moment, filled in by main.js. */
 const PENTA = [0, 3, 5, 7, 10, 12, 15, 17];
-const ROOM = [0.42, 0.5, 0.62, 0.45, 0.6, 1.05, 0.55, 0.5];
-const KEY = [146.8, 164.8, 146.8, 123.5, 164.8, 146.8, 123.5, 146.8];
+const ROOM = [0.42, 0.5, 0.62, 0.45, 0.6, 1.05, 0.55, 0.5, 0.35, 0.18, 0.8, 0.4];
+const WIND = [0, 0.012, 0, 0, 0.012, 0, 0, 0, 0.032, 0.026, 0.03, 0.02],
+  BIRDS = [0, 0, 0, 0, 1, 0, 0, 0, 1, 2, 3, 0];
+const KEY = [146.8, 164.8, 146.8, 123.5, 164.8, 146.8, 123.5, 146.8, 164.8, 164.8, 130.8, 138.6];
 
 export const score = {
-  now: { level: 1, combo: 1, danger: 0, speed: 0, biome: 0, playing: false, night: 0, rain: 0, dust: 0, quake: 0, gold: 0 },
+  now: { level: 1, combo: 1, danger: 0, speed: 0, biome: 0, playing: false, night: 0, rain: 0, dust: 0, quake: 0, gold: 0, river: 0 },
   heat: 0,
   heart: 0,
   cricket: 0,
+  bird: 2,
+  /* 1 songbirds, 2 larks high over grassland, 3 a lone chough on the pass */
+  sing(A, t, kind) {
+    const pan = A.ctx.createStereoPanner ? A.ctx.createStereoPanner() : null;
+    if (pan) {
+      pan.pan.value = rand(-0.9, 0.9);
+      pan.connect(A.sfx);
+    }
+    const g = rand(0.006, 0.017);
+    let u = t;
+    if (kind === 3) {
+      for (let i = 0; i < 2; i++) A.tone('triangle', rand(1500, 1700), 900, t + i * 0.26, 0.2, g * 1.1, pan, 0.02);
+      return;
+    }
+    const f = kind === 2 ? rand(3000, 3900) : rand(2300, 3700),
+      n = kind === 2 ? 9 : pick([2, 3, 4, 5]);
+    for (let i = 0; i < n; i++) {
+      const a = f * rand(0.86, 1.2),
+        d = kind === 2 ? rand(0.035, 0.07) : rand(0.06, 0.13);
+      A.tone('sine', a, a * rand(0.8, 1.3), u, d, g, pan, 0.012);
+      u += d + rand(0.015, 0.06);
+    }
+  },
   build(A, filt) {
     this.rain = A.noiseLoop('highpass', 2600, 0.4, 0, A.sfx);
     this.drops = A.noiseLoop('bandpass', 900, 0.7, 0, A.sfx);
     this.dust = A.noiseLoop('bandpass', 700, 1.6, 0, A.sfx);
+    this.stream = A.noiseLoop('bandpass', 760, 0.6, 0, A.sfx);
+    this.babble = A.noiseLoop('bandpass', 2600, 1.1, 0, A.sfx);
+    this.leaves = A.noiseLoop('bandpass', 1500, 0.5, 0, A.sfx);
     this.ground = A.noiseLoop('lowpass', 150, 0.9, 0, filt('peaking', 110, 5, A.sfx));
   },
   scene(A, dt, q) {
@@ -34,6 +62,16 @@ export const score = {
     to(this.dust.g.gain, N.dust * (0.16 + 0.07 * Math.sin(t * 1.7)));
     to(this.dust.b.frequency, 620 + 260 * Math.sin(t * 0.9) + N.speed * 6, 0.2);
     to(this.ground.g.gain, N.quake * (0.5 + 0.2 * Math.sin(t * 11)));
+    /* the land itself: running water near a crossing, wind in the trees, birds by day */
+    const w = N.river * N.river;
+    to(this.stream.g.gain, w * (0.11 + 0.02 * Math.sin(t * 2.3)));
+    to(this.babble.g.gain, w * (0.045 + 0.025 * Math.sin(t * 5.1) * Math.sin(t * 3.3)));
+    to(this.leaves.g.gain, WIND[N.biome] * (0.55 + 0.45 * Math.sin(t * 0.37) * Math.sin(t * 0.23 + 1)), 0.6);
+    this.bird -= dt;
+    if (this.bird <= 0) {
+      this.bird = rand(1.4, 4.6);
+      if (BIRDS[N.biome] && !N.dead && !N.paused && N.night < 0.3 && N.rain < 0.3 && N.danger < 0.6) this.sing(A, t, BIRDS[N.biome]);
+    }
     /* the storm at his back is a heartbeat: slow and quiet first, then fast */
     if (N.playing && N.danger > 0.35) {
       this.heart -= dt;

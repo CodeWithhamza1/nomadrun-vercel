@@ -1,10 +1,13 @@
 import * as THREE from 'three';
 import { lerp, rand, seeded } from '../core/helpers.js';
-import { SEA } from '../data/biomes.js';
+import { SEA, natural } from '../data/biomes.js';
+import { natureObstacle, naturePillar } from './nature.js';
 import { seaArch, seaCover, seaObstacle, seaPillar, seaScenery } from './sea.js';
 import { M4, boxUV, cone, cyl, lathe, merge, part, rock } from '../render/geometry.js';
 
 export function mushroom(h, r, capCol, stemCol, seed = 1) {
+  /* small ones never fill more than a few pixels */
+  const round = h < 1 ? 8 : h < 3 ? 12 : 16;
   const a = [
     part(
       lathe(
@@ -15,7 +18,7 @@ export function mushroom(h, r, capCol, stemCol, seed = 1) {
           [r * 0.14, h * 0.8],
           [r * 0.2, h]
         ],
-        10
+        h < 1 ? 6 : 10
       ),
       stemCol,
       null,
@@ -35,7 +38,7 @@ export function mushroom(h, r, capCol, stemCol, seed = 1) {
           [r * 0.5, h * 1.13],
           [0.001, h * 1.17]
         ],
-        16
+        round
       ),
       capCol,
       null,
@@ -50,7 +53,7 @@ export function mushroom(h, r, capCol, stemCol, seed = 1) {
           [r * 0.18, h * 0.885],
           [r * 0.95, h * 0.835]
         ],
-        16
+        round
       ),
       0x2ff0c0,
       null,
@@ -64,7 +67,7 @@ export function mushroom(h, r, capCol, stemCol, seed = 1) {
       y = h * (1.15 - 0.13 * (d / r) * (d / r) * 1.6);
     a.push(
       part(
-        new THREE.IcosahedronGeometry(r * (0.05 + q() * 0.07), 1),
+        new THREE.IcosahedronGeometry(r * (0.05 + q() * 0.07), h < 3 ? 0 : 1),
         0x7dffe0,
         M4(Math.cos(t) * d, y, Math.sin(t) * d, 0, 0, 0, 1, 0.5, 1),
         1.1
@@ -583,6 +586,7 @@ export function archGeometry(b) {
 }
 /* Track obstacles. type: low | over | block; wide = spans all three lanes */
 export function obstacleGeometry(b, type, wide) {
+  if (natural(b)) return natureObstacle(b, type, wide);
   if (b === SEA) return seaObstacle(type, wide);
   if (b === 5) return obstacleGeometry(2, type, wide);
   if (b === 6) return obstacleGeometry(0, type, wide);
@@ -799,6 +803,7 @@ export function ventGeometry() {
 // hits that stagger instead of ending the run
 
 export function pillarGeometry(b) {
+  if (natural(b)) return naturePillar(b);
   if (b === SEA) return seaPillar();
   if (b === 4)
     return merge([

@@ -42,7 +42,7 @@ export const GOALS = [
   ['clean', 1, 'Take no hits'],
   ['sprint', 160, 'Sprint metres'],
   ['jump', 4, 'Jumps'],
-  ['coins', 30, 'Collect coins'],
+  ['coins', 8, 'Collect coins'],
   ['smash', 1, 'Smash with Dash'],
   ['near', 3, 'Near misses'],
   ['roll', 1, 'Perfect rolls']
@@ -71,7 +71,11 @@ export const NATIVE = [
   ['snap', 'geyser', 'drop', 'mire'],
   ['beam', 'beam', 'drop', 'shard'],
   ['twister', 'geyser', 'drop'],
-  ['crab', 'wave', 'tentacle', 'twister', 'geyser']
+  ['crab', 'wave', 'tentacle', 'twister', 'geyser'],
+  ['mire', 'snap', 'swing', 'topple'],
+  ['tumble', 'twister', 'mire', 'snap'],
+  ['drop', 'boulder', 'topple', 'swing'],
+  ['drop', 'tumble', 'twister', 'topple']
 ];
 export const baseSpeed = (run) => {
   const r = Math.max(0, run);

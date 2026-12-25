@@ -61,7 +61,7 @@ export const twins = {
     if (n) this.dress();
     this.group.visible = true;
     gap = damp(gap, 1, 6, 0.016);
-    const count = Math.max(1, n);
+    const count = Math.min(SIDE.length, Math.max(1, n));
     for (const { o, m } of this.parts) {
       m.count = count;
       for (let i = 0; i < count; i++) {

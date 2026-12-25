@@ -1,7 +1,10 @@
 import { BIOME_LEN } from '../core/constants.js';
 import { G } from '../game/state.js';
 
-/* Terrain: k = [amplitude, frequency, ramp width, ridge], o = [offset, slope] */
+/* Terrain: k = [amplitude, frequency, ramp width, ridge], o = [offset, slope],
+   m = [height, start, width, frequency] of the ranges beyond, snowline = height above which snow lies.
+   dirt = how far bare earth shows through on the trail itself.
+   river = what a stream crossing may be here (1 ford, 2 bridge), wild = how much the trail winds */
 export const BIOMES = [
   {
     name: 'Salt Desert',
@@ -18,7 +21,7 @@ export const BIOMES = [
     hemiI: 1.15,
     rim: 0xff9a55,
     rimI: 1.3,
-    fog: 0.0092,
+    fog: 0.0062,
     glow: 0x000000,
     path: 0xd9b48c,
     cloud: 0xfff0dc,
@@ -38,6 +41,7 @@ export const BIOMES = [
     mist: 0xf0cda4,
     mistA: 0.12,
     strata: 0xd9a274,
+    m: [46, 26, 95, 0.0105],
     k: [5.5, 0.045, 15, 0.55],
     o: [0, 0.03]
   },
@@ -56,7 +60,7 @@ export const BIOMES = [
     hemiI: 1.5,
     rim: 0xc04cff,
     rimI: 1.7,
-    fog: 0.0145,
+    fog: 0.0098,
     glow: 0x2ff0c0,
     path: 0xf0d8ff,
     cloud: 0x1d5a63,
@@ -76,6 +80,9 @@ export const BIOMES = [
     mist: 0x2f9a9c,
     mistA: 0.2,
     strata: 0x33454f,
+    m: [34, 30, 80, 0.013],
+    river: [1, 2],
+    stream: 0x0f4a4c,
     k: [4, 0.09, 8, 0.1],
     o: [0.5, 0.04]
   },
@@ -94,7 +101,7 @@ export const BIOMES = [
     hemiI: 0.85,
     rim: 0x59d8ff,
     rimI: 1.4,
-    fog: 0.0098,
+    fog: 0.0064,
     glow: 0x3fb8ff,
     path: 0x9dbdd6,
     cloud: 0xe4f2fb,
@@ -114,6 +121,10 @@ export const BIOMES = [
     mist: 0xd6ecfa,
     mistA: 0.13,
     strata: 0x7fb4d6,
+    m: [95, 26, 100, 0.011],
+    snowline: 26,
+    river: [2],
+    stream: 0x2a7a9a,
     k: [9, 0.07, 6, 0.35],
     o: [6, 0.08]
   },
@@ -132,7 +143,7 @@ export const BIOMES = [
     hemiI: 2.5,
     rim: 0xff5a1c,
     rimI: 1.9,
-    fog: 0.0128,
+    fog: 0.0082,
     glow: 0xff5a12,
     path: 0xf2d9d0,
     cloud: 0x35201d,
@@ -152,6 +163,7 @@ export const BIOMES = [
     mist: 0xc2502a,
     mistA: 0.13,
     strata: 0x4a3a38,
+    m: [70, 40, 100, 0.011],
     k: [5, 0.08, 5, 0.8],
     o: [-2.6, 0.03]
   },
@@ -170,7 +182,7 @@ export const BIOMES = [
     hemiI: 1.15,
     rim: 0x9dffb0,
     rimI: 1,
-    fog: 0.0078,
+    fog: 0.0058,
     glow: 0x000000,
     path: 0xe2d6ac,
     cloud: 0xd6ead0,
@@ -191,6 +203,8 @@ export const BIOMES = [
     mist: 0xcfeacb,
     mistA: 0.08,
     strata: 0x8a9a62,
+    m: [44, 55, 100, 0.0105],
+    dirt: 0.4,
     k: [3.2, 0.1, 5, 0.2],
     o: [-2.3, 0.04]
   },
@@ -209,7 +223,7 @@ export const BIOMES = [
     hemiI: 1.45,
     rim: 0xff7af0,
     rimI: 1,
-    fog: 0.0125,
+    fog: 0.0082,
     glow: 0xd25cff,
     path: 0xd8bcf2,
     cloud: 0x3a2070,
@@ -230,6 +244,7 @@ export const BIOMES = [
     mist: 0x7a3fb8,
     mistA: 0.18,
     strata: 0x6a469c,
+    m: [70, 28, 90, 0.013],
     k: [8, 0.08, 6, 0.6],
     o: [4, 0.08]
   },
@@ -248,7 +263,7 @@ export const BIOMES = [
     hemiI: 1.6,
     rim: 0x8fd0ff,
     rimI: 1,
-    fog: 0.0125,
+    fog: 0.0082,
     glow: 0x4aa8ff,
     path: 0xc6d0da,
     cloud: 0x2a323d,
@@ -269,6 +284,9 @@ export const BIOMES = [
     mist: 0x8a9aa8,
     mistA: 0.24,
     strata: 0x55606d,
+    m: [80, 32, 100, 0.0115],
+    river: [2],
+    stream: 0x2c4452,
     k: [6, 0.06, 7, 0.7],
     o: [-0.4, 0.03]
   },
@@ -288,7 +306,7 @@ export const BIOMES = [
     hemiI: 1.25,
     rim: 0x7ff0ff,
     rimI: 1.1,
-    fog: 0.006,
+    fog: 0.0052,
     glow: 0x000000,
     path: 0xffe6bc,
     lit: 1.75,
@@ -310,14 +328,252 @@ export const BIOMES = [
     mist: 0xe4f8fa,
     mistA: 0.09,
     strata: 0xb59a72,
+    m: [0, 30, 80, 0.01],
+    wild: 0.6,
     k: [1.5, 0.05, 3.2, 0.1],
     o: [-4.4, -0.03]
+  },
+  {
+    name: 'Deodar Forest',
+    shard: 'Cedar resin',
+    jinn: 1,
+    rip: [0, 0],
+    dust: 0xb59a74,
+    sky: 0x2b78bd,
+    haze: 0xb4cdc2,
+    sun: 0xffe3ad,
+    sunI: 4.4,
+    sunDir: [-0.62, 0.56, -0.55],
+    hemiS: 0xcfe4ee,
+    hemiG: 0x53603a,
+    hemiI: 1.35,
+    rim: 0xffe2a0,
+    rimI: 1.1,
+    fog: 0.0066,
+    glow: 0x000000,
+    path: 0xcbb398,
+    lit: 1.7,
+    cloud: 0xffffff,
+    sil: 0x547a72,
+    mote: 0x37d6ff,
+    refl: 0xcfe0e6,
+    p: [0.5, 0, 0, 0],
+    ice: 0,
+    lava: 0,
+    water: 0,
+    wet: 0.6,
+    lift: 0x050a14,
+    gain: 0xfff6ea,
+    sat: 1.1,
+    shaft: 0xffe9b8,
+    shaftA: 0.085,
+    glare: 0.45,
+    mist: 0xdfeee4,
+    mistA: 0.13,
+    strata: 0xa39a88,
+    stream: 0x1f5a50,
+    river: [1, 2],
+    snowline: 66,
+    wild: 1.1,
+    m: [120, 44, 115, 0.0105],
+    dirt: 0.8,
+    k: [6, 0.05, 18, 0.25],
+    o: [0, 0.06]
+  },
+  {
+    name: 'Golden Steppe',
+    shard: 'Amber bead',
+    jinn: 0,
+    rip: [0, 0],
+    dust: 0xe0c088,
+    sky: 0x2a74c2,
+    haze: 0xc9d6d2,
+    sun: 0xffe2ae,
+    sunI: 5,
+    sunDir: [-0.6, 0.36, -0.71],
+    hemiS: 0xcfe2f4,
+    hemiG: 0x8c8a4c,
+    hemiI: 1.6,
+    rim: 0xffd890,
+    rimI: 1.1,
+    fog: 0.0052,
+    glow: 0x000000,
+    path: 0xe0bf90,
+    lit: 1.6,
+    cloud: 0xffffff,
+    sil: 0x7f9294,
+    mote: 0x18c8d8,
+    refl: 0xf0dcb8,
+    p: [0.5, 0, 0, 0],
+    ice: 0,
+    lava: 0,
+    water: 0,
+    wet: 0.6,
+    lift: 0x050a14,
+    gain: 0xfff6ea,
+    sat: 1.1,
+    shaft: 0xffdc9c,
+    shaftA: 0.05,
+    glare: 0.3,
+    mist: 0xf0ead2,
+    mistA: 0.09,
+    strata: 0xc0a47c,
+    stream: 0x3a6a6a,
+    river: [1, 2],
+    snowline: 92,
+    m: [74, 64, 130, 0.0085],
+    dirt: 0.75,
+    k: [4.5, 0.032, 24, 0.0],
+    o: [0, 0.02]
+  },
+  {
+    name: 'Karakoram Pass',
+    shard: 'Garnet',
+    jinn: 6,
+    rip: [0, 0],
+    dust: 0xb8aca0,
+    sky: 0x1c5cab,
+    haze: 0xb2cbe0,
+    sun: 0xfff0d8,
+    sunI: 4.7,
+    sunDir: [0.66, 0.5, -0.56],
+    hemiS: 0xcfe2f8,
+    hemiG: 0x6e665c,
+    hemiI: 1.2,
+    rim: 0xffe8c8,
+    rimI: 1.1,
+    fog: 0.0044,
+    glow: 0x000000,
+    path: 0xd8cabb,
+    lit: 1.5,
+    cloud: 0xffffff,
+    sil: 0x71879e,
+    mote: 0xffa21f,
+    refl: 0xc4d8ec,
+    p: [0.5, 0, 0, 0],
+    ice: 0,
+    lava: 0,
+    water: 0,
+    wet: 0.6,
+    lift: 0x050a14,
+    gain: 0xfff6ea,
+    sat: 1.1,
+    shaft: 0xfff0d0,
+    shaftA: 0.04,
+    glare: 0.45,
+    mist: 0xe6eef6,
+    mistA: 0.12,
+    strata: 0xb0a496,
+    stream: 0x2f8a96,
+    river: [2],
+    snowline: 42,
+    wild: 1.15,
+    m: [190, 20, 125, 0.0088],
+    dirt: 0.6,
+    k: [8, 0.055, 12, 0.6],
+    o: [0, 0.12]
+  },
+  {
+    name: 'Deosai Snows',
+    shard: 'Ice opal',
+    jinn: 2,
+    rip: [0, 0],
+    dust: 0xeef5fb,
+    sky: 0x2a72c0,
+    haze: 0xcfe1f0,
+    sun: 0xffe2b8,
+    sunI: 5.2,
+    sunDir: [-0.66, 0.4, -0.63],
+    hemiS: 0xc4dcfa,
+    hemiG: 0xa8bccf,
+    hemiI: 1.35,
+    rim: 0xffe0c0,
+    rimI: 1.1,
+    fog: 0.0062,
+    glow: 0x000000,
+    path: 0xe2e6ec,
+    lit: 1.15,
+    cloud: 0xffffff,
+    sil: 0x7e97b2,
+    mote: 0xff7a3a,
+    refl: 0xdce9f6,
+    p: [0.5, 0, 0, 0],
+    ice: 0,
+    lava: 0,
+    water: 0,
+    wet: 0.3,
+    lift: 0x050a14,
+    gain: 0xfff6ea,
+    sat: 1.2,
+    shaft: 0xffeed6,
+    shaftA: 0.045,
+    glare: 0.45,
+    mist: 0xf2f7fc,
+    mistA: 0.15,
+    strata: 0x9aa4b0,
+    stream: 0x1f6a8a,
+    river: [1, 2],
+    snowline: 6,
+    m: [135, 40, 115, 0.0098],
+    dirt: 0.5,
+    k: [4.5, 0.04, 18, 0.1],
+    o: [0, 0.04]
   }
 ];
 export const NB = BIOMES.length;
 export const SEA = 7;
 /* which biome a distance falls in: the desert opens every run, the rest come in a fresh order each time */
+/* the four natural lands, built in world/nature.js */
+export const FOREST = 8,
+  STEPPE = 9,
+  PASS = 10,
+  SNOWS = 11;
+export const natural = (b) => b >= FOREST;
+/* which lands border each other. A run is a walk over this map, so forest thins into grassland and a pass climbs into
+   snow; no land follows one it has nothing to do with */
+const LINKS = [
+  [STEPPE, 4, 3, PASS],
+  [FOREST, 5, 4],
+  [SNOWS, 5, PASS],
+  [0, 6, 5],
+  [0, STEPPE, SEA, 1],
+  [2, 1, 3],
+  [PASS, 3, STEPPE],
+  [4, FOREST, STEPPE],
+  [STEPPE, PASS, 1, SEA, SNOWS],
+  [FOREST, 0, 4, PASS, 6],
+  [FOREST, SNOWS, 6, 2],
+  [PASS, 2, FOREST]
+];
+/* a journey through every land once: the next is a neighbour not seen yet, or failing that the nearest one left */
+export function journey(first, visits) {
+  const o = [first],
+    left = new Set(BIOMES.keys());
+  left.delete(first);
+  while (left.size) {
+    const here = o[o.length - 1];
+    let next = LINKS[here].filter((b) => left.has(b));
+    if (!next.length) {
+      const seen = new Set([here]);
+      let ring = [here];
+      while (!next.length) {
+        ring = ring
+          .flatMap((b) => LINKS[b].concat(LINKS.flatMap((l, i) => (l.includes(b) ? [i] : []))))
+          .filter((b) => !seen.has(b) && seen.add(b));
+        next = ring.filter((b) => left.has(b));
+      }
+    }
+    /* lands he knows least come sooner, and neighbours with few ways out are not left stranded */
+    const w = next.map((b) => (visits && !visits[b] ? 3 : 1) / (1 + LINKS[b].filter((c) => left.has(c)).length));
+    let r = Math.random() * w.reduce((a, b) => a + b, 0),
+      k = 0;
+    while (k < w.length - 1 && (r -= w[k]) > 0) k++;
+    o.push(next[k]);
+    left.delete(next[k]);
+  }
+  return o;
+}
 export const biomeAt = (run) => {
   const o = G.order || BIOMES.map((_, i) => i);
-  return o[Math.max(0, Math.floor(run / BIOME_LEN)) % NB];
+  return o[Math.max(0, Math.floor(run / BIOME_LEN)) % o.length];
 };

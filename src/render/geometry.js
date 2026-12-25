@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { lerp, seeded } from '../core/helpers.js';
 import { TABLE } from './textures.js';
 
@@ -110,6 +110,37 @@ export function rock(r, amp = 0.25, seed = 1, det = 1) {
   g = boxUV(g, 0.42);
   g.userData.smooth = true;
   return g;
+}
+/* A standing face of bedded rock: a block whose sides step in and out along its layers, with a broken crown. Its foot goes
+   well below the ground, so on a slope there is never an underside to see. w wide, h high, d deep. */
+export function cliff(w, h, d, seed, o = {}) {
+  const sx = o.sx || 7,
+    sy = o.sy || 9,
+    sz = o.sz || 4,
+    foot = h * 0.18 + 1.2;
+  let g = new THREE.BoxGeometry(1, 1, 1, sx, sy, sz);
+  g.deleteAttribute('uv');
+  g.deleteAttribute('normal');
+  g = mergeVertices(g, 0.001);
+  const p = g.attributes.position,
+    f = 3.2 / Math.min(w, h, d * 2);
+  for (let i = 0; i < p.count; i++) {
+    let x = p.getX(i) * 2,
+      z = p.getZ(i) * 2;
+    const t = p.getY(i) + 0.5;
+    /* round the corners off, unevenly */
+    const c = Math.max(Math.abs(x), Math.abs(z)),
+      e = c > 0 ? Math.pow(Math.pow(Math.abs(x), 5) + Math.pow(Math.abs(z), 5), -0.2) * c : 1;
+    x *= e;
+    z *= e;
+    const crown = 0.72 + 0.56 * vn3(x * 1.7 + seed, 3.1, z * 1.7),
+      y = -foot + t * (h * (t > 0.6 ? lerp(1, crown, (t - 0.6) / 0.4) : 1) + foot),
+      bed = Math.floor(y * f * 0.8 + vn3(x + seed, 0, z) * 1.4),
+      ledge = 0.13 * (h3(bed & 63, seed & 63, 5) - 0.35),
+      k = (1 - (o.taper === undefined ? 0.3 : o.taper) * t * t) * (1 + ledge + (vn3(x * 2.2 + seed, y * f * 0.6, z * 2.2) - 0.5) * 0.34);
+    p.setXYZ(i, (x * k * w) / 2 + (vn3(seed, t * 3, 1) - 0.5) * w * 0.2, y, (z * k * d) / 2);
+  }
+  return boxUV(toCreasedNormals(g, 0.75), 0.3);
 }
 export const cyl = (a, b, h, s = 8, hs = 1) => new THREE.CylinderGeometry(a, b, h, s, hs);
 export const cone = (r, h, s = 6) => new THREE.ConeGeometry(r, h, s);

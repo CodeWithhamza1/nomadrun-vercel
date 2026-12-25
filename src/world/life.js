@@ -88,7 +88,7 @@ export function updateLife(wt) {
   ju.uA.value = wt(1) * (SAVE.focus ? 0.45 : 1);
   if (flock.visible) {
     fu.uC.value.setHex(
-      [0x4a2f22, 0, 0x24425e, 0x120a0c, 0xf4f6ea, 0x1a0a30, 0x141a22, 0xffffff][
+      [0x4a2f22, 0, 0x24425e, 0x120a0c, 0xf4f6ea, 0x1a0a30, 0x141a22, 0xffffff, 0x1c2620, 0x3a2c1c, 0x20262e, 0x2a3440][
         (zone.t < 0.5 && zone.a !== 1) || zone.b === 1 ? zone.a : zone.b
       ]
     );
