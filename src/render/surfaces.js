@@ -315,6 +315,21 @@ export const SURFACES = {
     o.rough = 0.95 - o.h * 0.15;
     o.glow = 0;
   },
+  /* short hair, all lying one way, in clumps */
+  fur(u, v, o) {
+    const w = u + (fbm(u, v, 4, 3, 601) - 0.5) * 0.05,
+      a = tnoise(w, v * 0.1, 120, 603),
+      b = tnoise(w, v * 0.125, 200, 605),
+      c = fbm(w, v * 0.25, 16, 3, 607),
+      h = a * 0.42 + b * 0.38 + c * 0.45;
+    o.h = h;
+    const t = 0.6 + h * 0.44;
+    o.r = t;
+    o.g = t * 0.985;
+    o.b = t * 0.965;
+    o.rough = 0.95;
+    o.glow = 0;
+  },
   leather(u, v, o) {
     const q = voronoi(u, v, 30, 151),
       e = smooth((q[1] - q[0]) / 0.3),

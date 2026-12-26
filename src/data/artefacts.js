@@ -15,7 +15,7 @@ export const ARTEFACTS = [
 ].map(([name, about], land) => ({ k: 'art_' + land, land, name, about }));
 /* how many it takes, and what that opens for good */
 export const COLLECTION = [
-  [3, 'A third satchel pocket'],
+  [3, 'One more power slot'],
   [6, 'Every run starts with a key'],
   [9, 'A jinn stays open a second longer'],
   [12, 'The first continue of each run is free']

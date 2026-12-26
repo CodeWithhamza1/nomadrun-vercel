@@ -1,6 +1,14 @@
 import * as THREE from 'three';
 import { bend } from '../world/path.js';
 
+/* A light that stops casting a shadow makes three.js build every lit shader again, which freezes a phone for seconds. So the
+   sun always counts as casting; the radius of its shadow (0 to 3) also says how dark it is, and at 0 no texture is read. */
+const chunk = THREE.ShaderChunk,
+  soft = chunk.shadowmap_pars_fragment
+    .replace('float shadow = 1.0;', 'float shadow = 1.0; if ( shadowRadius < 0.01 ) return shadow;')
+    .replace('return shadow;\n\t}\n\tvec2 cubeToUV', 'return mix( 1.0, shadow, min( shadowRadius / 3.0, 1.0 ) );\n\t}\n\tvec2 cubeToUV');
+chunk.shadowmap_pars_fragment = soft;
+
 /* Objects that many files read and a few replace while the game starts or runs: renderer, scene, camera, effects. */
 export const stage = {
   maxAniso: 4,
@@ -47,6 +55,11 @@ export const U = {
   uKB: { value: new THREE.Vector4() },
   uMA: { value: new THREE.Vector4() },
   uMB: { value: new THREE.Vector4() },
+  /* average colour of the two ground textures */
+  uMeanA: { value: new THREE.Color(1, 1, 1) },
+  uMeanB: { value: new THREE.Color(1, 1, 1) },
+  uVerge: { value: new THREE.Color(1, 1, 1) },
+  uVergeB: { value: new THREE.Color(1, 1, 1) },
   uDirtA: { value: 0 },
   uDirtB: { value: 0 },
   uSnowA: { value: 1e4 },
@@ -54,6 +67,8 @@ export const U = {
   uRiv: { value: new THREE.Vector4(0, 6, 0, 0) },
   /* the runner's feet and how hard he stirs the air: plants lean away from him */
   uFoot: { value: new THREE.Vector4() },
+  /* his last step into a puddle: x, track distance (mod 512), seconds ago */
+  uSplash: { value: new THREE.Vector3(0, 0, 9) },
   /* last frame at half size, mirrored in water */
   uScr: { value: null },
   uScrK: { value: 0 },

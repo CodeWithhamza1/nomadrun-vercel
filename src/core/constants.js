@@ -18,4 +18,4 @@ export const BAND = 60,
   LOOK_IN = 190,
   LOOK_OUT = 130;
 /* every moving hazard has made up its mind this many seconds before the runner arrives */
-export const SETTLE = 1.1;
+export const SETTLE = 1.3;

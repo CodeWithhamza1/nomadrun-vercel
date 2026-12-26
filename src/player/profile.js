@@ -61,6 +61,9 @@ export const STAT0 = () => ({
   /* keys on the ring are what was found less what was spent */
   key_got: 0,
   key_used: 0,
+  /* diamonds in hand are what was found less what was spent, plus the few everybody starts with */
+  gem_got: 0,
+  gem_used: 0,
   chest: 0,
   fork: 0,
   riddle: 0,
@@ -68,7 +71,7 @@ export const STAT0 = () => ({
   ...Object.fromEntries(TRAINING.map((t) => ['up_' + t.k, 0]))
 });
 export const MAPS = {
-  /* power-ups used, artefacts owned and combinations discovered: 39 names, and the server takes 40 */
+  /* power-ups used, artefacts owned and combinations discovered: 40 names, all that the server takes at once */
   powers: () => [...POWERS, ...ARTEFACTS, ...COMBOS].map((q) => q.k),
   met: () => JINN.map((j) => j.id),
   beaten: () => JINN.map((j) => j.id),

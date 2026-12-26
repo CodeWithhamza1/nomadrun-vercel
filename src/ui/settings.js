@@ -36,8 +36,8 @@ export const settingsUi = {
       ],
       1
     ],
-    ['graphics', 'bloom', 'Bloom', 'sw', 0, 1],
-    ['graphics', 'rays', 'God rays and lens flare', 'sw', 0, 1],
+    ['graphics', 'bloom', 'Glow', 'sw', 0, 1],
+    ['graphics', 'rays', 'Sun rays and glare', 'sw', 0, 1],
     ['graphics', 'shafts', 'Light shafts and mist', 'sw', 0, 1],
     ['graphics', 'detail', 'Ground and rock detail', 'sw', 0, 1],
     ['graphics', 'reflect', 'Reflections', 'sw', 0, 1],
@@ -45,7 +45,7 @@ export const settingsUi = {
     ['graphics', 'blur', 'Speed blur', 'sw', 0, 1],
     ['graphics', 'aa', 'Smooth edges', 'sw', 0, 1],
     ['graphics', 'particles', 'Weather particles', 'range', [0, 150, 10, 100, '%'], 1],
-    ['graphics', 'scenery', 'Scenery density', 'range', [20, 100, 5, 100, '%'], 1],
+    ['graphics', 'scenery', 'Amount of scenery', 'range', [20, 100, 5, 100, '%'], 1],
     ['graphics', 'view', 'View distance', 'range', [70, 130, 5, 100, '%'], 1],
     [
       'graphics',
@@ -59,7 +59,7 @@ export const settingsUi = {
         [120, 'Max']
       ]
     ],
-    ['graphics', 'showFps', 'Show frame rate', 'sw'],
+    ['graphics', 'showFps', 'Show frame rate (FPS)', 'sw'],
     [
       'controls',
       'tilt',
@@ -71,7 +71,7 @@ export const settingsUi = {
       ]
     ],
     ['controls', 'tiltSens', 'Tilt sensitivity', 'range', [50, 220, 10, 100, '%']],
-    ['controls', 'tiltDead', 'Tilt dead zone', 'range', [0, 8, 1, 1, '°']],
+    ['controls', 'tiltDead', 'Ignore small tilts', 'range', [0, 8, 1, 1, '°']],
     ['controls', 'tiltInvert', 'Reverse tilt', 'sw'],
     ['controls', 'shakeSens', 'Shake sensitivity', 'range', [50, 200, 10, 100, '%']],
     ['controls', 'swipePx', 'Swipe length', 'range', [15, 70, 5, 1, ' px']],
@@ -82,7 +82,7 @@ export const settingsUi = {
     ['sound', 'musicVol', 'Music', 'range', [0, 100, 5, 100, '%']],
     ['sound', 'sfxVol', 'Effects', 'range', [0, 100, 5, 100, '%']],
     ['sound', 'stepVol', 'Footsteps', 'range', [0, 100, 5, 100, '%']],
-    ['game', 'focus', 'Focus view (less on screen)', 'sw'],
+    ['game', 'focus', 'Simple screen (fewer buttons and numbers)', 'sw'],
     [
       'game',
       'difficulty',
@@ -95,7 +95,7 @@ export const settingsUi = {
       ]
     ],
     ['game', 'smart', 'Smart difficulty (follows your level and rank)', 'sw'],
-    ['game', 'paceMul', 'Run speed', 'range', [50, 100, 5, 100, '%']],
+    ['game', 'paceMul', 'Run speed', 'range', [50, 125, 5, 100, '%']],
     [
       'game',
       'jinn',
@@ -108,11 +108,11 @@ export const settingsUi = {
         [3, 'Hard']
       ]
     ],
-    ['game', 'autoThrow', 'Throw khanjar automatically', 'sw'],
+    ['game', 'autoThrow', 'Throw dagger automatically', 'sw'],
     ['game', 'autoPower', 'Use powers the moment I find them', 'sw'],
-    ['game', 'fov', 'Field of view', 'range', [-10, 20, 2, 1, '°']],
+    ['game', 'fov', 'Camera width', 'range', [-10, 20, 2, 1, '°']],
     ['game', 'shakeAmt', 'Camera shake', 'range', [0, 150, 10, 100, '%']],
-    ['game', 'bars', 'Cinematic bars', 'sw'],
+    ['game', 'bars', 'Film bars', 'sw'],
     ['game', 'tips', 'Obstacle tips', 'sw']
   ],
   rows: {},
@@ -262,7 +262,7 @@ export const settingsUi = {
       }[st];
     for (const b of document.querySelectorAll('[data-motion]')) {
       b.textContent =
-        st === 'on' ? (SAVE.tilt ? 'Steering: tilt' : 'Steering: swipe') : st === 'waiting' ? 'Checking sensors' : 'Enable Motion';
+        st === 'on' ? (SAVE.tilt ? 'Steering: tilt' : 'Steering: swipe') : st === 'waiting' ? 'Checking sensors' : 'Tilt to steer';
       b.disabled = st === 'waiting';
       if (b.closest('.nrsw-setbox')) b.hidden = st === 'on';
     }

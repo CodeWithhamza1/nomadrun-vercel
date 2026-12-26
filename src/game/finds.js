@@ -9,7 +9,7 @@ import { U, stage } from '../render/stage.js';
 
 /* Things worth going out of one's way for: keys, chests of wood and iron, and what stands in a treasure chamber.
    They lie beside the dangers, never on the easy line. */
-let gold, wood, beam;
+let gold, wood, ice, beam, iceBeam;
 const GOLD = 0xffc64a,
   IRON = 0x4a505c;
 const key = () =>
@@ -20,6 +20,20 @@ const key = () =>
     part(new THREE.BoxGeometry(0.2, 0.07, 0.06), GOLD, M4(0.11, -0.36, 0), 0.35),
     part(new THREE.BoxGeometry(0.14, 0.07, 0.06), GOLD, M4(0.08, -0.22, 0), 0.35)
   ]);
+/* a brilliant: flat table, eight-sided crown, deep point */
+const gem = () => {
+  const g = new THREE.LatheGeometry(
+    [
+      [0.001, -0.42],
+      [0.36, 0.06],
+      [0.24, 0.24],
+      [0.001, 0.241]
+    ].map((q) => new THREE.Vector2(...q)),
+    8
+  ).toNonIndexed();
+  g.computeVertexNormals();
+  return merge([part(g, 0x9fe8ff, M4(0, 0, 0), 0.55), part(new THREE.OctahedronGeometry(0.12, 0), 0xffffff, M4(0, 0.02, 0), 1)]);
+};
 function chest(iron) {
   const body = iron ? IRON : 0x7a4a26,
     trim = iron ? GOLD : 0x3b3230,
@@ -43,14 +57,18 @@ function chest(iron) {
 }
 const BUILD = {
   key: () => [key(), gold, 1.15],
+  gem: () => [gem(), ice, 1.2],
   wood: () => [chest(false), wood, 0],
   iron: () => [chest(true), gold, 0]
 };
+const _to = new THREE.Vector3();
 export const finds = {
   list: [],
   build() {
     gold = stdMat(null, { rough: 0.32, metal: 0.55 });
     wood = stdMat(null, { rough: 0.8 });
+    ice = stdMat(null, { rough: 0.08, metal: 0.1 });
+    iceBeam = OBMAT.soft(0x8fe4ff, 0.6, true);
     beam = OBMAT.soft(0xffd98a, 0.5, true);
     /* one of each now, so that nothing has to be made during a run */
     for (const k in BUILD) give(this.mesh(k));
@@ -60,12 +78,13 @@ export const finds = {
       const [geo, mat, y] = BUILD[k](),
         g = new THREE.Group(),
         m = new THREE.Mesh(geo, mat),
-        b = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 7).translate(0, 3.2, 0), beam);
+        b = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 7).translate(0, 3.2, 0), k === 'gem' ? iceBeam : beam);
       m.castShadow = true;
       m.position.y = y;
       m.frustumCulled = b.frustumCulled = false;
       g.add(m, b);
       g.userData.m = m;
+      g.userData.b = b;
       stage.scene.add(g);
       return g;
     });
@@ -85,14 +104,20 @@ export const finds = {
     for (let i = this.list.length - 1; i >= 0; i--) {
       const f = this.list[i],
         z = dist - f.s;
-      if (z > 8 || f.done) {
+      /* what he picks up shrinks into his hand, and its light closes */
+      const k = f.done ? (t - f.at) / 0.24 : 0,
+        { m, b } = f.o.userData;
+      m.scale.setScalar(Math.max(0.001, 1 - k * k));
+      b.scale.set(Math.max(0.001, 1 - k), 1, 1);
+      if (z > 8 || k >= 1) {
         give(f.o);
         this.list.splice(i, 1);
         continue;
       }
       f.o.visible = z > -170;
       f.o.position.set(f.x, 0, z);
-      if (f.k === 'key') {
+      if (k) f.o.position.lerp(_to.set(p.x, p.y, 0), Math.min(1, k));
+      if (f.k === 'key' || f.k === 'gem') {
         f.o.userData.m.rotation.y = t * 2.4;
         f.o.userData.m.position.y = 1.15 + Math.sin(t * 2.6) * 0.1;
       }
@@ -111,8 +136,10 @@ export const finds = {
         continue;
       }
       f.done = true;
-      stage.fx.burst(f.x, 1, 0, 24, 0xffd27a, 4, 0.1, 1, -2);
+      f.at = U.uTime.value;
+      stage.fx.burst(f.x, 1, 0, 24, f.k === 'gem' ? 0xa8ecff : 0xffd27a, 4, 0.1, 1, -2);
       if (f.k === 'key') hoard.key();
+      else if (f.k === 'gem') hoard.gem();
       else hoard.open(f.k === 'iron');
     }
   }

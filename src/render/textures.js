@@ -25,10 +25,11 @@ export const TEX_JOBS = [
   ['litter', 512, 3.4],
   ['snow', 512, 2.4],
   ['granite', 512, 4],
-  ['strata', 256, 3],
-  ['bark', 256, 3.2],
+  ['strata', 512, 3],
+  ['bark', 512, 3.2],
   ['grit', 512, 3],
   ['weave', 256, 2.2],
+  ['fur', 256, 2.4],
   ['leather', 256, 1.6]
 ];
 const GROUND = 11; // the first of these lie underfoot and get a finer version on computers
@@ -48,7 +49,19 @@ function put(name, size, data) {
       if (i === 0) q.colorSpace = THREE.SRGBColorSpace;
       return q;
     });
-  if (!old) TEX[name] = { map: t[0], normal: t[1], orm: t[2] };
+  if (old) return;
+  const mean = new THREE.Color(0, 0, 0),
+    c = new THREE.Color(),
+    d = data[0];
+  let n = 0;
+  for (let i = 0; i < d.length; i += 4 * 37, n++) {
+    c.setRGB(d[i] / 255, d[i + 1] / 255, d[i + 2] / 255, THREE.SRGBColorSpace);
+    mean.r += c.r;
+    mean.g += c.g;
+    mean.b += c.b;
+  }
+  mean.multiplyScalar(1 / n);
+  TEX[name] = { map: t[0], normal: t[1], orm: t[2], mean };
 }
 /* a few workers share the list; whatever they can not do, the page does itself */
 const cores = navigator.hardwareConcurrency || 2;
@@ -546,10 +559,10 @@ export function silhouette(kind, layer) {
   return t;
 }
 export function cloakTexture(k) {
-  const c = canvasOf(256, 512),
+  const c = canvasOf(512, 1024),
     g = c.getContext('2d'),
     r = seeded(11);
-  g.scale(2, 2);
+  g.scale(4, 4);
   g.fillStyle = k.base;
   g.fillRect(0, 0, 128, 256);
   g.fillStyle = k.band;
@@ -746,10 +759,12 @@ export function cloakTexture(k) {
   g.globalCompositeOperation = 'destination-out';
   for (let i = 0; i < 22; i++) g.fillRect(i * 5.9 + 3.6, 250 - (i % 2), 2.3, 8);
   g.globalCompositeOperation = 'source-over';
-  g.globalAlpha = 0.1;
-  for (let i = 0; i < 1400; i++) {
+  /* threads, a little uneven in dye */
+  g.globalAlpha = 0.09;
+  for (let i = 0; i < 5200; i++) {
     g.fillStyle = r() > 0.5 ? '#000' : '#fff';
-    g.fillRect(r() * 128, r() * 256, 1, 4);
+    if (i & 1) g.fillRect(r() * 128, r() * 250, 0.5, 3 + r() * 5);
+    else g.fillRect(r() * 128, r() * 250, 2 + r() * 6, 0.5);
   }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;

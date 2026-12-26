@@ -646,24 +646,6 @@ export const BANK = {
       Synth.grains(a, r, 0, 0.85, 60, 500, 2400, 0.4, 0.01);
     }
   ],
-  hawk: [
-    3,
-    0.75,
-    0.5,
-    0.3,
-    (a, r) => {
-      /* a falling scream, torn at the edges */
-      let ph = 0;
-      const n = (0.6 * r) | 0;
-      for (let i = 0; i < n; i++) {
-        const u = i / n,
-          f = 2900 - 1100 * u + Math.sin(u * 190) * 130 * (1 - u);
-        ph += (6.283 * f) / r;
-        a[i] += (Math.sin(ph) + 0.5 * Math.sin(ph * 2) + (Math.random() - 0.5) * 0.7) * Math.min(1, u * 22) * Math.pow(1 - u, 1.2) * 0.5;
-      }
-      Synth.air(a, r, 0.15, 0.55, 500, 1900, 1.2, 0.8, 1.3);
-    }
-  ],
   /* stone dragged over stone */
   press: [
     2,
@@ -775,16 +757,6 @@ export const BANK = {
       Synth.air(a, r, 0, 1.05, 500, 1500, 0.7, 1, 1.2);
       Synth.air(a, r, 0.2, 0.85, 3800, 2100, 0.8, 0.5);
       Synth.grains(a, r, 0, 1, 80, 1500, 5200, 0.35, 0.006);
-    }
-  ],
-  crab: [
-    3,
-    0.3,
-    0.5,
-    0.05,
-    (a, r) => {
-      for (let i = 0; i < 6; i++) Synth.modes(a, r, i * 0.045 + rand(0.012), stone(rand(1500, 2900), 0.008), 0.6);
-      Synth.grains(a, r, 0, 0.28, 24, 1800, 5200, 0.5, 0.004);
     }
   ],
   roll: [

@@ -1,11 +1,12 @@
 import * as THREE from 'three';
+import { TOUCH } from '../core/device.js';
 import { BAND, BIOME_LEN } from '../core/constants.js';
-import { lerp, smooth } from '../core/helpers.js';
+import { clamp, lerp, smooth } from '../core/helpers.js';
 import { BIOMES, biomeAt } from '../data/biomes.js';
 import { G } from '../game/state.js';
 import { AIR, BEND_GLSL, CINE_GLSL, TERRAIN_GLSL, THREE_PROJECT, WATER_GLSL } from '../render/shaders.js';
 import { U, stage } from '../render/stage.js';
-import { TEX, noiseTexture } from '../render/textures.js';
+import { TEX, fbm, noiseTexture } from '../render/textures.js';
 import { river } from './rivers.js';
 import { ROWS } from './scenery.js';
 
@@ -72,6 +73,17 @@ export function terrainAt(x, s) {
   const [a, b, t] = zoneAt(s);
   return river.carve(x, s, t > 0 ? lerp(groundAt(a, x, s), groundAt(b, x, s), t) : groundAt(a, x, s));
 }
+/* the same picture of damp hollows the ground shader reads, so that a foot knows when it lands in water */
+export function puddle(x, s) {
+  if (U.uWet.value < 0.3) return 0;
+  const f = (v) => v - Math.floor(v),
+    sharp = (n) => clamp((n - 0.5) * 2.1 + 0.5, 0, 1),
+    u = x / 8,
+    v = s / 8,
+    big = sharp(fbm(f(u * 0.0625), f(-v * 0.0625), 4, 5, 201));
+  if (big < 0.45) return 0;
+  return smooth((sharp(fbm(f(u * 0.31 + 0.37), f(-(v * 0.31 + 0.37)), 5, 5, 211)) - 0.665) / 0.035) * smooth((big - 0.42) / 0.18);
+}
 export let groundMesh,
   groundMats = [],
   silMeshes = [],
@@ -91,6 +103,7 @@ export function setGround(slot, b) {
       m.normalMap = t.normal;
       m.roughnessMap = t.orm;
     }
+  U['uMean' + slot].value.copy(t.mean);
   U['uK' + slot].value.set(...s.k);
   U['uO' + slot].value.set(...s.o);
   U['uM' + slot].value.set(...(s.m || [0, 30, 80, 0.012]));
@@ -102,6 +115,7 @@ export function setGround(slot, b) {
   (B ? U.uPathB : U.uPath).value.set(s.path).multiplyScalar(s.lit || 1);
   (B ? U.uStrCB : U.uStrC).value.set(s.strata);
   (B ? U.uDustB : U.uDustC).value.set(s.dust);
+  (B ? U.uVergeB : U.uVerge).value.set(s.verge || 0xffffff);
   (B ? U.uRipB : U.uRip).value.set(...s.rip);
 }
 export function buildGround() {
@@ -141,7 +155,7 @@ export function buildGround() {
     const blend = i & 1,
       holes = i > 1;
     const gm = new THREE.MeshStandardMaterial({ map: t.map, normalMap: t.normal, roughnessMap: t.orm, roughness: 1, metalness: 0 });
-    gm.defines = Object.assign(gm.defines || {}, { DETAIL: 2 }, blend ? { BLEND: 1 } : {}, holes ? { HOLES: 1 } : {});
+    gm.defines = Object.assign(gm.defines || {}, TOUCH ? {} : { FINE: 1 }, blend ? { BLEND: 1 } : {}, holes ? { HOLES: 1 } : {});
     gm.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, U);
       s.vertexShader = s.vertexShader
@@ -168,7 +182,7 @@ export function buildGround() {
         .replace(
           '#include <common>',
           `#include <common>
-      uniform float uCalm; uniform sampler2D uMapB,uNrmB,uOrmB; uniform vec3 uPathB,uStrCB,uDustB; uniform vec2 uRipB; uniform float uTime,uIce,uLavaA,uLavaB,uWatA,uWatB,uSnowA,uSnowB,uDirtA,uDirtB; uniform vec3 uGlowA,uGlowB,uPath,uStrC; uniform sampler2D uNoise,uStrata,uGrit,uGritN; uniform float uWet,uWind,uDet; uniform vec2 uRip; uniform vec3 uDustC; varying vec2 vG; varying vec2 vT; varying float vSl,vBm; ${CINE_GLSL}${WATER_GLSL}
+      uniform float uCalm; uniform sampler2D uMapB,uNrmB,uOrmB; uniform vec3 uPathB,uStrCB,uDustB; uniform vec2 uRipB; uniform float uTime,uIce,uLavaA,uLavaB,uWatA,uWatB,uSnowA,uSnowB,uDirtA,uDirtB; uniform vec3 uGlowA,uGlowB,uPath,uStrC,uVerge,uVergeB; uniform sampler2D uNoise,uStrata,uGrit,uGritN; uniform float uWet,uWind,uDet; uniform vec2 uRip; uniform vec3 uDustC,uSplash,uMeanA,uMeanB; varying vec2 vG; varying vec2 vT; varying float vSl,vBm; ${CINE_GLSL}${WATER_GLSL}
 #ifdef HOLES
 uniform vec4 uPits[4];
 #endif
@@ -188,33 +202,43 @@ uniform vec4 uPits[4];
         { float rag=(texture2D(uGrit,vG*0.5).g-0.5)*0.35; for(int i=0;i<4;i++){ vec4 q=uPits[i]; float ds=abs(mod(vG.y*8.0-q.x+256.0,512.0)-256.0); if(ds<q.y+rag*0.6&&abs(vT.x-q.z)<q.w+rag) discard; } }
         #endif
         vec3 nz=texture2D(uNoise,vG*0.0625).rgb;
+        vec2 gu=vG;
+        float reach=uDet*smoothstep(28.0,12.0,length(vViewPosition));
         #ifdef BLEND
         /* the new land arrives in patches that grow and join up, not as a line */
         float mx=vBm; if(mx>0.0&&mx<1.0){ float pn=texture2D(uNoise,vG*0.21).r*0.6+nz.g*0.4; mx=smoothstep(-0.14,0.14,mx*1.28-0.14-pn); }
         #endif
-        vec3 orm=MIX2(texture2D(roughnessMap,vG).rgb,texture2D(uOrmB,vG).rgb);
-        vec3 gc=MIX2(texture2D(map,vG).rgb,texture2D(uMapB,vG).rgb);
+        vec3 orm=MIX2(texture2D(roughnessMap,gu).rgb,texture2D(uOrmB,gu).rgb);
+        vec3 gc=MIX2(texture2D(map,gu).rgb,texture2D(uMapB,gu).rgb);
         vec3 pathC=MIX2(uPath,uPathB), strC=MIX2(uStrC,uStrCB), dustC=MIX2(uDustC,uDustB); vec2 rip=MIX2(uRip,uRipB); float lavaK=MIX2(uLavaA,uLavaB), watK=MIX2(uWatA,uWatB);
         float mac=MIX2(texture2D(roughnessMap,vG*0.125).g,texture2D(uOrmB,vG*0.125).g);
         gc*=0.72+0.42*mac;
+        /* close up, the ground is painted a second time at a quarter of the size, so it stays sharp at his feet */
+        if(reach>0.003){ vec2 fu=gu.yx*3.7+0.31, fx=dFdx(vG).yx*3.7, fy=dFdy(vG).yx*3.7;
+          vec3 fine=MIX2(textureGrad(map,fu,fx,fy).rgb/uMeanA,textureGrad(uMapB,fu,fx,fy).rgb/uMeanB);
+          fine=(fine-1.0)*1.35+1.0; gc*=mix(vec3(1.0),clamp(fine,0.3,2.1),reach*0.8); }
         /* steep faces show bedded rock instead of ground cover */
         float cliff=smoothstep(0.86,0.6,vSl+(nz.b-0.5)*0.22);
         vec2 sx=dFdx(vG), sy=dFdy(vG); vec2 su=vec2(vG.y*1.0+vG.x*0.3,vT.y*0.11), sux=dFdx(su), suy=dFdy(su); if(cliff>0.004){ vec3 st=textureGrad(uStrata,su,sux,suy).rgb; gc=mix(gc,st*strC*1.25,cliff*0.85); }
-        float near=smoothstep(60.0,8.0,length(vViewPosition)), rp=0.0, rq=0.0, gh=0.5; vec2 rn=vec2(0.0);
-        #if DETAIL > 0
+        float near=uDet*smoothstep(60.0,8.0,length(vViewPosition)), rp=0.0, rq=0.0, gh=0.5; vec2 rn=vec2(0.0);
+        if(uDet>0.01){
           /* three grain scales so the land holds up from the horizon to the runner's feet */
-          float g1=0.5; if(near>0.003) g1=textureGrad(uGrit,vG*1.75,sx*1.75,sy*1.75).g; gh=mix(0.5,g1,near); gc*=0.42+1.16*gh;
-          #if DETAIL > 1
+          float g1=0.5; if(near>0.003) g1=textureGrad(uGrit,gu*1.75,sx*1.75,sy*1.75).g; gh=mix(0.5,g1,near); gc*=mix(1.0,0.42+1.16*gh,uDet);
+          #ifdef FINE
           float g2=texture2D(uGrit,vec2(vG.y,-vG.x)*0.875+0.21).g, g3=texture2D(uGrit,vG*0.25+0.4).g; gc*=(0.55+0.9*g2)*(0.7+0.6*g3);
+          /* sand grains, needles, frost: the scale of a shoe, only where a shoe could be seen */
+          if(reach>0.003){ float g4=textureGrad(uGrit,gu.yx*5.3+0.13,sx.yx*5.3,sy.yx*5.3).g; gc*=mix(1.0,0.4+1.2*g4,reach*0.8); gh=mix(gh,g4,reach*0.35); }
+          /* no field is one colour: warmer here, cooler there, bleached on the high spots */
+          gc*=mix(vec3(1.09,1.0,0.88),vec3(0.9,1.0,1.1),smoothstep(0.3,0.7,nz.g))*mix(0.86,1.12,smoothstep(0.25,0.75,nz.b));
           #endif
           /* wind-combed ripples and drifts on the open ground */
           float off=smoothstep(4.2,6.5,abs(vT.x)+(nz.g-0.5)*2.5)*(1.0-cliff); float ph=(vG.y*8.0*0.55+vT.x*0.85+(nz.r-0.5)*13.0+(nz.b-0.5)*5.0)*2.6; float cr=0.5+0.5*sin(ph); cr*=cr;
           rp=off*rip.x*near; gc*=1.0+(cr-0.42)*rip.y*2.0*rp; rq=cos(ph)*rp*rip.y; rn=vec2(0.85,1.0)*rq;
           /* loose dust gathers along the edges of the path and in the hollows */
-          float dr=smoothstep(0.45,0.75,nz.b+(1.0-gh)*0.25)*smoothstep(2.2,4.6,abs(vT.x))*(1.0-smoothstep(5.0,8.0,abs(vT.x))); gc=mix(gc,dustC*(0.55+0.5*gh),dr*0.55);
+          float dr=smoothstep(0.45,0.75,nz.b+(1.0-gh)*0.25)*smoothstep(2.2,4.6,abs(vT.x))*(1.0-smoothstep(5.0,8.0,abs(vT.x))); gc=mix(gc,dustC*(0.55+0.5*gh),dr*0.55*uDet);
           /* gravel patches */
           float gv=smoothstep(0.62,0.74,nz.g)*(1.0-cliff)*smoothstep(1.0,3.6,abs(vT.x)); gc=mix(gc,strC*(0.35+1.1*g1),gv*0.6*near);
-        #endif
+        }
         float ax=abs(vT.x)+(mac-0.6)*1.1+(nz.b-0.5)*1.3, pm=1.0-smoothstep(3.75,4.5,ax);
         /* snow lies on the heights, wherever it is not too steep to hold */
         float sl=MIX2(uSnowA,uSnowB), sno=(1.0-pm*0.55)*smoothstep(sl-5.0,sl+5.0,vT.y+(nz.g-0.5)*16.0+(nz.b-0.5)*7.0)*smoothstep(0.42,0.72,vSl+(nz.r-0.5)*0.3); gc=mix(gc,vec3(0.86,0.92,1.0)*(0.8+0.25*gh),sno);
@@ -222,11 +246,13 @@ uniform vec4 uPits[4];
         float cs=smoothstep(0.38,0.66,texture2D(uNoise,vG*0.03125+vec2(uTime*0.004,uTime*0.009)).g); gc*=mix(0.55,1.08,cs);
         float worn=0.5+0.5*cos(vT.x*2.5133);
         float dk=MIX2(uDirtA,uDirtB)*pm; gc=mix(gc,vec3(dot(gc,vec3(0.3,0.5,0.2)))*0.8+0.07*(0.6+0.8*gh),dk);
-        gc*=mix(vec3(1.0),pathC*(0.86+0.2*worn),pm);
+        gc*=mix(MIX2(uVerge,uVergeB),pathC*(0.86+0.2*worn),pm);
         gc*=1.0-0.2*smoothstep(0.3,0.0,abs(abs(vT.x)-1.25+(nz.g-0.5)*0.3))*pm;
         gc*=1.0-0.3*smoothstep(0.7,0.0,abs(ax-4.1));
+        /* damp ground, and in its hollows standing water */
         float wet=uWet*smoothstep(0.5,0.68,nz.r)*smoothstep(0.93,0.985,vSl)*mix(1.0,0.75,pm);
-        gc*=1.0-0.55*wet; diffuseColor.rgb*=gc;`
+        float pool=smoothstep(0.665,0.7,texture2D(uNoise,vG*0.31+0.37).g+(0.5-gh)*0.08)*smoothstep(0.42,0.6,nz.r)*smoothstep(0.2,0.5,uWet)*smoothstep(0.95,0.99,vSl);
+        gc*=1.0-0.55*wet; gc*=1.0-0.35*pool; wet=max(wet,pool*0.96); diffuseColor.rgb*=gc;`
         )
         .replace(
           '#include <roughnessmap_fragment>',
@@ -234,7 +260,7 @@ uniform vec4 uPits[4];
         )
         .replace(
           '#include <normal_fragment_maps>',
-          'vec3 mapN=MIX2(texture2D(normalMap,vG).xyz,texture2D(uNrmB,vG).xyz)*2.0-1.0; float nd=smoothstep(26.0,5.0,length(vViewPosition)); \n#if DETAIL > 0\nif(near>0.003) mapN.xy+=(textureGrad(uGritN,vG*1.75,sx*1.75,sy*1.75).xy*2.0-1.0)*1.15*max(nd,near*0.5); mapN.xy+=rn*1.5;\n#endif\nmapN.xy*=mix(1.0,0.65,pm)*(1.0-0.93*wet); mapN.xy+=wet*0.05*vec2(sin(vG.y*90.0+uTime*3.0+nz.g*9.0),sin(vG.x*80.0-uTime*2.4+nz.b*8.0))*uWind; normal=normalize(tbn*mapN);'
+          'vec3 mapN=MIX2(texture2D(normalMap,gu).xyz,texture2D(uNrmB,gu).xyz)*2.0-1.0; float nd=smoothstep(26.0,5.0,length(vViewPosition)); \nif(near>0.003) mapN.xy+=(textureGrad(uGritN,gu*1.75,sx*1.75,sy*1.75).xy*2.0-1.0)*1.15*max(nd,near*0.5); mapN.xy+=rn*1.5;\nif(reach>0.003){ vec2 fu=gu.yx*3.7+0.31, fx=sx.yx*3.7, fy=sy.yx*3.7; mapN.xy+=(MIX2(textureGrad(normalMap,fu,fx,fy).yx,textureGrad(uNrmB,fu,fx,fy).yx)*2.0-1.0)*1.3*reach;\n#ifdef FINE\n mapN.xy+=(textureGrad(uGritN,gu.yx*5.3+0.13,sx.yx*5.3,sy.yx*5.3).yx*2.0-1.0)*1.1*reach;\n#endif\n}\nmapN.xy*=mix(1.0,0.72,pm)*(1.0-0.95*wet);\n{ /* rings spreading from his last splash */\n  vec2 sd=vec2(vT.x-uSplash.x,mod(vG.y*8.0-uSplash.y+256.0,512.0)-256.0); float sr=length(sd); mapN.xy+=pool*sd/max(sr,0.05)*sin(sr*17.0-uSplash.z*15.0)*exp(-sr*0.9-uSplash.z*2.0)*step(sr,uSplash.z*3.2+0.3)*0.4; } mapN.xy+=wet*0.05*vec2(sin(vG.y*90.0+uTime*3.0+nz.g*9.0),sin(vG.x*80.0-uTime*2.4+nz.b*8.0))*uWind; normal=normalize(tbn*mapN);'
         )
         .replace(
           '#include <emissivemap_fragment>',
@@ -245,7 +271,9 @@ uniform vec4 uPits[4];
         if(lv>0.0){ float fl=texture2D(roughnessMap,vG*0.6875+vec2(uTime*0.02,uTime*0.05)).g; vec3 lc=mix(vec3(0.9,0.09,0.0),vec3(2.6,0.9,0.12),smoothstep(0.72,0.95,fl)); float wt=min(watK,1.0), open=clamp(watK-1.0,0.0,1.0); if(wt>0.0){ vec2 wv=(texture2D(uNoise,vG*0.6875+vec2(uTime*0.03,-uTime*0.02)).rg+texture2D(uNoise,vG.yx*1.3125-vec2(uTime*0.025,uTime*0.03)).gb-1.0)*0.16; vec3 vd=normalize(vViewPosition), wn=normalize((viewMatrix*vec4(wv.x,1.0,wv.y,0.0)).xyz); vec3 wr=inverseTransformDirection(reflect(-vd,wn),viewMatrix); wr.y=abs(wr.y); float wf=0.05+0.95*pow(1.0-saturate(dot(wn,vd)),4.0); vec3 wc=mix(vec3(0.02,0.11,0.10),vec3(0.10,0.24,0.16),smoothstep(-1.5,-0.9,vT.y))+mirror(-vViewPosition,reflect(-vd,wn))*wf; if(open>0.0){ float n1=texture2D(uNoise,vG*0.42+vec2(uTime*0.012,-uTime*0.021)).r, n2=texture2D(uNoise,vG.yx*1.05-vec2(uTime*0.03,uTime*0.018)).g, n3=texture2D(uNoise,vG*2.3+vec2(-uTime*0.05,uTime*0.06)).b; float shal=smoothstep(-4.2,-1.3,vT.y); vec3 sc=mix(vec3(0.004,0.075,0.16),vec3(0.03,0.40,0.42),clamp(shal*0.95+(n1-0.5)*0.35,0.0,1.0))+mix(envSky(wr),uTopC*1.1,0.65)*(0.03+0.42*wf); float lap=0.5+0.5*sin(uTime*1.4+vT.y*9.0+n2*7.0); float foam=smoothstep(-1.75-0.35*lap,-1.25,vT.y)*smoothstep(0.30,0.62,n3+0.25*lap)+smoothstep(0.76,0.86,n1*0.55+n2*0.45)*smoothstep(0.5,0.75,n3)*0.8*smoothstep(75.0,20.0,length(vViewPosition)); sc=mix(sc,vec3(0.86,0.97,1.0)*(0.55+0.45*uCalm),clamp(foam,0.0,1.0)); wc=mix(wc,sc,open); roughnessFactor=mix(roughnessFactor,1.0,open*lv); metalnessFactor=mix(metalnessFactor,1.0,open*lv*0.9); } lc=mix(lc,wc,wt); } totalEmissiveRadiance=mix(totalEmissiveRadiance,lc,lv); diffuseColor.rgb*=1.0-lv; }
         float fr=pow(1.0-saturate(dot(normal,normalize(vViewPosition))),4.0);
         vec3 rw=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix); rw.y=abs(rw.y);
-        float mir=max(wet,(1.0-orm.g)*(0.12+uIce*0.7)); mir*=1.0-0.85*lv*clamp(watK-1.0,0.0,1.0); totalEmissiveRadiance+=envSky(rw)*(0.04+0.96*fr)*mir*uRefK;`
+        float mir=max(wet,(1.0-orm.g)*(0.12+uIce*0.7)); mir*=1.0-0.85*lv*clamp(watK-1.0,0.0,1.0); vec3 seen=envSky(rw);
+        if(pool>0.02&&uDet>0.5) seen=mix(seen,mirror(-vViewPosition,reflect(-normalize(vViewPosition),normal)),pool);
+        totalEmissiveRadiance+=seen*(0.04+0.96*fr+0.1*pool)*mir*uRefK;`
         );
     };
     return gm;

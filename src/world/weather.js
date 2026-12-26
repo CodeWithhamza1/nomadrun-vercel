@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { bend } from './path.js';
 import { rand } from '../core/helpers.js';
-import { gfx } from '../core/quality.js';
 import { BEND_GLSL } from '../render/shaders.js';
+import { perf } from '../render/performance.js';
 import { U, stage } from '../render/stage.js';
 import { look } from './look.js';
 import { gust } from './world.js';
@@ -121,7 +121,7 @@ export function updateCards(dt, dist) {
   for (const m of [stage.shafts, stage.mist]) {
     const d = m.userData,
       u = m.material.uniforms;
-    m.visible = gfx().shafts;
+    m.visible = perf.soft.shafts > 0.01;
     if (!m.visible) continue;
     u.uD.value = dist;
     for (let i = 0; i < d.n; i++) {
@@ -129,7 +129,7 @@ export function updateCards(dt, dist) {
       if (s < dist - 12) seedCard(m, i, s + Math.ceil((dist - 12 - s) / d.span) * d.span);
     }
     u.uC.value.copy(d.kind ? look.mist : look.shaft);
-    u.uA.value = d.kind ? look.mistA * (1 + gust * 0.8) : look.shaftA * (1 - gust * 0.5);
+    u.uA.value = (d.kind ? look.mistA * (1 + gust * 0.8) : look.shaftA * (1 - gust * 0.5)) * perf.soft.shafts;
   }
 }
 /* The pursuing storm: a churning curtain behind the runner */

@@ -4,6 +4,7 @@ export const ICON = {
     'M23 12a5 5 0 1 0 0 10a5 5 0 1 0 0-10zM15 48c0-14 3-22 8-22s8 8 8 22zM40 17a4 4 0 1 0 0 8a4 4 0 1 0 0-8zM35 48c1-12 2-19 5-19 4 0 6 8 6 19z',
   feather: 'M45 10c-16 1-27 9-28 24l-5 14 4 1 4-11c14 0 24-9 25-28zM21 36L38 18',
   gold: 'M13 34v-9a3 3 0 0 1 6 0v-9a3 3 0 0 1 6 0v-3a3 3 0 0 1 6 0v3a3 3 0 0 1 6 0v18l5-5a3 3 0 0 1 5 4L37 47H20zM45 9l2 5 5 2-5 2-2 5-2-5-5-2 5-2z',
+  dawn: 'M27 6h6v5h-6zM21 13h18l5 9H16zM18 25h6v20h-6zM36 25h6v20h-6zM30 26c5 5 5 8 5 11a5 5 0 0 1-10 0c0-3 0-6 5-11zM14 48h32v6H14z',
   tide: 'M30 9c7 9 13 15 13 24a13 13 0 0 1-26 0c0-9 6-15 13-24zM8 47c6-5 10 3 16-1s10 3 15-1 9 1 13-1v5c-5 2-8-2-13 1s-10-3-15 1-10-3-16 1z',
   ember:
     'M30 50C15 40 9 32 9 24a11 11 0 0 1 21-5 11 11 0 0 1 21 5c0 8-6 16-21 26zM30 41c5-4 7-8 5-12-2 1-3 2-3 4-2-3-2-6-1-9-5 3-9 9-6 14 1 2 3 3 5 3z',
@@ -28,7 +29,7 @@ export const POWERS = [
   { k: 'slow', name: 'Hourglass', tip: 'Time runs slow', sec: 5, col: 0x58d0ff, w: 0.9 },
   { k: 'double', name: 'Double coins', tip: 'Coins and score count twice', sec: 12, col: 0xffa51f, w: 1.1 },
   { k: 'gust', name: 'Storm breaker', tip: 'Throws the storm back', sec: 0, col: 0x8fe0c8, w: 0.9 },
-  { k: 'fire', name: 'Fire khanjar', tip: 'Daggers burn and recharge fast', sec: 9, col: 0xff6a1f, w: 0.9 },
+  { k: 'fire', name: 'Fire dagger', tip: 'Daggers burn and recharge fast', sec: 9, col: 0xff6a1f, w: 0.9 },
   { k: 'horn', name: 'Thunder horn', tip: 'Shatters the road ahead', sec: 0, col: 0xf4e7c6, w: 0.8 },
   { k: 'rush', name: 'Simurgh rush', tip: 'Fly through everything at full speed', sec: 5, col: 0xff8a3a, w: 0.55 },
   { k: 'mirage', name: 'Mirage twins', tip: 'Two twins, each takes one hit', sec: 30, col: 0x8fd8ff, w: 0.9 },
@@ -49,6 +50,7 @@ export const POWERS = [
   { k: 'chest', name: 'Caravan chest', tip: 'A surprise inside', sec: 0, col: 0xe0a060, w: 0.7 },
   /* signature powers: only their own hero ever finds these */
   { k: 'veil', name: 'Rose veil', tip: 'Pass through anything', sec: 7, col: 0xff7fa6, w: 2.6, only: 1 },
-  { k: 'drum', name: 'War drum', tip: 'Every beat breaks what is ahead', sec: 8, col: 0xe8973a, w: 2.6, only: 1 }
+  { k: 'drum', name: 'War drum', tip: 'Every beat breaks what is ahead', sec: 8, col: 0xe8973a, w: 2.6, only: 1 },
+  { k: 'dawn', name: 'Dawn lamp', tip: 'Holds the storm, ends the night, burns a jinn', sec: 9, col: 0xffb43a, w: 2.6, only: 1 }
 ];
 export const powerOf = (k) => POWERS.find((q) => q.k === k);

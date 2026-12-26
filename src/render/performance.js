@@ -1,4 +1,3 @@
-import * as THREE from 'three';
 import { $, clamp } from '../core/helpers.js';
 import { AUTO, gfx, lite } from '../core/quality.js';
 import { SAVE, persist } from '../core/save.js';
@@ -6,7 +5,7 @@ import { state } from '../game/state.js';
 import { post } from './post.js';
 import { U, stage } from './stage.js';
 import { ui } from '../ui/ui.js';
-import { groundMats, scenery } from '../world/terrain.js';
+import { scenery } from '../world/terrain.js';
 
 export const perf = {
   fps: 0,
@@ -64,7 +63,7 @@ export const perf = {
     const auto = SAVE.preset === 'auto',
       floor = 0.66;
     this.hold = 2;
-    if (post.on && post.scale > floor + 0.01) {
+    if (post.scale > floor + 0.01) {
       this.ceil = Math.max(floor, post.scale - 0.03);
       this.scaleTo(Math.max(floor, post.scale - (r > 0.35 ? 0.14 : 0.07)));
       return;
@@ -84,51 +83,67 @@ export const perf = {
       persist();
     }
   },
+  /* What the settings ask for. Nothing here makes the GPU build a shader: every choice is a number that shaders read, or
+     the size of a buffer. While he runs, whatever would be seen to change eases over in the next second (see ease). */
   apply() {
     scenery.forEach((m) => {
       if (m.customDepthMaterial) m.castShadow = !SAVE.focus;
     });
     const g = gfx(),
       L = lite(),
+      r = stage.renderer,
+      sh = stage.sun.shadow,
       dpr = Math.max(0.5, Math.min(window.devicePixelRatio || 1, 2) * g.res),
-      size = (L ? [0, 768, 1024, 1536] : [0, 1024, 1536, 2048])[g.shadows],
-      st = L ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap,
-      det = g.detail ? (L ? 1 : 2) : 0;
+      size = (L ? [0, 768, 1024, 1536] : [0, 1024, 1536, 2048])[g.shadows];
     stage.shafts.geometry.instanceCount = L ? 8 : 16;
     stage.mist.geometry.instanceCount = L ? 11 : 22;
-    if (stage.renderer.shadowMap.type !== st) {
-      stage.renderer.shadowMap.type = st;
-      stage.scene.traverse((o) => {
-        if (o.material) [].concat(o.material).forEach((m) => (m.needsUpdate = true));
-      });
-      groundMats.forEach((m) => (m.needsUpdate = true));
-    }
-    groundMats.forEach((m) => {
-      if (m.defines.DETAIL !== det) {
-        m.defines.DETAIL = det;
-        m.needsUpdate = true;
-      }
-    });
-    stage.weather.forEach(
-      (m) => (m.geometry.instanceCount = Math.floor(m.userData.n * Math.min(1, g.particles / 1.4) * (SAVE.focus ? 0.45 : 1)))
-    );
-    stage.wisps.geometry.instanceCount = Math.floor(stage.wisps.userData.n * Math.min(1, 0.3 + g.particles * 0.5));
-    if (stage.sun.castShadow !== !!size) stage.sun.castShadow = !!size;
     if (size && size !== this.shadowSize) {
       this.shadowSize = size;
-      stage.sun.shadow.mapSize.set(size, size);
-      if (stage.sun.shadow.map) {
-        stage.sun.shadow.map.dispose();
-        stage.sun.shadow.map = null;
+      sh.mapSize.set(size, size);
+      if (sh.map) {
+        sh.map.dispose();
+        sh.map = null;
       }
     }
-    U.uRefK.value = g.reflect ? 1 : 0;
-    U.uDet.value = g.detail ? 1 : 0;
-    post.on = g.bloom || g.rays || g.grade || g.blur;
-    stage.renderer.setPixelRatio(dpr);
-    stage.renderer.setSize(stage.W, stage.H, false);
+    const w = Math.floor(stage.W * dpr),
+      h = Math.floor(stage.H * dpr),
+      c = r.domElement;
+    /* giving a canvas its size wipes it, even if it is the size it had: only when needed, and followed by a picture at once */
+    const wiped = r.getPixelRatio() !== dpr || c.width !== w || c.height !== h;
+    if (wiped) {
+      r.setPixelRatio(dpr);
+      r.setSize(stage.W, stage.H, false);
+    }
+    post.size(w, h, g.aa);
+    this.soft.fresh = true;
+    if (state !== 'playing') this.ease(1);
     stage.fresh = true;
-    post.size(Math.floor(stage.W * dpr), Math.floor(stage.H * dpr), g.aa);
+    if (wiped && this.drawn) post.render();
+  },
+  /* how much of each effect is in the picture right now, from 0 to 1 */
+  soft: { bloom: 1, rays: 1, grade: 1, blur: 1, reflect: 1, shafts: 1, detail: 1, shade: 1, view: 1, thin: 1, particles: 1, fresh: true },
+  drawn: false, // the game has started: there is a picture to keep
+  ease(dt) {
+    const s = this.soft;
+    if (!s.fresh) return;
+    const g = gfx(),
+      step = dt / 1.2,
+      sh = stage.sun.shadow;
+    let done = true;
+    for (const k of ['bloom', 'rays', 'grade', 'blur', 'reflect', 'shafts', 'detail', 'shade', 'view', 'thin', 'particles']) {
+      const to = k === 'shade' ? +(g.shadows > 0) : k === 'view' || k === 'particles' ? g[k] : k === 'thin' ? g.scenery : +!!g[k];
+      s[k] = Math.abs(to - s[k]) <= step ? to : s[k] + Math.sign(to - s[k]) * step;
+      if (s[k] !== to) done = false;
+    }
+    s.fresh = !done;
+    U.uRefK.value = s.reflect;
+    U.uDet.value = s.detail;
+    sh.radius = s.shade * 3;
+    sh.autoUpdate = s.shade > 0.01;
+    stage.weather.forEach(
+      (m) => (m.geometry.instanceCount = Math.floor(m.userData.n * Math.min(1, s.particles / 1.4) * (SAVE.focus ? 0.45 : 1)))
+    );
+    stage.wisps.geometry.instanceCount = Math.floor(stage.wisps.userData.n * Math.min(1, 0.3 + s.particles * 0.5));
   }
 };
 /* Frame pacing. Phones switch their screen between 60, 90 and 120 Hz whenever they like (often on every touch).

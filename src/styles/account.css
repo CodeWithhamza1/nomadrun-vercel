@@ -15,9 +15,11 @@
   margin: 0;
 }
 .nrsw-acctbox .nrsw-acctclose {
-  position: absolute;
-  right: 18px;
-  top: 28px;
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  margin: 0 0 -44px auto;
+  background: #2a3138;
 }
 .nrsw-acctbox h2 {
   padding-right: 56px;

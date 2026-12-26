@@ -1,19 +1,19 @@
 /* What coins are for. Training is kept for good (as counters in the profile, so it follows the account);
-   tickets last one run; talismans open as missions are finished. */
+   tickets last one run; lucky charms open as missions are finished. */
 export const TRAINING = [
-  { k: 'long', name: 'Long blessing', tip: 'Power-ups last 10% longer' },
-  { k: 'often', name: 'Keen eye', tip: 'Power-ups appear 6% more often' },
-  { k: 'charge', name: 'Quick charge', tip: 'Talisman needs 8% fewer coins' },
-  { k: 'rich', name: 'Rich road', tip: 'Silver and gold coins appear 12% sooner' },
-  { k: 'grit', name: 'Hard bargain', tip: 'Continuing a run costs 10% less' }
+  { k: 'long', name: 'Longer powers', tip: 'Powers last 10% longer' },
+  { k: 'often', name: 'More powers', tip: 'Powers appear 6% more often' },
+  { k: 'charge', name: 'Faster lucky charm', tip: 'Needs 8% fewer coins to fill' },
+  { k: 'rich', name: 'Better coins', tip: 'Silver and gold coins appear 12% sooner' },
+  { k: 'grit', name: 'More diamonds', tip: 'Diamonds appear 10% more often' }
 ];
 export const TRAIN_COST = [90, 200, 400, 800, 1600];
 export const TRAIN_MAX = TRAIN_COST.length;
 
 export const TICKETS = [
-  { k: 'mirage', name: 'Mirage twins', tip: 'Start with two twins. Each takes one hit for you', cost: 60 },
-  { k: 'start', name: 'Head start', tip: 'Set off on a Simurgh rush', cost: 45 },
-  { k: 'pact', name: 'Storm pact', tip: 'Run 20% faster for double score', cost: 110 }
+  { k: 'mirage', name: 'Two helpers', tip: 'Each one takes a hit for you', cost: 60 },
+  { k: 'start', name: 'Head start', tip: 'Fly through the first stretch', cost: 45 },
+  { k: 'pact', name: 'Double score', tip: 'You run 20% faster and score twice as much', cost: 110 }
 ];
 
 /* need = finished missions */

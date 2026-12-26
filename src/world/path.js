@@ -33,7 +33,7 @@ vec4 bendView(vec4 mv){
 }`;
 
 /* heading and grade: the slope of the trail under the runner, for the sky, the far hills and the camera */
-export const trail = { heading: 0, grade: 0, kx: 1, ky: 1 };
+export const trail = { heading: 0, grade: 0, curve: 0, kx: 1, ky: 1 };
 
 export function updatePath(dt, dist, speed, wild) {
   const calm = REDUCED ? 0.3 : 0.55 + 0.45 * clamp(SAVE.shakeAmt, 0, 1);
@@ -41,7 +41,7 @@ export function updatePath(dt, dist, speed, wild) {
   const crest = 8.8 / Math.pow(2.4 * Math.max(12, speed), 2);
   trail.kx = damp(trail.kx, calm * wild * clamp(1.1 - (speed - 14) / 54, 0.4, 1), 0.5, dt);
   trail.ky = damp(trail.ky, calm * wild * Math.min(1, crest / 0.0031), 0.5, dt);
-  trail.heading = trail.grade = 0;
+  trail.heading = trail.grade = trail.curve = 0;
   for (let i = 0; i < 3; i++) {
     const a = (dist * W[i] + PX[i]) % 6.28318,
       b = (dist * W[i] + PY[i]) % 6.28318,
@@ -53,6 +53,7 @@ export function updatePath(dt, dist, speed, wild) {
     bend.uBendYC.value.setComponent(i, ay * Math.cos(b));
     trail.heading += ax * W[i] * Math.cos(a);
     trail.grade += ay * W[i] * Math.cos(b);
+    trail.curve -= ax * W[i] * W[i] * Math.sin(a);
   }
 }
 /* the same shift on the CPU, for the camera and for things that are not drawn through the shader above */

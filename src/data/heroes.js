@@ -20,7 +20,7 @@ export const HEROES = [
     kit: 'falconer',
     role: 'Falconer',
     cost: 400,
-    power: 'Falcon: fetches coins and motes from the next lane',
+    power: 'Falcon: fetches coins and orbs from the next lane',
     fit: [0x1f7f78, 0xf0e2c4, 0x3f5a58, 0xc9472f],
     skin: 0xb77a55,
     head: 'scarf',
@@ -33,7 +33,7 @@ export const HEROES = [
     kit: 'blades',
     role: 'Bladesman',
     cost: 700,
-    power: 'Twin khanjar: double dagger damage, faster recharge',
+    power: 'Two daggers: double dagger damage, faster recharge',
     fit: [0x7a1f2b, 0x23232c, 0x2c2a34, 0xb9b9c4],
     skin: 0x85522f,
     head: 'turban',
@@ -101,7 +101,7 @@ export const HEROES = [
     beard: 1,
     role: 'Storm rider',
     cost: 1300,
-    power: 'Storm Dash lasts longer, returns twice as fast and pays coins. Finds the War drum',
+    power: 'Dash lasts longer, returns twice as fast and pays coins. Finds the War drum',
     fit: [0x1f3b57, 0xd8a23a, 0x2b2f38, 0xb5452a],
     skin: 0x8f5c3a,
     head: 'turban',
@@ -109,6 +109,19 @@ export const HEROES = [
     coolMul: 0.5,
     loot: 1,
     own: 'drum'
+  },
+  {
+    name: 'Mojtaba',
+    kit: 'lamp',
+    beard: 1,
+    role: 'Lampbearer',
+    cost: 1400,
+    power: 'One more power slot, and a power in it at the start of every run. Finds the Dawn lamp',
+    fit: [0x1f5040, 0xf0e6cf, 0x2c2a26, 0xd69a34],
+    skin: 0x9c6a48,
+    head: 'turban',
+    pocket: 1,
+    own: 'dawn'
   }
 ];
 export const OUTFITS = [

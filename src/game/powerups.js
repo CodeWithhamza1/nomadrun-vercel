@@ -7,6 +7,7 @@ import { hero } from '../data/heroes.js';
 import { baseSpeed } from '../data/levels.js';
 import { powerOf } from '../data/powers.js';
 import { PAY, REVIVE } from '../data/economy.js';
+import { events } from './events.js';
 import { gearFx } from './gear-effects.js';
 import { hoard } from './hoard.js';
 import { satchel } from './satchel.js';
@@ -15,6 +16,7 @@ import { blade } from './khanjar.js';
 import { give, shatter } from './obstacles.js';
 import { quests } from './quests.js';
 import { charm } from './charm.js';
+import { director } from './director.js';
 import { G, go, p, state } from './state.js';
 import { found } from './shards.js';
 import { track } from './track.js';
@@ -45,7 +47,7 @@ export const coins = {
 export const revive = {
   price(n) {
     if (!n && hoard.opened(3)) return 0;
-    return Math.round((REVIVE[Math.min(n, REVIVE.length - 1)] * (1 - 0.1 * train('grit'))) / 5) * 5;
+    return REVIVE[Math.min(n, REVIVE.length - 1)];
   },
   get cost() {
     return this.price(G.revives || 0);
@@ -54,8 +56,9 @@ export const revive = {
     return this.price((G.revives || 0) + 1);
   },
   use() {
-    if (state !== 'gameover' || G.dead < 0.6 || !coins.spend(this.cost)) return false;
+    if (state !== 'gameover' || G.dead < 0.6 || !hoard.pay(this.cost)) return false;
     G.revives++;
+    director.breath(0.2);
     profile.add('continues');
     quests.mark('continue');
     /* a clean stretch to land on, a head start on the storm, and a few safe seconds */
@@ -167,6 +170,12 @@ export const powers = {
     }
     if (k === 'mirage') p.twins = 2;
     if (k === 'cedar') p.shield = 2;
+    if (k === 'dawn') {
+      p.haze = p.chill = 0;
+      this.dawnGap = G.gap;
+      if (['night', 'rain', 'dust'].includes(events.k)) events.end();
+      audio.play('horn', 0, { vol: 0.35, rate: 1.7 });
+    }
     if (k === 'tide') p.mire = 0;
     if (k === 'feather') this.leaf = false;
     if (k === 'chest') this.open();
@@ -261,7 +270,7 @@ export const powers = {
       say('Chest  +' + 200 * G.level + ' score');
     } else if (r < 0.78) {
       charm.add(charm.need);
-      say('Chest  talisman charged');
+      say('Chest  lucky charm charged');
     } else if (r < 0.9) {
       G.gap = 100;
       G.stamina = 100;
@@ -295,6 +304,31 @@ export const powers = {
           -1,
           1,
           0.2
+        );
+    }
+    /* the dawn lamp: the storm keeps its distance, and no jinn can bear the light */
+    if (this.on('dawn')) {
+      G.gap = this.dawnGap = Math.min(100, Math.max(G.gap, this.dawnGap + dt * 2.5));
+      p.haze = 0;
+      if (blade.fighting() && (this.burnT = (this.burnT || 0) - dt) <= 0) {
+        this.burnT = 1.1;
+        warden.struck({ x: warden.pos.x, y: 1.8, z: warden.pos.z }, 1);
+        stage.fx.burst(warden.pos.x, 2, warden.pos.z, 14, 0xffd27a, 4, 0.14, 0.7, 1);
+      }
+      if (Math.random() < dt * 14)
+        stage.fx.add(
+          p.x + rand(-1.4, 1.4),
+          p.y + rand(0.6, 2.6),
+          rand(-2, 0.4),
+          rand(-0.3, 0.3),
+          rand(0.2, 0.9),
+          5,
+          0.05,
+          0.8,
+          0xffd68a,
+          0,
+          0.9,
+          0.4
         );
     }
     /* golden touch: whatever stands in the way becomes a handful of coins just before it matters */

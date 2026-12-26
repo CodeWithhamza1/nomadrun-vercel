@@ -6,26 +6,52 @@ import { SAVE } from '../core/save.js';
 import { SKINS } from '../data/cloaks.js';
 import { HEROES, OUTFITS } from '../data/heroes.js';
 import { Cloth, _p } from './cloth.js';
+import {
+  hairShape,
+  beardShape,
+  below,
+  bootFoot,
+  bootLeg,
+  headShape,
+  cowl,
+  sleeve,
+  soften,
+  sole,
+  trouser,
+  trunk,
+  turban
+} from './figure.js';
+import { Hang, ankle, hips, reach } from './gait.js';
 import { blade } from './khanjar.js';
-import { G } from './state.js';
+import { events } from './events.js';
+import { G, p, state } from './state.js';
 import { lathe } from '../render/geometry.js';
 import { U, _white, stage } from '../render/stage.js';
 import { TEX, brocadeTexture, canvasOf, cloakTexture } from '../render/textures.js';
+import { biome, look } from '../world/look.js';
+import { trail } from '../world/path.js';
+import { river } from '../world/rivers.js';
 import { gust } from '../world/world.js';
 
+const _foot = [0, 0, 0],
+  _leg = [0, 0];
 /* textured material with a biome-coloured rim so the runner always separates from the background */
 export function charMat(tex, color, o = {}) {
   const t = TEX[tex],
     m = new THREE.MeshStandardMaterial(
       Object.assign({ map: t ? t.map : null, normalMap: t ? t.normal : null, roughnessMap: t ? t.orm : null, color, roughness: 1 }, o)
     );
+  if (tex === 'weave') {
+    m.normalScale.set(0.6, 0.6);
+    m.userData.cloth = true;
+  }
   m.onBeforeCompile = (s) => {
     s.uniforms.uRim = U.uRim;
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform vec3 uRim;')
       .replace(
         '#include <emissivemap_fragment>',
-        '#include <emissivemap_fragment>\nfloat rf=pow(1.0-saturate(abs(dot(normal,normalize(vViewPosition)))),2.6); totalEmissiveRadiance+=uRim*rf*0.5;'
+        '#include <emissivemap_fragment>\nif(!gl_FrontFacing) diffuseColor.rgb*=vec3(0.42,0.4,0.44);\nfloat rf=pow(1.0-saturate(abs(dot(normal,normalize(vViewPosition)))),2.6); totalEmissiveRadiance+=uRim*rf*0.5;'
       );
   };
   m.customProgramCacheKey = () => 'char';
@@ -137,24 +163,11 @@ export class Nomad {
     );
     this.hemTrim.scale.z = 0.84;
     bro.side = THREE.DoubleSide;
-    add(
-      this.torso,
-      turned(
-        [
-          [0.165, 0],
-          [0.172, 0.1],
-          [0.2, 0.25],
-          [0.222, 0.38],
-          [0.215, 0.46],
-          [0.15, 0.53],
-          [0.085, 0.57],
-          [0.075, 0.62]
-        ],
-        2.4,
-        1.6
-      ),
-      cloth
-    ).scale.z = 0.72;
+    {
+      const g = trunk();
+      g.userData.metric = true;
+      add(this.torso, g, cloth);
+    }
     for (let i = 0; i < 3; i++) {
       const r = add(this.torso, ring(0.18, 0.034), sash, 0, 0.03 + i * 0.042, 0);
       r.rotation.set(Math.PI / 2 + (i - 1) * 0.1, (i - 1) * 0.08, 0);
@@ -224,6 +237,7 @@ export class Nomad {
     add(sat, uvk(new THREE.BoxGeometry(0.135, 0.13, 0.325), 0.8, 0.4), dark, 0.004, 0.07, 0);
     add(sat, new THREE.BoxGeometry(0.02, 0.06, 0.06), brass, 0.075, 0.0, 0);
     this.sat = sat;
+    sat.scale.set(0.86, 0.82, 0.8);
     const gourd = add(
       this.torso,
       turned(
@@ -250,18 +264,16 @@ export class Nomad {
     add(sat, uvk(new THREE.BoxGeometry(0.018, 0.2, 0.035), 0.3, 0.8), dark, 0.066, 0.02, -0.09);
     for (const k of [-1, 1]) add(sat, new THREE.BoxGeometry(0.024, 0.026, 0.042), brass, 0.07, -0.04, k * 0.09);
     /* head: turban coils, veil, goggles */
-    this.head = grp(this.torso, 0, 0.62, 0);
+    this.head = grp(this.torso, 0, 0.605, -0.004);
+    this.head.scale.setScalar(0.84);
     const TB = grp(this.head, 0, 0, 0),
       VL = grp(this.head, 0, 0, 0),
       GG = grp(this.head, 0, 0, 0);
     this.hg = { turban: TB, veil: VL, goggles: GG };
-    add(this.head, ball(0.142, 18, 14), skin, 0, 0.115, -0.02).scale.set(0.95, 1.12, 1.02);
-    add(this.head, new THREE.ConeGeometry(0.026, 0.06, 7), skin, 0, 0.095, -0.165).rotation.x = -0.5;
-    add(TB, uvk(new THREE.SphereGeometry(0.168, 18, 10, 0, 6.3, 0, 1.6), 3, 1.4), wrap, 0, 0.185, 0.012);
-    for (let i = 0; i < 4; i++) {
-      const r = add(TB, ring(0.146 - i * 0.012, 0.044), i % 2 ? wrap : cloth, 0, 0.172 + i * 0.03, 0.006);
-      r.rotation.set(Math.PI / 2 - 0.12 + (i % 2 ? 0.2 : -0.16), i % 2 ? 0.15 : -0.14, 0);
-    }
+    add(this.head, headShape(), skin, 0, 0.115, -0.02);
+    add(this.head, new THREE.CylinderGeometry(0.058, 0.068, 0.15, 16), skin, 0, -0.03, 0.012).rotation.x = 0.12;
+    add(TB, turban(), wrap, 0, 0.2, 0.004);
+    add(TB, hairShape(), hair, 0, 0.115 - 0.045, -0.02);
     add(TB, new THREE.CylinderGeometry(0.034, 0.034, 0.012, 12), brass, 0, 0.21, -0.178).rotation.x = Math.PI / 2;
     add(TB, new THREE.OctahedronGeometry(0.022, 0), gemM, 0, 0.21, -0.188).scale.set(1, 1.3, 0.6);
     for (let i = 0; i < 3; i++) {
@@ -269,19 +281,15 @@ export class Nomad {
       q.rotation.set(0.12, 0, (i - 1) * -0.22);
       q.scale.z = 0.35;
     }
-    for (let i = 0; i < 5; i++) {
-      const r = add(TB, ring(0.15 - i * 0.008, 0.011, 3), i % 2 ? cloth : wrap, 0, 0.158 + i * 0.027, 0.006);
-      r.rotation.set(Math.PI / 2 + (i % 2 ? 0.3 : -0.3), i % 2 ? -0.2 : 0.22, 0);
-    }
     add(
       VL,
       pleat(
         turned(
           [
-            [0.19, -0.1],
-            [0.2, -0.04],
-            [0.172, 0.03],
-            [0.158, 0.085]
+            [0.15, -0.12],
+            [0.143, -0.05],
+            [0.146, 0.03],
+            [0.138, 0.1]
           ],
           2.2,
           0.8,
@@ -295,38 +303,13 @@ export class Nomad {
       wrap,
       0,
       0,
-      -0.018
-    );
-    add(
-      this.head,
-      pleat(
-        turned(
-          [
-            [0.24, -0.12],
-            [0.236, -0.08],
-            [0.215, -0.04],
-            [0.17, -0.01]
-          ],
-          2.4,
-          0.5,
-          34
-        ),
-        9,
-        0.045,
-        -0.12,
-        0
-      ),
-      wrap,
-      0,
-      -0.01,
-      0
-    );
-    for (let i = 0; i < 3; i++)
-      add(this.head, ring(0.2 - i * 0.012, 0.018, 4), wrap, 0, -0.045 + i * 0.028, 0).rotation.set(
-        Math.PI / 2 + (i - 1) * 0.16,
-        (i - 1) * 0.12,
-        0
-      );
+      -0.022
+    ).scale.set(1, 1, 1.24);
+    {
+      const g = cowl();
+      g.userData.metric = true;
+      add(this.head, g, wrap);
+    }
     for (const k of [-1, 1]) {
       add(GG, new THREE.CylinderGeometry(0.052, 0.046, 0.05, 16), brass, k * 0.06, 0.128, -0.158).rotation.x = Math.PI / 2;
       add(GG, new THREE.CylinderGeometry(0.041, 0.041, 0.012, 16), glass, k * 0.06, 0.128, -0.187).rotation.x = Math.PI / 2;
@@ -336,8 +319,9 @@ export class Nomad {
         add(GG, ball(0.006, 6, 4), brass, k * 0.06 + Math.cos(t) * 0.046, 0.128 + Math.sin(t) * 0.046, -0.186);
       }
     }
-    const band = add(GG, ring(0.158, 0.014, 3), dark, 0, 0.13, 0);
+    const band = add(GG, ring(0.139, 0.0125, 3), dark, 0, 0.13, -0.012);
     band.rotation.x = Math.PI / 2;
+    band.scale.set(0.97, 1.09, 1);
     /* face, seen when there is no veil or goggles */
     const eyeW = charMat(null, 0xf6efe2, { roughness: 0.35 }),
       eyeB = charMat(null, 0x20120a, { roughness: 0.2 }),
@@ -368,25 +352,12 @@ export class Nomad {
           0.163 + (i === 1 ? 0.006 : i === 2 ? 0.001 : 0),
           -0.153 + i * 0.003
         ).rotation.z = k * (0.25 - i * 0.28);
-      add(this.head, ball(0.022, 8, 6), skin, k * 0.137, 0.105, 0).scale.set(0.45, 1.15, 0.8);
+      add(this.head, ball(0.022, 8, 6), skin, k * 0.127, 0.112, -0.012).scale.set(0.42, 1.3, 0.85);
     }
-    add(FC, ball(0.0165, 8, 6), skin, 0, 0.083, -0.17).scale.set(1.15, 0.7, 0.8);
-    add(MO, new THREE.TorusGeometry(0.021, 0.0062, 6, 12, 3.2), lip, 0, 0.046, -0.147).rotation.set(0.1, 0, Math.PI);
-    add(MO, ball(0.018, 8, 6), lip, 0, 0.037, -0.146).scale.set(1.15, 0.42, 0.55);
-    add(MO, ball(0.03, 8, 6), skin, 0, 0.006, -0.12).scale.set(1.1, 0.7, 0.7);
-    {
-      const bd = add(BR, new THREE.SphereGeometry(0.15, 20, 10, Math.PI * 1.5 - 1.2, 2.4, 1.98, 0.95), hair, 0, 0.115, -0.03);
-      bd.scale.set(1.0, 1.28, 1.06);
-      bd.material = hair;
-      hair.side = THREE.DoubleSide;
-      for (const k of [-1, 0, 1])
-        add(BR, new THREE.ConeGeometry(0.034, 0.1, 7), hair, k * 0.036, -0.075 + Math.abs(k) * 0.018, -0.1).rotation.set(
-          Math.PI - 0.15,
-          0,
-          k * 0.25
-        );
-      for (const k of [-1, 1]) add(BR, ball(0.02, 8, 5), hair, k * 0.021, 0.063, -0.153).scale.set(1.35, 0.42, 0.5);
-    }
+    add(MO, ball(0.02, 12, 6), lip, 0, 0.0632, -0.1585).scale.set(1.1, 0.25, 0.36);
+    add(MO, ball(0.018, 12, 6), lip, 0, 0.0505, -0.157).scale.set(1.08, 0.3, 0.4);
+    add(BR, beardShape(), hair, 0, 0.115, -0.02);
+    hair.side = THREE.DoubleSide;
     const SC = (this.hg.scarf = grp(this.head, 0, 0, 0));
     add(SC, uvk(new THREE.SphereGeometry(0.19, 20, 14, Math.PI * 1.5 + 0.8, Math.PI * 2 - 1.6), 3, 2), wrap, 0, 0.125, 0.004).scale.set(
       0.98,
@@ -683,6 +654,7 @@ export class Nomad {
       K('wind');
       K('rose');
       K('rider');
+      K('lamp');
       /* Zynep: wreath of roses, garland, basket of herbs, remedy bottles */
       {
         const rose = (par, x, y, z, r, m) => {
@@ -804,6 +776,44 @@ export class Nomad {
             -0.15 - i * 0.006
           ).rotation.z = -0.85;
       }
+      /* Mojtaba: a brass lantern on a crook over the shoulder, a bedroll, oil flasks, a quilted collar */
+      {
+        const L = g.lamp,
+          glow = charMat(null, 0xffe2a0, { emissive: 0xffa63a, emissiveIntensity: 2.4 }),
+          quilt = charMat('weave', 0x8a2f2a, { roughness: 0.95 }),
+          S = grp(L, 0.2, 0.36, 0.3);
+        S.rotation.set(-0.12, 0, -0.3);
+        add(S, uvk(new THREE.CylinderGeometry(0.015, 0.019, 1.5, 8), 1, 4), leather, 0, 0.08, 0);
+        add(S, new THREE.TorusGeometry(0.1, 0.014, 6, 16, 3.5), leather, 0.1, 0.83, 0).rotation.z = -0.36;
+        for (const y of [-0.5, 0.1, 0.62]) add(S, ring(0.021, 0.006, 2), brass, 0, y, 0).rotation.x = Math.PI / 2;
+        const q = (this.lantern = grp(S, 0.2, 0.78, 0));
+        q.rotation.z = 0.3;
+        add(q, new THREE.TorusGeometry(0.026, 0.006, 5, 14), brass, 0, 0.0, 0);
+        add(q, new THREE.ConeGeometry(0.078, 0.07, 8), brass, 0, -0.055, 0);
+        add(q, new THREE.CylinderGeometry(0.052, 0.062, 0.14, 8), glow, 0, -0.165, 0);
+        for (let i = 0; i < 8; i++) {
+          const t = i * 0.785;
+          add(q, new THREE.CylinderGeometry(0.0055, 0.0055, 0.15, 4), brass, Math.cos(t) * 0.066, -0.165, Math.sin(t) * 0.066);
+        }
+        add(q, new THREE.CylinderGeometry(0.075, 0.066, 0.026, 8), brass, 0, -0.248, 0);
+        add(q, ball(0.018, 8, 6), brass, 0, -0.272, 0);
+        const roll = add(L, uvk(new THREE.CylinderGeometry(0.078, 0.078, 0.46, 14), 2, 2), quilt, 0, 0.5, 0.27);
+        roll.rotation.z = Math.PI / 2;
+        for (const k of [-1, 1]) {
+          add(L, ring(0.081, 0.011, 3), leather, k * 0.13, 0.5, 0.27).rotation.y = Math.PI / 2;
+          add(L, new THREE.CylinderGeometry(0.05, 0.05, 0.004, 12), parch, k * 0.232, 0.5, 0.27).rotation.z = Math.PI / 2;
+        }
+        for (let i = 0; i < 9; i++) {
+          const t = (i / 9) * 6.283;
+          add(L, ball(0.04, 9, 7), quilt, Math.sin(t) * 0.142, 0.535, Math.cos(t) * 0.118).scale.set(1.15, 0.7, 1);
+        }
+        for (let i = 0; i < 2; i++) {
+          add(L, new THREE.CylinderGeometry(0.03, 0.036, 0.09, 10), i ? gemM : brass, 0.215 - i * 0.06, -0.03, -0.12 - i * 0.03);
+          add(L, new THREE.CylinderGeometry(0.012, 0.012, 0.03, 6), leather, 0.215 - i * 0.06, 0.03, -0.12 - i * 0.03);
+        }
+        add(L, new THREE.CylinderGeometry(0.04, 0.04, 0.012, 16), brass, 0.02, 0.33, -0.176).rotation.x = Math.PI / 2 - 0.1;
+        add(L, new THREE.OctahedronGeometry(0.02, 0), glow, 0.02, 0.33, -0.188);
+      }
       for (const k of [-1, 1])
         shell(0.128).forEach((q, i) => {
           const o = add(g.blades, uvk(q, 1.4, 0.6), i % 2 ? leather : dark, k * (0.235 + i * 0.024), 0.475, 0);
@@ -899,28 +909,61 @@ export class Nomad {
     this.mats = { cloth, wrap, pants, sash, skin, bro };
     this.steel = steel;
     /* limbs */
-    const tube = (r0, r1, r2, l, u = 1.4, v = 1.2) =>
-      turned(
-        [
-          [0.001, r0 * 0.9],
-          [r0 * 0.75, r0 * 0.6],
-          [r0, 0],
-          [r1, -l * 0.5],
-          [r2, -l],
-          [r2 * 0.7, -l - r2 * 0.6],
-          [0.001, -l - r2 * 0.85]
-        ].reverse(),
-        u,
-        v,
-        12
-      );
+    const soft = (o, bones, weigh) => {
+        o.userData.soft = soften(o.geometry, bones, weigh);
+        this.bent.push(o);
+        return o;
+      },
+      to = (x, y, z) => new THREE.Matrix4().makeTranslation(x, y, z);
+    this.bent = [];
     const arm = (k) => {
       const a = grp(this.torso, k * 0.235, 0.455, 0);
-      add(a, tube(0.088, 0.078, 0.062, 0.27), cloth);
       const b = grp(a, 0, -0.27, 0);
-      add(b, tube(0.062, 0.058, 0.042, 0.22), wrap);
+      /* one sleeve from the shoulder to below the elbow; the cap of it stays with the chest */
+      soft(
+        add(a, sleeve(), cloth),
+        [
+          { o: a, m: to(0, 0, 0) },
+          { o: b, m: to(0, 0.27, 0) },
+          { o: this.torso, m: to(k * 0.235, 0.455, 0) }
+        ],
+        (x, y) => {
+          const e = below(y, -0.27, 0.055),
+            t = (1 - below(y, 0.02, 0.055)) * 0.62;
+          return [(1 - e) * (1 - t), e, (1 - e) * t];
+        }
+      );
+      /* forearm bound with a strip of cloth and leather cord */
+      add(
+        b,
+        turned(
+          [
+            [0.001, -0.262],
+            [0.031, -0.258],
+            [0.034, -0.24],
+            [0.037, -0.2],
+            [0.045, -0.13],
+            [0.05, -0.07],
+            [0.046, -0.02]
+          ],
+          1.1,
+          1.1,
+          16
+        ),
+        wrap
+      );
+      for (let i = 0; i < 7; i++)
+        add(b, uvk(new THREE.TorusGeometry(0.0465 - i * 0.0019, 0.0062, 6, 16), 3, 1), wrap, 0, -0.088 - i * 0.022, 0).rotation.set(
+          Math.PI / 2 + 0.17,
+          0,
+          i * 0.1
+        );
       for (let i = 0; i < 4; i++)
-        add(b, ring(0.056 - i * 0.004, 0.0105, 2), dark, 0, -0.07 - i * 0.042, 0).rotation.set(Math.PI / 2 + (i % 2 ? 0.18 : -0.18), 0, 0);
+        add(b, ring(0.049 - i * 0.0038, 0.0045, 2), dark, 0, -0.098 - i * 0.041, 0).rotation.set(
+          Math.PI / 2 + (i % 2 ? 0.34 : -0.34),
+          0,
+          0
+        );
       const h = grp(b, 0, -0.25, 0);
       add(h, ball(0.042, 10, 8), skin, 0, -0.022, 0).scale.set(0.62, 1.1, 1);
       for (let i = 0; i < 4; i++) {
@@ -942,8 +985,8 @@ export class Nomad {
         uvk(
           lathe(
             [
-              [0.066, -0.02],
-              [0.068, -0.062]
+              [0.0575, -0.066],
+              [0.0585, -0.098]
             ],
             16
           ),
@@ -952,70 +995,85 @@ export class Nomad {
         ),
         bro
       );
-      add(
-        a,
-        uvk(
-          lathe(
-            [
-              [0.0925, -0.03],
-              [0.0885, -0.075]
-            ],
-            16
+      soft(
+        add(
+          a,
+          uvk(
+            lathe(
+              [
+                [0.0905, -0.03],
+                [0.0875, -0.07]
+              ],
+              22
+            ),
+            2,
+            1
           ),
-          2,
-          1
+          bro
         ),
-        bro
+        [
+          { o: a, m: to(0, 0, 0) },
+          { o: this.torso, m: to(k * 0.235, 0.455, 0) }
+        ],
+        () => [0.9, 0.1]
       );
       return [a, b];
     };
     const leg = (k) => {
-      const a = grp(this.body, k * 0.1, 0.0, 0);
-      add(a, tube(0.118, 0.105, 0.076, 0.42), pants);
-      const b = grp(a, 0, -0.42, 0);
-      add(b, tube(0.078, 0.076, 0.05, 0.2), pants);
-      add(
-        b,
-        turned(
-          [
-            [0.05, -0.4],
-            [0.055, -0.3],
-            [0.079, -0.17],
-            [0.088, -0.13],
-            [0.08, -0.11]
-          ],
-          1,
-          1,
-          12
-        ),
-        leather
+      const a = grp(this.body, k * 0.1, 0.0, 0),
+        b = grp(a, 0, -0.42, 0),
+        f = grp(b, 0, -0.41, 0),
+        hip = { o: this.body, m: to(k * 0.1, 0, 0) };
+      /* loose trousers, gathered into the boot */
+      soft(add(a, trouser(), pants), [{ o: a, m: to(0, 0, 0) }, { o: b, m: to(0, 0.42, 0) }, hip], (x, y) => {
+        const e = below(y, -0.42, 0.07),
+          t = (1 - below(y, 0.02, 0.09)) * 0.75;
+        return [(1 - e) * (1 - t), e, (1 - e) * t];
+      });
+      /* boot: soft leg, foot, welted sole, straps */
+      soft(
+        add(b, bootLeg(), leather),
+        [
+          { o: b, m: to(0, 0, 0) },
+          { o: f, m: to(0, 0.41, 0) }
+        ],
+        (x, y) => {
+          const e = below(y, -0.395, 0.035);
+          return [1 - e, e];
+        }
       );
-      add(b, ring(0.082, 0.012, 3), sash, 0, -0.145, 0).rotation.x = Math.PI / 2;
-      const f = grp(b, 0, -0.41, 0);
-      add(f, ball(0.068, 12, 9), leather, 0, 0.005, -0.055).scale.set(0.85, 0.72, 1.75);
-      add(f, uvk(new THREE.BoxGeometry(0.108, 0.024, 0.25), 0.4, 0.4), dark, 0, -0.045, -0.05);
-      add(f, new THREE.BoxGeometry(0.08, 0.034, 0.06), dark, 0, -0.044, 0.05);
-      const toe = add(f, new THREE.ConeGeometry(0.034, 0.09, 8), leather, 0, 0.012, -0.18);
-      toe.rotation.x = -0.95;
-      for (let i = 0; i < 3; i++)
-        add(b, ring(0.062 + i * 0.009, 0.0065, 3), dark, 0, -0.335 + i * 0.062, 0).rotation.set(Math.PI / 2 + (i % 2 ? 0.22 : -0.22), 0, 0);
+      add(f, bootFoot(), leather);
+      add(f, sole(), dark);
+      add(f, new THREE.CylinderGeometry(0.041, 0.038, 0.02, 14), dark, 0, -0.062, 0.05).scale.set(1, 1, 0.95);
+      add(b, uvk(new THREE.TorusGeometry(0.087, 0.0085, 7, 24), 4, 1), dark, 0, -0.116, 0.012).rotation.x = Math.PI / 2;
       add(
         b,
         uvk(
           lathe(
             [
-              [0.0905, -0.125],
-              [0.0895, -0.165]
+              [0.0885, -0.128],
+              [0.087, -0.166]
             ],
-            16
+            22
           ),
           2,
           1
         ),
-        bro
-      );
-      add(b, ball(0.055, 9, 7), dark, 0, -0.015, -0.045).scale.set(1, 1.1, 0.5);
-      add(b, new THREE.BoxGeometry(0.03, 0.03, 0.012), brass, k * 0.076, -0.23, -0.02).rotation.y = Math.PI / 2;
+        bro,
+        0,
+        0,
+        0.012
+      ).scale.z = 1.03;
+      for (let i = 0; i < 2; i++) {
+        const st = add(b, uvk(new THREE.TorusGeometry(0.0735 - i * 0.0145, 0.0068, 6, 20), 3, 1), dark, 0, -0.212 - i * 0.072, 0.0095);
+        st.rotation.set(Math.PI / 2 + (i ? -0.2 : 0.16), 0, 0);
+        st.scale.set(1, 1.07, 1.5);
+        add(b, new THREE.BoxGeometry(0.022, 0.022, 0.009), brass, k * (0.074 - i * 0.0145), -0.212 - i * 0.072, 0).rotation.y = Math.PI / 2;
+      }
+      /* strap over the instep */
+      const st = add(f, uvk(new THREE.TorusGeometry(0.0475, 0.0062, 6, 16, 3.5), 2, 1), dark, 0, -0.006, -0.036);
+      st.rotation.set(-0.55, 0, -0.18);
+      add(f, new THREE.BoxGeometry(0.018, 0.018, 0.008), brass, k * 0.046, 0.002, -0.05).rotation.y = Math.PI / 2;
       return [a, b, f];
     };
     this.aL = arm(-1);
@@ -1055,8 +1113,8 @@ export class Nomad {
     }
     this.contacts = [
       ...[this.lL, this.lR].flatMap((l) => [
-        [l[2], 0, -0.058, -0.17],
-        [l[2], 0, -0.058, 0.07],
+        [l[2], 0, -0.056, -0.165],
+        [l[2], 0, -0.07, 0.06],
         [l[1], 0, 0, -0.08],
         [l[1], 0, 0, 0.08]
       ]),
@@ -1098,13 +1156,51 @@ export class Nomad {
         -0.15 - (1 - t * t) * 0.028
       ).rotation.set(0, i % 2 ? 1.2 : 0, t * 0.8);
     }
-    this.cloak = new Cloth(C, 14, 1.02, (q) => 0.56 + 0.36 * q, pins, this.cm);
+    this.cloak = new Cloth(
+      C,
+      14,
+      1.02,
+      (q) => 0.56 + 0.36 * q,
+      pins,
+      this.cm,
+      (u, v) => {
+        /* gathered under the collar, falling in long soft pleats */
+        const w = u * 6.28318;
+        return (
+          (0.3 + 0.7 * v) * (0.0135 * Math.cos(w * 5.5 + Math.sin(v * 5) * 0.5) + 0.006 * Math.cos(w * 9 - v * 3)) +
+          0.004 * Math.cos(w * 13) * (1 - v)
+        );
+      }
+    );
+    /* the cloth's own weave, finer than the picture on it */
+    this.cm.normalMap = TEX.weave.normal.clone();
+    this.cm.normalMap.repeat.set(4.4, 5.2);
+    this.cm.normalMap.needsUpdate = true;
+    this.cm.roughnessMap = null;
+    add(
+      this.torso,
+      uvk(
+        new THREE.TubeGeometry(
+          new THREE.CatmullRomCurve3(pins.map((v) => v.clone().add(new THREE.Vector3(0, 0.006, -0.004)))),
+          40,
+          0.0215,
+          9
+        ),
+        9,
+        1
+      ),
+      bro
+    );
+    for (let i = 1; i < 14; i++) {
+      const v = new THREE.CatmullRomCurve3(pins).getPointAt(i / 14);
+      add(this.torso, ball(0.0085, 7, 5), brass, v.x * 1.07, v.y + 0.004, 0.02 + (v.z - 0.02) * 1.12);
+    }
     this.scarf = new Cloth(
       3,
       12,
-      0.95,
-      (q) => 0.13 - 0.05 * q,
-      [-1, 0, 1].map((k) => new THREE.Vector3(0.09, 0.67 + k * 0.055, 0.19)),
+      0.82,
+      (q) => 0.12 - 0.03 * q,
+      [-1, 0, 1].map((k) => new THREE.Vector3(0.07 + k * 0.012, 0.575 + k * 0.05, 0.16 - k * 0.012)),
       charMat('weave', 0x4d57b8, { side: THREE.DoubleSide })
     );
     this.bake();
@@ -1117,6 +1213,8 @@ export class Nomad {
     this.pt = this.ptV = 0; // pitch and roll of the body after a knock
     this.rl = this.rlV = 0;
     this.acc = 0;
+    this.bagSwing = new Hang(9.5, 0.24);
+    this.lampSwing = new Hang(7, 0.16);
     this.was = 0;
     this.tumble = 0;
     stage.scene.add(this.root);
@@ -1155,7 +1253,7 @@ export class Nomad {
   }
   /* the figure is built from a few hundred small parts; fuse everything that shares a joint and a material into one draw */
   bake() {
-    const keep = new Set([this.hem, this.hemTrim, this.dressHem, this.dressTrim]),
+    const keep = new Set([this.hem, this.hemTrim, this.dressHem, this.dressTrim, ...this.bent]),
       live = new Set([
         this.root,
         this.body,
@@ -1184,6 +1282,10 @@ export class Nomad {
         if (c.isMesh) {
           let g = c.geometry.index ? c.geometry.toNonIndexed() : c.geometry.clone();
           for (const n of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(n)) g.deleteAttribute(n);
+          if (c.material.userData.cloth && c.material !== this.mats.bro) {
+            const t = g.attributes.uv.array;
+            for (let i = 0; i < t.length; i++) t[i] *= c.geometry.userData.metric ? 1 : 2.3;
+          }
           g.applyMatrix4(m);
           if (!bag.has(c.material)) bag.set(c.material, []);
           bag.get(c.material).push(g);
@@ -1235,6 +1337,54 @@ export class Nomad {
     this.root.scale.setScalar(h.size || 1);
     this.cloak.fresh = this.scarf.fresh = true;
     this.fused.refresh();
+    this.wear = { wet: 0, snow: 0, dust: 0, t: 0 };
+    this.clean = ['cloth', 'wrap', 'pants', 'sash', 'bro'].map((k) => [M[k], M[k].color.clone(), M[k].roughness]);
+  }
+  /* rain darkens the cloth, snow and dust settle on it, and it takes a while to dry or blow clean */
+  weather(dt) {
+    const w = this.wear;
+    if (!w || (w.t += dt) < 0.12) return;
+    const h = w.t,
+      out = state === 'menu',
+      to = (k, v, up, down) => (w[k] = out ? 0 : w[k] + clamp(v - w[k], -down * h, up * h));
+    w.t = 0;
+    to('wet', Math.max(events.rain, river.wade(G.dist) ? 0.8 : 0), 0.22, 0.035);
+    to('snow', [0, 0, 0.7, 0, 0, 0, 0, 0, 0, 0, 0.3, 1][biome] * (1 - events.rain), 0.03, 0.05);
+    to('dust', Math.max([0.7, 0, 0, 0.6, 0, 0, 0, 0.2, 0, 0.35, 0.2, 0][biome], events.dust) * (1 - w.wet), 0.02, 0.05);
+    const tint = (c, base) =>
+      c
+        .copy(base)
+        .lerp(_white, 0.34 * w.snow)
+        .lerp(look.dust, 0.3 * w.dust)
+        .multiplyScalar(1 - 0.36 * w.wet);
+    for (const [m, base, r] of this.clean) {
+      tint(m.color, base);
+      m.roughness = r - 0.45 * w.wet;
+    }
+    this.cm.color
+      .setScalar(1 + 0.25 * w.snow)
+      .lerp(look.dust, 0.24 * w.dust)
+      .multiplyScalar(1 - 0.36 * w.wet);
+    this.cm.roughness = 0.9 - 0.42 * w.wet;
+    /* breath in the cold */
+    if (!out && [2, 10, 11].includes(biome) && (this.puff = (this.puff || 0) - h) < 0 && p.y < 0.1) {
+      this.puff = 0.95;
+      for (let i = 0; i < 4; i++)
+        stage.fx.add(
+          p.x + (Math.random() - 0.5) * 0.12,
+          1.62,
+          -0.45,
+          (Math.random() - 0.5) * 0.5,
+          0.35,
+          -G.speed * 0.72,
+          0.13,
+          0.55,
+          0xf2f7fc,
+          0,
+          0.34,
+          2.4
+        );
+    }
   }
   dress(i) {
     const k = SKINS[i] || SKINS[0];
@@ -1245,8 +1395,10 @@ export class Nomad {
     this.cm.needsUpdate = true;
   }
   land(v) {
-    this.sqv -= Math.min(3, v * 0.14);
-    this.ptV -= Math.min(1.6, v * 0.07);
+    this.sqv -= Math.min(3.4, v * 0.2);
+    this.ptV -= Math.min(1.8, v * 0.1);
+    /* he comes down on the leg that was in front */
+    this.phase = Math.round(this.phase / Math.PI) * Math.PI + 0.12;
   }
   /* legs push off: the body stretches for a moment */
   leap() {
@@ -1260,48 +1412,59 @@ export class Nomad {
     this.sqv -= 1.2 * k;
   }
   update(dt, p, speed, mode) {
+    this.weather(dt);
     const P = this.pose,
       t = U.uTime.value,
       air = p.y > 0.02,
       dead = mode === 'dead',
-      k = clamp((speed - 9) / 34, 0, 1),
-      rot = Math.PI / 2;
+      k = clamp((speed - 8) / 26, 0, 1);
     P.fly = damp(P.fly, (p.fly > 0 || p.ride) && !dead ? 1 : 0, 8, dt);
     P.jump = damp(P.jump, air && !dead && !(p.fly > 0 || p.ride) ? 1 : 0, 15, dt);
-    P.slide = damp(P.slide, p.slide > 0 && !dead ? 1 : 0, 19, dt);
-    P.dash = damp(P.dash, p.dash > 0 ? 1 : 0, 10, dt);
+    P.slide = damp(P.slide, p.slide > 0 && !dead ? 1 : 0, 15, dt);
+    P.dash = damp(P.dash, p.dash > 0 ? 1 : 0, 9, dt);
     P.fall = damp(P.fall, dead ? 1 : 0, 9, dt);
-    /* landing spring */
-    this.sqv += (-190 * this.sq - 17 * this.sqv) * dt;
-    this.sq = clamp(this.sq + this.sqv * dt, -0.22, 0.1);
-    /* he leans into the push, not the movement: over at the start of a lane change, upright and a little past it at the end */
+    P.trip = damp(P.trip || 0, p.stumble > 0 && !dead ? 1 : 0, p.stumble > 0 ? 16 : 5, dt);
+    /* landing: the hips ride on two springs, the legs */
+    this.sqv += (-150 * this.sq - 14 * this.sqv) * dt;
+    this.sq = clamp(this.sq + this.sqv * dt, -0.27, 0.07);
     {
       const h = Math.min(dt, 0.022),
-        push = clamp(((p.to || 0) - p.x) * 0.2 + p.vx * 0.012, -0.46, 0.46);
-      this.leanV += ((push - this.lean) * 230 - 19 * this.leanV) * h;
+        /* into the push at the start of a lane change, against it at the end; and into every bend of the trail, as far as
+           the speed asks for: v2 / r against gravity */
+        bank = state === 'menu' ? 0 : clamp((trail.curve * speed * speed) / 9.81, -0.3, 0.3) * 0.7,
+        push = clamp(((p.to || 0) - p.x) * 0.21 + p.vx * 0.013, -0.46, 0.46);
+      this.leanV += ((push + bank - this.lean) * 170 - 17 * this.leanV) * h;
       this.lean = clamp(this.lean + this.leanV * h, -0.55, 0.55);
-      this.yaw = damp(this.yaw, clamp(Math.atan2(p.vx, Math.max(14, speed)) * 0.95, -0.55, 0.55), 15, dt);
+      /* the chest follows the hips a moment later */
+      this.chestV = (this.chestV || 0) + ((this.lean - (this.chest || 0)) * 95 - 13 * (this.chestV || 0)) * h;
+      this.chest = clamp((this.chest || 0) + this.chestV * h, -0.6, 0.6);
+      this.yaw = damp(this.yaw, clamp(Math.atan2(p.vx, Math.max(11, speed)) * 0.95, -0.55, 0.55), 13, dt);
       this.ptV += (-150 * this.pt - 13 * this.ptV) * h;
       this.pt = clamp(this.pt + this.ptV * h, -0.5, 0.35);
       this.rlV += (-130 * this.rl - 11 * this.rlV) * h;
       this.rl = clamp(this.rl + this.rlV * h, -0.45, 0.45);
       /* speeding up tips him forward, braking stands him up */
-      if (dt > 0) this.acc = damp(this.acc, clamp((speed - this.was) / dt, -30, 30), 6, dt);
+      if (dt > 0) this.acc = damp(this.acc, clamp((speed - this.was) / dt, -30, 30), 5, dt);
       this.was = speed;
+      /* uphill he bends into the slope and lifts his knees, downhill he sits back */
+      this.slope = damp(this.slope || 0, state === 'menu' ? 0 : clamp(trail.grade, -0.16, 0.16), 3, dt);
     }
     this.tumble = dead ? damp(this.tumble, G.fallDir * 1.45, 6, dt) : 0;
-    this.phase += dt * (7.4 + Math.min(speed, 48) * 0.1) * (1 - P.fall);
+    this.phase += dt * (7.3 + Math.min(speed, 40) * 0.115 + Math.max(0, this.slope) * 6) * (1 - P.fall);
     const a = this.phase,
+      u = a / 6.28318,
       run = (1 - P.jump) * (1 - P.slide) * (1 - P.fall) * (1 - P.fly),
       S = Math.sin(a),
-      amp = 0.9 + k * 0.2,
       /* rising 0, over the top 0.5, falling 1: one continuous movement through the jump */
       desc = smooth(clamp(0.5 - p.vy / 11, 0, 1)),
-      flail = dead && p.y > 0.05 ? 1 : 0;
+      flail = dead && p.y > 0.05 ? 1 : 0,
+      hipH = hips(u, k) - P.trip * 0.05;
     this.root.position.set(p.x, p.y, 0);
-    this.root.rotation.set(this.tumble, -this.yaw, -this.lean * 0.85 + this.rl);
+    this.root.rotation.set(this.tumble, -this.yaw, -this.lean * 0.8 + this.rl);
     const down = P.slide * 0.6 + P.fall * (0.62 - Math.min(0.5, p.y * 0.5));
-    this.body.position.y = 0.9 - down - P.fly * 0.1 + this.sq;
+    this.body.position.y = lerp(0.9, hipH, run) - down - P.fly * 0.1 + this.sq;
+    /* the weight goes over the standing foot */
+    this.body.position.x = -Math.cos(a - 1) * 0.016 * run;
     this.body.position.z = P.slide * 0.12;
     /* perfect roll: one turn over the shoulder, tucked in */
     const over = p.roll > 0 ? 1 - p.roll / 0.46 : 0,
@@ -1310,87 +1473,118 @@ export class Nomad {
       P.slide * 1.18 * (1 - tuck * 0.6) -
         6.283 * smooth(over) +
         this.pt -
-        clamp(this.acc * 0.011, -0.16, 0.16) * run -
-        (0.13 + k * 0.1) * run -
-        P.dash * 0.28 -
-        P.jump * (0.05 + 0.16 * desc) +
-        this.sq * 0.9,
-      S * 0.09 * run + P.fly * 0.5,
-      Math.cos(a) * 0.035 * run
+        clamp(this.acc * 0.013, -0.16, 0.16) * run -
+        (0.1 + k * 0.12 + this.slope * 0.9) * run -
+        P.dash * 0.26 -
+        P.jump * (0.04 + 0.17 * desc) -
+        P.trip * 0.18 +
+        this.sq * 0.75,
+      S * 0.13 * run + P.fly * 0.5,
+      Math.cos(a - 0.6) * 0.05 * run
     );
     this.torso.rotation.set(
-      -0.08 * run - P.slide * 0.2 + P.jump * 0.08,
-      -S * 0.2 * run + this.yaw * 0.45,
-      -Math.cos(a) * 0.03 * run + this.lean * 0.3
+      -0.05 * run - P.slide * 0.2 + P.jump * 0.08 + Math.cos(a * 2 - 1.2) * 0.022 * run,
+      -S * (0.27 + k * 0.05) * run + this.yaw * 0.45,
+      -Math.cos(a - 0.6) * 0.045 * run - (this.chest - this.lean) * 0.55 + this.lean * 0.25
     );
+    /* the head stays level whatever goes on below it, and the eyes go to what is coming */
+    const eye = !dead && state === 'playing' ? G.eye : null;
+    this.look = damp(this.look || 0, eye ? clamp(Math.atan2(p.x - eye.x, 4 - eye.z) * 1.1, -0.4, 0.4) : 0, 5, dt);
     this.head.rotation.set(
-      (0.16 + k * 0.08) * run - P.slide * 0.5 + P.dash * 0.28 + P.fall * -0.3,
-      S * 0.1 * run + this.yaw * 0.7,
-      this.lean * 0.45
+      -(this.body.rotation.x + this.torso.rotation.x) * 0.72 * run -
+        P.slide * 0.62 +
+        P.dash * 0.16 +
+        P.fall * -0.3 +
+        P.jump * (0.16 - 0.3 * desc),
+      -(this.body.rotation.y + this.torso.rotation.y) * 0.85 * run + this.yaw * 0.5 + this.look,
+      this.lean * 0.4 - (this.torso.rotation.z + this.body.rotation.z) * 0.5 * run
     );
-    this.hem.rotation.set(S * 0.05 * run - P.slide * 0.35, 0, 0);
-    this.hem.scale.y = 1 + Math.abs(S) * 0.06 * run;
+    this.hem.rotation.set(Math.sin(a * 2) * 0.05 * run - P.slide * 0.35, 0, S * 0.03 * run);
+    this.hem.scale.y = 1 + Math.abs(S) * 0.05 * run;
     this.hemTrim.rotation.copy(this.hem.rotation);
     this.hemTrim.scale.y = this.hem.scale.y;
-    this.dressHem.rotation.set(S * 0.04 * run - P.slide * 0.3, 0, Math.cos(a) * 0.03 * run);
+    this.dressHem.rotation.set(Math.sin(a * 2) * 0.04 * run - P.slide * 0.3, 0, Math.cos(a) * 0.03 * run);
     this.dressHem.scale.x = 1 + Math.abs(S) * 0.05 * run;
-    this.lamp.rotation.set(Math.sin(a * 2 - 0.6) * 0.3 * run, 0, Math.sin(a) * 0.16 * run);
+    /* what hangs on him is dragged along by its hook */
+    if (dt > 0) {
+      const hy = p.y + this.body.position.y,
+        vy = clamp((hy - (this.hy === undefined ? hy : this.hy)) / dt, -9, 9),
+        ay = clamp((vy - (this.hv || 0)) / dt, -90, 90),
+        ax = clamp((p.vx - (this.hx || 0)) / dt, -90, 90);
+      this.hy = hy;
+      this.hv = vy;
+      this.hx = p.vx;
+      this.bagSwing.step(dt, ay * 0.5 - this.acc * 1.6 + S * 14 * run, -ax * 0.45 + Math.cos(a) * 9 * run);
+      this.lampSwing.step(dt, ay * 0.6 - this.acc * 2, -ax * 0.7 + Math.cos(a) * 12 * run);
+    }
+    this.lamp.rotation.set(this.lampSwing.x, 0, this.lampSwing.z);
+    this.lantern.rotation.set(this.lampSwing.x, 0, 0.3 + this.lampSwing.z);
     this.orrery.rotation.set(t * 0.5, t * 0.9, 0);
     this.orrery.position.y = 0.68 + Math.sin(t * 2.1) * 0.03;
-    this.sat.rotation.x = Math.sin(a * 2) * 0.12 * run + P.jump * 0.3;
+    this.sat.rotation.set(this.bagSwing.x, 0, clamp(this.bagSwing.z, -0.12, 0.6));
     const leg = (l, ph, side) => {
-      ph -= 0.38 * Math.sin(ph); // quick ground contact, slower recovery: keeps planted feet close to ground speed
-      const s = Math.sin(ph),
-        c = Math.cos(ph);
+      /* on the ground: from the foot up */
+      const out = side ? 1 : -1;
+      ankle(ph, k, _foot);
+      const small = this.robe ? 0.72 : 1,
+        lift = 1 + Math.max(0, this.slope) * 2.2;
+      reach(
+        _foot[0] * small * (1 - P.trip * 0.35) - this.body.position.z,
+        this.body.position.y - 0.066 - (_foot[1] - 0.066) * (this.robe ? 0.75 : lift),
+        _leg
+      );
+      const bx = this.body.rotation.x,
+        stand = ph - Math.floor(ph) < 0.3 ? 1 : 0.35;
       let hip =
-          (0.14 + s * amp) * run +
-          P.jump * (side ? 1.05 - desc * 0.55 : -0.5 + desc * 0.75) +
+          (_leg[0] - bx) * run +
+          P.jump * (side ? 1.12 - desc * 0.6 : -0.42 + desc * 0.78) +
           P.fly * (side ? 0.55 : -0.12) +
           P.slide * (side ? 0.22 : 0.3) +
           P.fall * (side ? -0.35 : 0.3) +
           flail * Math.sin(t * 17 + side * 3) * 0.5,
-        knee = -(
-          (0.2 + Math.pow(0.5 + 0.5 * Math.cos(ph - 0.25), 2) * (1.45 + k * 0.35)) * run +
-          P.jump * (side ? 1.55 - desc * 1.1 : 1.0 - desc * 0.7) +
-          P.fly * (side ? 0.85 : 0.5) +
-          P.slide * (side ? 0.5 : 0.08) +
-          P.fall * 0.55
-        );
-      if (this.robe) {
-        hip *= 1 - 0.42 * run;
-        knee *= 1 - 0.3 * run;
-      }
+        knee =
+          _leg[1] * run -
+          (P.jump * (side ? 1.7 - desc * 1.25 : 1.15 - desc * 0.8) +
+            P.fly * (side ? 0.85 : 0.5) +
+            P.slide * (side ? 0.5 : 0.08) +
+            P.fall * 0.55);
       hip += tuck * 1.5;
       knee -= tuck * 1.5;
       l[0].rotation.x = hip;
-      /* the outside leg reaches, the inside leg crosses under */
-      l[0].rotation.z = clamp(this.lean * 0.55 * (0.6 + 0.4 * s * (side ? 1 : -1)), -0.3, 0.3) * (1 - P.slide);
+      /* the foot comes down near the middle line; in a lane change the outside leg reaches and the inside leg crosses under */
+      l[0].rotation.z =
+        clamp(this.lean * 0.6 * (side === (this.lean > 0 ? 0 : 1) ? 1 : 0.35), -0.34, 0.34) * (1 - P.slide) -
+        out * (0.055 * stand * run) +
+        out * (P.slide * 0.16 + P.fall * 0.22 + P.jump * 0.06);
       l[1].rotation.x = knee;
-      l[2].rotation.x = -(hip + knee) * 0.4 * run + P.jump * -0.45 + P.slide * 0.2 - (0.5 - 0.5 * s) * 0.3 * run;
+      l[2].rotation.x = (_foot[2] - (bx + hip + knee)) * run + P.jump * (-0.55 + desc * 0.35) + P.slide * 0.2;
     };
-    leg(this.lL, a, 0);
-    leg(this.lR, a + Math.PI, 1);
+    leg(this.lL, u, 0);
+    leg(this.lR, u + 0.5, 1);
     const arm = (m, s, d) => {
+      /* elbows close when the hand comes forward, open when it goes back */
       m[0].rotation.set(
-        s * (0.72 + k * 0.25) * run -
-          P.jump * (0.3 - desc * 0.5) +
+        (s * (0.68 + k * 0.3) - 0.12) * run -
+          P.jump * (0.35 - desc * 0.6) +
           P.slide * (d > 0 ? -0.55 : 0.95) -
           P.dash * 1.15 * run +
           P.fall * 2.1 +
+          P.trip * (0.5 + Math.sin(t * 15 + d) * 0.7) +
           flail * Math.sin(t * 19 + d) * 0.8,
-        0,
+        d * -0.28 * Math.max(0, s) * run,
         d *
-          (0.13 +
-            Math.abs(this.lean) * 0.7 +
+          (0.15 +
+            Math.abs(this.lean) * 0.75 +
             P.fly * (0.95 + Math.sin(t * 2.4 + d) * 0.16) +
-            P.jump * (0.75 + desc * 0.4) +
+            P.jump * (0.7 + desc * 0.45) +
+            P.trip * 0.95 +
             P.slide * 0.5 +
             P.fall * 0.5)
       );
-      m[1].rotation.x = (1.35 + s * 0.35) * run + 0.5 * P.jump + 0.35 * P.slide;
+      m[1].rotation.x = (1.42 + s * 0.42 - P.trip * 0.6) * run + 0.55 * P.jump + 0.35 * P.slide;
     };
-    arm(this.aL, -S, -1);
-    arm(this.aR, S, 1);
+    arm(this.aL, -Math.sin(a - 0.15), -1);
+    arm(this.aR, Math.sin(a - 0.15), 1);
     if (blade.swing > 0) {
       const w = blade.swing,
         f = w > 0.6 ? (1 - w) / 0.4 : w / 0.6,
@@ -1406,15 +1600,12 @@ export class Nomad {
       _p.set(x, y, z).applyMatrix4(o.matrixWorld);
       if (_p.y < low) low = _p.y;
     }
-    /* while running, hip height follows one slow average, never the individual step, so nothing can snap.
-       sliding, landing and falling still use exact ground contact; the two are cross-faded */
+    /* running feet are planted by their own path. Sliding, landing and falling use the lowest point he touches the ground with;
+       the two are cross-faded */
     const exact = p.y <= 0.02 ? -low : Math.max(0, -low);
-    if (run > 0.97 && p.y <= 0.02) {
-      this.hip = this.hip === undefined ? exact : damp(this.hip, exact, 0.7, dt);
-    }
     this.lift = damp(this.lift || 0, exact, 26, dt);
     this.mixR = damp(this.mixR || 0, run > 0.6 ? 1 : 0, 9, dt);
-    this.root.position.y += lerp(this.lift, (this.hip || 0) + Math.cos(a * 2) * -0.012, smooth(this.mixR));
+    this.root.position.y += lerp(this.lift, Math.max(0, -low - 0.012) * 0.8, smooth(this.mixR));
     if (dt > 0) {
       this.root.updateMatrixWorld(true);
       const F = this.torso.matrixWorld,
@@ -1423,7 +1614,16 @@ export class Nomad {
           _p.set(x, y, z).applyMatrix4(m);
           return [_p.x, _p.y, _p.z, r];
         },
-        balls = [at(F, 0, 0.36, -0.03, 0.235), at(F, 0, 0.12, -0.02, 0.22), at(B, 0, -0.16, -0.03, 0.27), at(B, 0, -0.42, -0.08, 0.22)],
+        balls = [
+          at(F, 0, 0.36, -0.03, 0.235),
+          at(F, 0, 0.12, -0.02, 0.22),
+          at(B, 0, -0.16, -0.03, 0.27),
+          /* the heels kick the cloak up from inside */
+          at(this.lL[1].matrixWorld, 0, -0.2, 0.02, 0.13),
+          at(this.lR[1].matrixWorld, 0, -0.2, 0.02, 0.13),
+          at(this.lL[0].matrixWorld, 0, -0.25, 0.02, 0.15),
+          at(this.lR[0].matrixWorld, 0, -0.25, 0.02, 0.15)
+        ],
         wind = dead ? 1 : 4 + speed * 0.62 + P.dash * 16 + gust * 5;
       {
         const C = this.cloak,

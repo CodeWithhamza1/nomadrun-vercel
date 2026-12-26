@@ -62,8 +62,8 @@ export function updateCamera(dt) {
   camFly = damp(camFly, p.fly > 0 ? 1.9 : p.ride ? 1 : 0, 3, dt);
   const prev = stage.viewBack >= 0 && state === 'menu';
   const az = lerp(Math.PI + 0.5 + idle - viewB * 2.7, sw * 0.34 + orbit, t),
-    rad = sw * 1.1 + lerp(tall ? 4.7 : 3.9, dead ? 5.6 : tall ? 6.7 : 6.6, t),
-    y = lerp(1.35, dead ? 2.6 : (tall ? 3.75 : 3.3) + F * 0.55 - (p.slide > 0 && !F ? 0.25 : 0) - sw * 1.5, t);
+    rad = sw * 1.1 + lerp(tall ? 5.5 : 4.4, dead ? 6.3 : tall ? 8.1 : 7.5, t),
+    y = lerp(1.35, dead ? 2.7 : (tall ? 4.25 : 3.7) + F * 0.55 - (p.slide > 0 && !F ? 0.25 : 0) - sw * 1.5, t);
   stage.camera.position.set(
     camX * t + Math.sin(az) * rad,
     y + p.y * (F ? 0.1 : 0.22) * t + camFly * t + (stage.nomad ? stage.nomad.sq * (F ? 0.35 : 0.7) * t : 0),
@@ -72,8 +72,8 @@ export function updateCamera(dt) {
   const mx = tall ? 0 : 1.55;
   camAt.set(
     lerp(mx, camX * 1.12, t),
-    lerp(prev ? (tall ? -0.72 : 1) : tall ? 0.74 : 1.02, dead ? 0.8 : tall ? 1.72 : 1.5, t) + p.y * (F ? 0.08 : 0.2) * t,
-    lerp(0, dead ? -1.5 : (tall ? -7 : -4.6) - F * 1.2, t)
+    lerp(prev ? (tall ? -0.72 : 1) : tall ? 0.52 : 1.02, dead ? 0.8 : tall ? 1.72 : 1.5, t) + p.y * (F ? 0.08 : 0.2) * t,
+    lerp(0, dead ? -1.5 : (tall ? -8.5 : -6) - F * 1.2, t)
   );
   /* handheld drift that tightens with speed */
   const hv = hh * (0.014 + G.speed * 0.0004);
@@ -99,9 +99,10 @@ export function updateCamera(dt) {
   stage.camera.rotateZ(-p.vx * (F ? 0.0012 : 0.0035) * t - (SAVE.tilt && motion.live ? motion.steer() * 0.035 * t : 0));
   fov = damp(
     fov,
-    (tall ? 68 : 56) +
+    /* A longer lens: what lies ahead is drawn larger and grows evenly, so a danger can be read from far off */
+    lerp(tall ? 61 : 51, tall ? 58 : 48, t) +
       SAVE.fov +
-      ((p.dash > 0 ? (F ? 9 : 17) : G.sprinting ? (F ? 3 : 6) : 0) + clamp(G.speed - 12, 0, 46) * 0.24 + G.kick * (F ? 0 : 7)) * t,
+      ((p.dash > 0 ? (F ? 8 : 14) : G.sprinting ? (F ? 2 : 4) : 0) + clamp(G.speed - 12, 0, 26) * 0.22 + G.kick * (F ? 0 : 3)) * t,
     6,
     dt
   );

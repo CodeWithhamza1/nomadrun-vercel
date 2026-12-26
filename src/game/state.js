@@ -92,6 +92,7 @@ export function resetRun(keep) {
     order: keep ? G.order : journey(first(), profile.data.maps.biomes),
     coins: 0,
     revives: 0,
+    gems: 0,
     risen: 0,
     level: 1,
     kick: 0,
@@ -183,6 +184,7 @@ export function endRun(cause) {
   profile.run.sc = s;
   persist();
   profile.bank(cause);
+  director.end(d);
   /* trips throw the runner forward, solid hits throw them back */
   G.fallDir = cause === 'low' || cause === 'topple' || cause === 'pit' ? -1 : 1;
   if (cause === 'pit') {

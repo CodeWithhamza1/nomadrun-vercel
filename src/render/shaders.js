@@ -48,7 +48,7 @@ export function patch(mat, o = {}) {
     let v = s.vertexShader
       .replace(
         '#include <common>',
-        `#include <common>\n${BEND_GLSL}\nuniform float uFar; attribute float aGlow; varying float vGlow; varying float vHt;`
+        `#include <common>\n${BEND_GLSL}\n${o.pars || ''}\nuniform float uFar; attribute float aGlow; varying float vGlow; varying float vHt;`
       )
       .replace(
         '#include <begin_vertex>',
@@ -77,13 +77,13 @@ export function patch(mat, o = {}) {
       f = f.replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-      if(uDet>0.5){ float gr=texture2D(uGrit,vMapUv*2.6).g, g2=texture2D(uGrit,vMapUv*0.63+0.31).g; diffuseColor.rgb*=(0.55+0.9*gr)*(0.72+0.56*g2); }`
+      if(uDet>0.01){ float gr=texture2D(uGrit,vMapUv*2.6).g, g2=texture2D(uGrit,vMapUv*0.63+0.31).g; diffuseColor.rgb*=mix(1.0,(0.55+0.9*gr)*(0.72+0.56*g2),uDet); }`
       );
     if (o.top)
       f = f.replace(
         '#include <normal_fragment_maps>',
         `#include <normal_fragment_maps>
-      { float up=inverseTransformDirection(normal,viewMatrix).y; float dn=uDet>0.5?texture2D(uGrit,vMapUv*0.9).g:0.5; diffuseColor.rgb=mix(diffuseColor.rgb,uTopC2*(0.7+0.5*dn),smoothstep(0.5,0.82,up+(dn-0.5)*0.7)*0.8*(1.0-step(0.3,vGlow))); }`
+      { float up=inverseTransformDirection(normal,viewMatrix).y; float dn=uDet>0.01?mix(0.5,texture2D(uGrit,vMapUv*0.9).g,uDet):0.5; diffuseColor.rgb=mix(diffuseColor.rgb,uTopC2*(0.7+0.5*dn),smoothstep(0.5,0.82,up+(dn-0.5)*0.7)*0.8*(1.0-step(0.3,vGlow))); }`
       );
     f = f.replace(
       '#include <emissivemap_fragment>',

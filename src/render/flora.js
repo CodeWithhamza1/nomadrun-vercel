@@ -472,6 +472,9 @@ const SWAY = (k, stiff) => `
   vec2 off=vec2(w+0.35,w*0.5)*b;
   ${stiff ? 'off+=vec2(sin(uTime*3.1+position.y*1.7+at.x),cos(uTime*2.6+position.x*1.3+at.z))*0.035*smoothstep(0.4,3.0,length(position.xz));' : 'vec2 dv=at.xz-uFoot.xy; float dl=length(dv*vec2(1.0,0.55)); off+=dv/max(dl,0.3)*smoothstep(4.2,0.6,dl)*uFoot.z*0.55*max(position.y,0.0)*vec2(1.0,-1.0);'}
   transformed.xz+=off/max(hk,0.2); transformed.y-=dot(off,off)*0.35; }`;
+/* a bough that comes between the camera and the runner gives way: he always sees the road */
+const CLEAR =
+  'float nr=length(vViewPosition); if(nr<8.5&&fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715))))>smoothstep(4.0,8.5,nr)) discard; ';
 export function floraMat(o = {}) {
   const m = new THREE.MeshStandardMaterial({
     map: o.map || floraTexture(),
@@ -497,7 +500,7 @@ export function floraMat(o = {}) {
       /* thin leaves vanish when shrunk: thicken them with distance */
       .replace(
         '#include <map_fragment>',
-        `vec4 tx=texture2D(map,vMapUv); vec2 mp=fwidth(vMapUv)*${o.texel || '1024.0'}; tx.a*=1.0+max(0.0,0.5*log2(max(dot(mp,mp),1.0)))*0.22; diffuseColor*=vec4(tx.rgb*1.5,min(tx.a,1.0)); diffuseColor.rgb*=mix(vec3(0.74,0.78,0.72),vec3(1.2,1.14,0.98),vTone);`
+        `vec4 tx=texture2D(map,vMapUv); vec2 mp=fwidth(vMapUv)*${o.texel || '1024.0'}; tx.a*=1.0+max(0.0,0.5*log2(max(dot(mp,mp),1.0)))*0.22; ${o.stiff ? CLEAR : ''}diffuseColor*=vec4(tx.rgb*1.5,min(tx.a,1.0)); diffuseColor.rgb*=mix(vec3(0.74,0.78,0.72),vec3(1.2,1.14,0.98),vTone);`
       )
       /* cards are lit as part of a round crown, whichever way they face */
       .replace(

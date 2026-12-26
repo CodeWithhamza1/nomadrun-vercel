@@ -1,6 +1,6 @@
 import { audio } from '../audio/audio.js';
 import { ARTEFACTS, COLLECTION } from '../data/artefacts.js';
-import { KEYS_MAX, PAY } from '../data/economy.js';
+import { GEMS_FREE, GEM_LANDS, KEYS_MAX, PAY } from '../data/economy.js';
 import { biomeAt } from '../data/biomes.js';
 import { coins } from './powerups.js';
 import { quests } from './quests.js';
@@ -14,6 +14,21 @@ const total = (k) => (profile.data.stats[k] || 0) + (profile.run ? profile.run.s
 export const hoard = {
   get keys() {
     return Math.max(0, Math.min(KEYS_MAX, total('key_got') - total('key_used')));
+  },
+  get gems() {
+    return Math.max(0, GEMS_FREE + total('gem_got') - total('gem_used'));
+  },
+  gem() {
+    profile.add('gem_got');
+    G.gems = (G.gems || 0) + 1;
+    audio.play('relic', 0, { rate: 1.25 });
+    ui.toast(`Diamond found\nyou have ${this.gems}`, 'relic');
+  },
+  pay(n) {
+    if (this.gems < n) return false;
+    if (n) profile.add('gem_used', n);
+    profile.save();
+    return true;
   },
   has: (land) => (profile.data.maps.powers['art_' + land] || 0) > 0,
   get count() {
@@ -44,7 +59,7 @@ export const hoard = {
     profile.data.maps.powers[a.k] = 1;
     profile.write();
     const step = COLLECTION.find((c) => c[0] === this.count);
-    ui.toast(`${a.name}\n${step ? step[1] : `Artefact ${this.count} of ${ARTEFACTS.length}`}`, 'relic');
+    ui.toast(`${a.name}\n${step ? step[1] : `Treasure ${this.count} of ${ARTEFACTS.length}`}`, 'relic');
     return true;
   },
   /* wood is left by the road for anyone; iron needs a key and is where the real treasure is */
@@ -55,6 +70,10 @@ export const hoard = {
     if (iron) {
       coins.add(PAY.iron(G.level));
       if (r < 0.3 && this.artefact(land)) return;
+      if (r > 0.65 && GEM_LANDS.includes(land)) {
+        this.gem();
+        return;
+      }
       satchel.take(satchel.roll(), true);
       G.score += 500;
       ui.toast(`Iron chest\n+${PAY.iron(G.level)} coins and a power`, 'relic');

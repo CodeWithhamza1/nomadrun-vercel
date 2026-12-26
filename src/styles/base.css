@@ -241,6 +241,27 @@ select {
   background: radial-gradient(circle at 36% 30%, #fff0bd 0 12%, #f2b84b 46%, #a8670f 100%);
   box-shadow: inset 0 0 0 1.5px rgba(255, 236, 180, 0.55);
 }
+.nrsw-gem {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: #a5e6fb;
+}
+.nrsw-gem::before {
+  content: '';
+  display: inline-block;
+  width: 17px;
+  height: 15px;
+  margin-right: 6px;
+  vertical-align: -2px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 30'%3E%3Cpath d='M8 1h18l7 9-16 19L1 10z' fill='%2353c6ea'/%3E%3Cpath d='M8 1 1 10h10z' fill='%23a9ecff'/%3E%3Cpath d='M8 1h18l-3 9H11z' fill='%23e3faff'/%3E%3Cpath d='m26 1 7 9H23z' fill='%2382d9f4'/%3E%3Cpath d='M11 10h12l-6 19z' fill='%238fe2fa'/%3E%3Cpath d='m1 10 16 19-6-19z' fill='%233fa9d0'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+.nrsw-btn-main .nrsw-gem {
+  color: #0d5c7a;
+}
+.nrsw-purse {
+  gap: 14px;
+}
 .nrsw-pill {
   display: inline-flex;
   align-items: center;

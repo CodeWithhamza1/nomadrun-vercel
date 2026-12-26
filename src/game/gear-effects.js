@@ -685,8 +685,19 @@ export function updateGear(dt) {
     powers.tick(dt);
     satchel.tick(dt);
   }
-  const q = track.item;
-  pick3d.visible = !!q;
+  const q = track.item,
+    took = track.took;
+  pick3d.visible = !!q || !!took;
+  /* the lantern he takes shrinks into his hand instead of going out */
+  if (took && !q) {
+    const k = (t - took.at) / 0.24;
+    pick3d.position.set(took.x + (p.x - took.x) * Math.min(1, k), 1.35 + (p.y - 0.2) * Math.min(1, k), 0);
+    pick3d.scale.setScalar(Math.max(0.001, 1 - k * k));
+    if (k >= 1 || k < 0) track.took = null;
+  } else {
+    track.took = null;
+    pick3d.scale.setScalar(1);
+  }
   if (q) {
     const z = G.dist - q.s,
       D = pick3d.userData;

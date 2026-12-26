@@ -144,18 +144,19 @@ export const profileUi = {
         ['Favourite power', pw === null ? 'None yet' : powerOf(pw).name],
         ['Coins collected', N(s.coins)],
         ['Coins spent', N(s.spent)],
+        ['Diamonds found', N(s.gem_got)],
         ['Continues', N(s.continues)]
       ]);
       head('Moves');
       list([
         ['Jumps', N(s.jump)],
         ['Slides', N(s.slide)],
-        ['Storm Dashes', N(s.dash)],
+        ['Dashes', N(s.dash)],
         ['Near misses', N(s.near)],
         ['Obstacles smashed', N(s.smash)],
-        ['Khanjars thrown', N(s.khanjar)],
+        ['Daggers thrown', N(s.khanjar)],
         ['Power-ups used', N(s.power)],
-        ['Relic shards', N(s.relics)],
+        ['Relics found', N(s.relics)],
         ['Level goals', N(s.goals)]
       ]);
       head('Account');
@@ -166,7 +167,7 @@ export const profileUi = {
     }
     if (this.card === 'world') {
       const mx = Math.max(1, ...Object.values(D.maps.biomes));
-      head('Distance by biome');
+      head('Distance in each land');
       BIOMES.forEach((b, i) => bar(b.name, D.maps.biomes[i], mx, km(D.maps.biomes[i]), hex(new THREE.Color(b.rim).lerp(_white, 0.15))));
       head('Jinn');
       JINN.forEach((j) => {

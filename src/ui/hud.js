@@ -24,7 +24,7 @@ export const hudUi = {
   satchel() {
     const box = $('nrsw-satchel'),
       hand = satchel.hand,
-      open = hoard.opened(0);
+      open = satchel.size;
     if (this.cache.satV !== satchel.v || this.cache.satO !== open) {
       this.cache.satV = satchel.v;
       this.cache.satO = open;
@@ -33,11 +33,11 @@ export const hudUi = {
         const i = b.dataset.slot,
           s = i === 'hand' ? hand && { k: hand.k, n: 1 } : satchel.slots[i],
           q = s && powerOf(s.k);
-        b.hidden = i === 'hand' ? !hand : i === '2' && !open;
+        b.hidden = i === 'hand' ? !hand : +i >= open;
         b.dataset.full = !!s;
         b.dataset.two = !!s && s.n > 1;
         b.style.backgroundColor = q ? '#' + new THREE.Color(q.col).multiplyScalar(0.42).getHexString() : '';
-        b.setAttribute('aria-label', q ? (i === 'hand' ? 'Use now: ' : hand ? 'Swap for: ' : 'Use: ') + q.name : 'Empty pocket');
+        b.setAttribute('aria-label', q ? (i === 'hand' ? 'Use now: ' : hand ? 'Swap for: ' : 'Use: ') + q.name : 'Empty power slot');
         b.innerHTML = q
           ? `<svg viewBox="0 0 60 60" aria-hidden="true"><path d="${ICON[s.k]}"/></svg>${i === 'hand' ? '<svg class="nrsw-actring" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18"/></svg><b>Use now</b>' : ''}`
           : '';
@@ -106,11 +106,15 @@ export const hudUi = {
     const e = $('nrsw-toast');
     e.textContent = t;
     e.className = 'nrsw-toast nrsw-t-' + k;
+    /* below the name of a new land while that is up */
+    e.style.marginTop = performance.now() < (this.cardEnd || 0) ? '62px' : '';
     void e.offsetWidth;
     e.classList.add('nrsw-pop');
   },
   biomeCard(t) {
     const e = $('nrsw-card');
+    this.cardEnd = performance.now() + 3300;
+    $('nrsw-toast').style.marginTop = '62px';
     e.textContent = t;
     e.classList.remove('nrsw-pop');
     void e.offsetWidth;
@@ -167,8 +171,8 @@ export const hudUi = {
     e.classList.toggle('nrsw-on', !!t);
   },
   teach(type) {
-    if (!SAVE.tips || SAVE.taught[type] >= 2 || performance.now() < (this.hintEnd || 0)) return;
-    this.hintEnd = performance.now() + 1300;
+    if (!SAVE.tips || SAVE.taught[type] >= 2 || performance.now() < (this.hintEnd || 0)) return false;
+    this.hintEnd = performance.now() + 1900;
     const touch = matchMedia('(pointer: coarse)').matches;
     SAVE.taught[type] = (SAVE.taught[type] || 0) + 1;
     this.hint(
@@ -192,19 +196,16 @@ export const hudUi = {
         broken: 'Broken road: take the solid lane',
         spike: 'Spikes: take the clear lane, or jump',
         log: touch ? 'Log: swipe up to jump it' : 'Log: jump it',
-        hawk: 'Hawk: it follows you. Slide under, or dodge late',
         press: 'Closing wall: run to the open lane',
         rotor: 'Blades: leave the middle and jump',
-        serpent: 'Serpent: take the middle and slide',
         tentacle: 'Kraken: run to the clear lane, or jump the arm',
-        crab: 'Crab: jump it or dodge',
         wave: touch ? 'Wave: swipe up to jump it' : 'Wave: jump it',
         mire: 'Soft ground: go round, or jump it',
         spire: 'Spires: change lane between them',
         guard: 'Stone guard: it follows you. Change lane late',
-        satchel: touch ? 'Tap a pocket to use a power' : 'Press 1 or 2 to use a power',
-        swap: touch ? 'Pockets full: tap one to swap, or use it now' : 'Pockets full: 1 or 2 swaps, G uses it now',
-        charm: touch ? 'Double tap: talisman' : 'Q: talisman',
+        satchel: touch ? 'Tap the power to use it' : 'Press 1 or 2 to use a power',
+        swap: touch ? 'Slots full: tap one to swap, or use it now' : 'Slots full: 1 or 2 swaps, G uses it now',
+        charm: touch ? 'Double tap: lucky charm' : 'Q: lucky charm',
         foeBolt: 'Lightning: leave the marked lane',
         foeLow: 'Low wave: jump it',
         foeHigh: 'High wave: slide under',
@@ -215,6 +216,7 @@ export const hudUi = {
     clearTimeout(this.ht);
     this.ht = setTimeout(() => this.hint(''), 1900);
     persist();
+    return true;
   },
   hud() {
     this.satchel();

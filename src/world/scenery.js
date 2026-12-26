@@ -1,16 +1,18 @@
 import * as THREE from 'three';
 import { BIOME_LEN } from '../core/constants.js';
 import { clamp, lerp, rand, seeded } from '../core/helpers.js';
-import { gfx } from '../core/quality.js';
+import { perf } from '../render/performance.js';
 import { SAVE } from '../core/save.js';
 import { BIOMES, NB, SEA, natural } from '../data/biomes.js';
 import { G, state } from '../game/state.js';
 import { M4, merge, part, rock } from '../render/geometry.js';
 import { floraDepth, shots } from '../render/flora.js';
 import { layerMat, natureArch, natureLayers } from './nature.js';
+import { look } from './look.js';
 import { river } from './rivers.js';
 import { depthMat, stdMat } from '../render/shaders.js';
 import { stage } from '../render/stage.js';
+import { weld } from '../render/weld.js';
 import { archGeometry, coverGeometry, mushroom, sceneryGeometries } from './models.js';
 import { open, scenery, terrainAt, zoneAt } from './terrain.js';
 
@@ -30,10 +32,18 @@ export const REACH = { 0: 205, 1: 185, 2: 120, 6: 62, 7: 95, 8: 210, 9: 130 },
   FAR = {};
 for (const v in REACH) FAR[v] = { value: REACH[v] };
 export const SHADOW_REACH = 46;
+/* How far a thing reaches sideways and upwards from where it stands. A crown is still in view when its trunk is behind the
+   camera, and a tall tree throws its shadow onto the road long before he gets to it. */
+function bulk(geo, spec) {
+  if (!spec) return { wide: 0, high: 0 };
+  geo.computeBoundingBox();
+  const { min, max } = geo.boundingBox;
+  return { wide: Math.max(-min.x, max.x, -min.z, max.z) * spec.k[1], high: max.y * spec.k[1] };
+}
 export function pool(b, v, geo, mat, step, cast, spec) {
   const reach = spec ? spec.reach : REACH[v],
     n = Math.ceil((reach + 44) / step),
-    m = new THREE.InstancedMesh(geo, mat, n);
+    m = new THREE.InstancedMesh(weld(geo), mat, n);
   m.frustumCulled = false;
   m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   let k = n;
@@ -48,6 +58,8 @@ export function pool(b, v, geo, mat, step, cast, spec) {
     span: k * step,
     s: new Float32Array(k),
     live: new Uint8Array(k),
+    on: new Uint8Array(k).fill(1), // planted at this level of detail
+    ...bulk(geo, spec),
     M: new Float32Array(k * 16),
     at: -1e9,
     near: 0
@@ -281,7 +293,7 @@ function lands(dist) {
 }
 export function updateScenery(dist) {
   const back = state === 'menu' || stage.camT < 0.98 ? 42 : 11,
-    thin = gfx().scenery,
+    thin = perf.soft.thin,
     step = clamp(G.speed * 0.14, 3, 7); // copy the instances less often when the ground goes by faster
   lands(dist);
   let wake = 1;
@@ -302,7 +314,7 @@ export function updateScenery(dist) {
     }
     m.position.z = dist;
     if (d.lod) d.lod.position.z = dist;
-    let dirty = Math.abs(dist - d.at) > step || d.back !== back || d.thin !== thin;
+    let dirty = Math.abs(dist - d.at) > step || d.back !== back || (d.thin !== thin && state !== 'playing');
     for (let i = 0; i < d.n; i++)
       if (d.s[i] < dist - 42) {
         placeProp(m, i, d.s[i] + (d.v === 8 && SAVE.focus ? BIOME_LEN * 2 : Math.ceil((dist - 42 - d.s[i]) / d.span) * d.span));
@@ -312,16 +324,24 @@ export function updateScenery(dist) {
     d.at = d.at < -1e8 ? dist - ((phase += 0.618) % 1) * step : dist;
     d.back = back;
     d.thin = thin;
+    /* shadows fall this far towards him, so that is how much earlier a tall thing has to start casting */
+    const cast = SHADOW_REACH + (d.high > 6 ? Math.min(34, d.high * clamp(-look.dir.z / Math.max(0.2, look.dir.y), 0, 1.4) * 0.8) : 0),
+      behind = Math.min(42, Math.max(back, 10 + d.wide));
     const A = m.instanceMatrix.array,
       lim = d.v === 8 ? d.n : Math.max(4, Math.round(d.n * thin)),
       L = d.lod,
-      swap = L ? d.spec.swap * (thin < 0.9 ? 0.65 : 1) : 1e9;
+      /* pictures take over from the plants nearer to him on slower phones, but the border moves a few metres at a time */
+      goal = L ? d.spec.swap * (thin < 0.9 ? 0.65 : 1) : 1e9,
+      swap = (d.swap = d.swap && state === 'playing' ? d.swap + clamp(goal - d.swap, -3, 3) : goal),
+      edge = d.reach * 0.96;
     let c = 0,
       e = 0;
     for (let ring = 0; ring < 2; ring++) {
-      for (let i = 0; i < lim; i++) {
+      for (let i = 0; i < d.n; i++) {
         const z = d.s[i] - dist;
-        if (!d.live[i] || z < -back || z > d.reach + step || z < SHADOW_REACH === !!ring) continue;
+        /* a slower phone gets fewer plants: they are left out where they would grow from nothing, never taken away in view */
+        if (!ring && (z > edge || z < -behind || state !== 'playing')) d.on[i] = +(i < lim);
+        if (!d.on[i] || !d.live[i] || z < -behind || z > d.reach + step || z < cast === !!ring) continue;
         if (z > swap) {
           L.instanceMatrix.array.set(d.M.subarray(i * 16, i * 16 + 16), e * 16);
           e++;

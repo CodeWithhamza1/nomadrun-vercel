@@ -1,5 +1,5 @@
 import { audio } from '../audio/audio.js';
-import { buzz } from '../core/helpers.js';
+import { pick } from '../core/helpers.js';
 import { SAVE } from '../core/save.js';
 import { biomeAt } from '../data/biomes.js';
 import { COMBOS, COMBO_WINDOW, FEARS, comboOf } from '../data/combos.js';
@@ -29,7 +29,7 @@ export const satchel = {
   recent: [], // [name, seconds ago]
   v: 0, // goes up with every change, so the buttons know when to redraw
   get size() {
-    return hoard.opened(0) ? 3 : 2;
+    return (hoard.opened(0) ? 3 : 2) + (hero().pocket || 0);
   },
   reset() {
     this.slots = [];
@@ -37,6 +37,8 @@ export const satchel = {
     this.hand = null;
     this.rest = 0;
     this.v++;
+    /* the lampbearer never sets out with an empty satchel */
+    if (hero().pocket) this.slots.push({ k: pick(['shield', 'slow', 'horn', 'gust', 'feather']), n: 1 });
   },
   /* a land favours its own powers */
   roll() {
@@ -121,7 +123,7 @@ export const satchel = {
     audio.play('horn', 0, { vol: 0.6, rate: 1.5 });
     audio.play('relic');
     stage.flash = Math.max(stage.flash, 0.5);
-    ui.toast((fresh ? 'New combination: ' : '') + c.name + '\n' + c.tip, 'relic');
+    ui.toast((fresh ? 'New combo: ' : '') + c.name + '\n' + c.tip, 'relic');
   },
   tick(dt) {
     this.rest = Math.max(0, this.rest - dt);

@@ -44,11 +44,13 @@ import { fit, resize, updateCamera } from './render/camera.js';
 import { pace, perf } from './render/performance.js';
 import { post } from './render/post.js';
 import { U, stage } from './render/stage.js';
+import { weldAll } from './render/weld.js';
 import { TEX, buildTextures, refineTextures } from './render/textures.js';
 import { app } from './ui/install.js';
 import { ui } from './ui/index.js';
 import { buildLife, flock, jellies } from './world/life.js';
 import { biome, look, setBiome, syncZone } from './world/look.js';
+import { herds } from './world/herds.js';
 import { landmarks } from './world/landmarks.js';
 import { buildScenery } from './world/scenery.js';
 import { buildSilhouettes, buildSky } from './world/sky.js';
@@ -56,6 +58,7 @@ import { buildGround, groundMats, groundMesh, scenery, silMeshes, zone } from '.
 import { WEATHER, buildStorm, cardMesh, particleMesh } from './world/weather.js';
 import { buildSealife } from './world/sealife.js';
 import { bendAt } from './world/path.js';
+import { bits } from './world/bits.js';
 import { buildPrints, prints } from './world/prints.js';
 import { buildRivers, river, riverParts } from './world/rivers.js';
 import { buildMood } from './world/mood.js';
@@ -151,8 +154,8 @@ export function update(dt) {
   if (p.dash > 0 && !REDUCED)
     for (let i = 0; i < 2; i++)
       stage.fx.add(p.x + (i ? 1 : -1) * rand(0.8, 1.9), rand(0.2, 2.4), rand(-3, 0), 0, 0, 14, 0.07, 0.35, 0x9fe4ff, 0, 0.6, 1);
-  /* past 30 m/s the wind draws lines at the edges of the road */
-  if (state === 'playing' && G.speed > 30 && !REDUCED && Math.random() < dt * (G.speed - 30) * 1.5)
+  /* past 24 m/s the wind draws lines at the edges of the road */
+  if (state === 'playing' && G.speed > 24 && !REDUCED && Math.random() < dt * (G.speed - 24) * 2)
     stage.fx.add((Math.random() < 0.5 ? -1 : 1) * rand(3, 5.5), rand(0.3, 3), rand(-22, -8), 0, 0, 16, 0.045, 0.7, 0xf2e6d2, 0, 0.6, 1);
   /* storm presentation: distance, lightning, thunder */
   const sz = state === 'menu' ? 16 : 6 + G.gap * 0.5;
@@ -172,14 +175,14 @@ export function update(dt) {
     post.blur,
     state !== 'playing' || REDUCED
       ? 0
-      : (p.dash > 0 ? 0.2 : 0) + (SAVE.focus ? 0 : (G.sprinting ? 0.1 : 0) + clamp((G.speed - 22) / 32, 0, 1) * 0.1),
+      : (p.dash > 0 ? 0.2 : 0) + (SAVE.focus ? 0 : (G.sprinting ? 0.1 : 0) + clamp((G.speed - 20) / 24, 0, 1) * 0.08),
     6,
     dt
   );
   post.vig = damp(post.vig, p.dash > 0 ? 0.9 : p.haze > 0 ? 0.6 : 0, 6, dt);
   audio.setStorm(state === 'gameover' ? 0 : G.stormK);
   audio.setWind(state === 'playing' ? clamp((G.speed - 8) / 60, 0, 1) : state === 'menu' ? 0.12 : 0, p.y > 0.1);
-  audio.tick(clamp((G.speed - 13) / 42, 0, 1), state === 'playing');
+  audio.tick(clamp((G.speed - 12) / 25, 0, 1), state === 'playing');
   score.scene(audio, real, {
     level: G.level + tune.lift * 0.5,
     combo: G.combo,
@@ -237,8 +240,47 @@ export function frame(t) {
   stage.fresh = false;
   const dt = pace.idle ? Math.min(raw, 0.1) : pace.smooth(raw),
     n = Math.ceil(dt / 0.022);
+  perf.ease(raw);
   for (let i = 0; i < n; i++) update(dt / n);
   post.render();
+}
+/* Draws every single thing there is once, also what is hidden or out of sight: its shaders and shadows are then ready. A
+   shader that is built when something first appears costs a phone several pictures in the middle of a run. */
+function warm() {
+  const was = [];
+  stage.scene.traverse((o) => {
+    if (!o.isMesh && !o.isGroup) return;
+    was.push([o, o.visible, o.frustumCulled]);
+    o.visible = true;
+    o.frustumCulled = false;
+  });
+  /* Shadows of plain things. Which shader three.js takes for them depends on what was drawn just before, so every kind is
+     drawn here: each way a surface can face, single and in numbers, with a picture on it and without */
+  const g = new THREE.BoxGeometry(0.01, 0.01, 0.01),
+    dots = [];
+  for (const map of [null, TEX.salt.map])
+    for (const side of [THREE.FrontSide, THREE.BackSide, THREE.DoubleSide])
+      for (const many of [1, 0]) {
+        const mat = new THREE.MeshBasicMaterial({ side, map, colorWrite: false, depthWrite: false }),
+          m = many ? new THREE.InstancedMesh(g, mat, 1) : new THREE.Mesh(g, mat);
+        if (many) m.setMatrixAt(0, new THREE.Matrix4());
+        m.castShadow = true;
+        m.frustumCulled = false;
+        m.position.set(0, 1, -5);
+        stage.scene.add(m);
+        dots.push(m);
+      }
+  post.warm();
+  for (const m of dots) {
+    stage.scene.remove(m);
+    m.material.dispose();
+    if (m.dispose) m.dispose();
+  }
+  g.dispose();
+  for (const [o, v, f] of was) {
+    o.visible = v;
+    o.frustumCulled = f;
+  }
 }
 export async function boot() {
   profile.load();
@@ -249,7 +291,7 @@ export async function boot() {
       return new Promise((r) => setTimeout(r, 0));
     };
   try {
-    stage.renderer = new THREE.WebGLRenderer({ canvas: $('nrsw-canvas'), antialias: !TOUCH, powerPreference: 'high-performance' });
+    stage.renderer = new THREE.WebGLRenderer({ canvas: $('nrsw-canvas'), antialias: false, powerPreference: 'high-performance' });
   } catch (e) {
     $('nrsw-loadmsg').textContent = 'This game needs WebGL, which this browser has turned off or does not support.';
     return;
@@ -257,7 +299,7 @@ export async function boot() {
   stage.renderer.toneMapping = THREE.ACESFilmicToneMapping;
   stage.renderer.toneMappingExposure = 1;
   stage.renderer.shadowMap.enabled = true;
-  stage.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  stage.renderer.shadowMap.type = TOUCH ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
   stage.maxAniso = Math.min(TOUCH ? 4 : 8, stage.renderer.capabilities.getMaxAnisotropy());
   if (SAVE.autoDiv) pace.div = SAVE.autoDiv;
   post.scale = SAVE.autoScale;
@@ -274,6 +316,8 @@ export async function boot() {
   await breathe(0.75);
   buildScenery();
   landmarks.build();
+  herds.build();
+  bits.build();
   stage.weather = WEATHER.map((w) => particleMesh(Object.assign({}, w, { n: Math.round(w.n * 1.4) })));
   stage.wisps = particleMesh({ n: 240, size: 0.5, asp: 2.4, col: 0x332222, a: 0.5, vel: [0, 0, 0], sway: 1, add: 0 });
   buildStorm();
@@ -292,6 +336,7 @@ export async function boot() {
   buildGear();
   buildMood();
   debris.init();
+  weldAll(stage.scene);
   stage.nomad = new Nomad();
   post.init();
   resetRun();
@@ -345,8 +390,8 @@ export async function boot() {
     for (const t of ['spike', 'press', 'rotor']) track.add(b, t, 1, G.dist + 20);
     track.mire(b, 1, G.dist + 20, 3);
   }
-  for (const t of ['tentacle', 'crab', 'wave']) track.add(SEA, t, 1, G.dist + 20);
-  for (const t of ['log', 'hawk', 'serpent']) track.add(1, t, 1, G.dist + 20).a = 0.5;
+  for (const t of ['tentacle', 'wave']) track.add(SEA, t, 1, G.dist + 20);
+  for (const t of ['log']) track.add(1, t, 1, G.dist + 20).a = 0.5;
   for (let b = 0; b < NB; b++)
     for (const t of ['low', 'over', 'block']) {
       track.add(b, t, 1, G.dist + 20);
@@ -365,7 +410,9 @@ export async function boot() {
     track.add(b, 'guard', 1, G.dist + 20);
   }
   forks.show(true);
+  herds.show(true);
   finds.add('key', G.dist + 9, 0);
+  finds.add('gem', G.dist + 9, 1);
   finds.add('wood', G.dist + 9, 0);
   finds.add('iron', G.dist + 9, 0);
   riddle.lay(G.dist + 9, 2);
@@ -380,6 +427,7 @@ export async function boot() {
   blade.list.forEach((b) => (b.o.visible = true));
   post.render();
   forks.show(false);
+  herds.show(false);
   landmarks.list.forEach((q) => (q.m.visible = q.on));
   /* the lands out of reach go back to sleep */
   scenery.forEach((m) => {
@@ -414,12 +462,14 @@ export async function boot() {
   for (const k in stage.nomad.gear) stage.nomad.gear[k].visible = true;
   for (const k in stage.nomad.armKit) stage.nomad.armKit[k].visible = true;
   post.render();
+  warm();
   stage.nomad.become(SAVE.hero, SAVE.outfit);
   track.clear(1e12);
   debris.list.forEach((d) => (d.l = 0));
   await breathe(1);
   setBiome(G.order[0], true);
   update(0.001);
+  perf.drawn = true;
   $('nrsw-load').classList.add('nrsw-done');
   setTimeout(refineTextures, 2500);
   if (import.meta.env.VITE_TEST && location.hash === '#dev')
@@ -427,6 +477,7 @@ export async function boot() {
       bendAt,
       river,
       landmarks,
+      herds,
       satchel,
       hoard,
       forks,

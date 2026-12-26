@@ -1403,7 +1403,7 @@ export const warden = {
     audio.duel = true;
     ui.cine(2.2);
     ui.foe(this);
-    ui.levelCard2(this.kind.name, this.met < 3 ? 'Throw your khanjar at it' : 'Throw, dodge, dash');
+    ui.levelCard2(this.kind.name, this.met < 3 ? 'Throw your dagger at it' : 'Throw, dodge, dash');
     /* what it fears is somewhere on the road ahead, unless the runner carries it already */
     const fear = FEARS[this.kind.id];
     if (!satchel.slots.some((s) => s.k === fear)) {

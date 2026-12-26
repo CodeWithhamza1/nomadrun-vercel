@@ -4,7 +4,8 @@ import { U, stage } from '../render/stage.js';
 export const _p = new THREE.Vector3();
 /* Verlet cloth in world space: gravity, headwind, stretch limits, body collision */
 export class Cloth {
-  constructor(cols, rows, len, width, pins, mat) {
+  /* pleat(u, v): folds pressed into the picture of the cloth, in metres; with it the cloth is also drawn twice as fine */
+  constructor(cols, rows, len, width, pins, mat, pleat) {
     const n = cols * rows;
     Object.assign(this, {
       cols,
@@ -17,7 +18,15 @@ export class Cloth {
       pdt: 0.016,
       fresh: true
     });
-    this.geo = new THREE.PlaneGeometry(1, 1, cols - 1, rows - 1);
+    this.pleat = pleat;
+    const fine = pleat ? 2 : 1;
+    this.geo = new THREE.PlaneGeometry(1, 1, (cols - 1) * fine, (rows - 1) * fine);
+    if (pleat) {
+      const w = (cols - 1) * 2 + 1,
+        h = (rows - 1) * 2 + 1;
+      this.fold = new Float32Array(w * h);
+      for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) this.fold[r * w + c] = pleat(c / (w - 1), r / (h - 1));
+    }
     this.mesh = new THREE.Mesh(this.geo, mat);
     this.mesh.castShadow = true;
     this.mesh.receiveShadow = false;
@@ -138,8 +147,41 @@ export class Cloth {
         if (P[i + 1] > P[1] + 0.06) P[i + 1] = P[1] + 0.06;
       }
     }
-    this.geo.attributes.position.array.set(P);
-    this.geo.attributes.position.needsUpdate = true;
+    const out = this.geo.attributes.position;
+    if (this.pleat) this.refine(out);
+    else out.array.set(P);
+    out.needsUpdate = true;
     this.geo.computeVertexNormals();
+  }
+  /* a point between every two, on the curve through its neighbours; then the pleats, pushed out along the cloth's own normal */
+  refine(out) {
+    const { cols: C, rows: R, P, fold } = this,
+      W = (C - 1) * 2 + 1,
+      H = (R - 1) * 2 + 1,
+      O = out.array,
+      mid = (i0, i1, i2, i3, to, A) => {
+        for (let k = 0; k < 3; k++) A[to + k] = (9 * (A[i1 + k] + A[i2 + k]) - A[i0 + k] - A[i3 + k]) / 16;
+      };
+    for (let r = 0; r < R; r++) {
+      const row = r * 2 * W;
+      for (let c = 0; c < C; c++) for (let k = 0; k < 3; k++) O[(row + c * 2) * 3 + k] = P[(r * C + c) * 3 + k];
+      for (let c = 0; c < C - 1; c++) {
+        const at = (q) => (row + Math.max(0, Math.min(C - 1, q)) * 2) * 3;
+        mid(at(c - 1), at(c), at(c + 1), at(c + 2), (row + c * 2 + 1) * 3, O);
+      }
+    }
+    for (let r = 0; r < R - 1; r++)
+      for (let c = 0; c < W; c++) {
+        const at = (q) => (Math.max(0, Math.min(R - 1, q)) * 2 * W + c) * 3;
+        mid(at(r - 1), at(r), at(r + 1), at(r + 2), ((r * 2 + 1) * W + c) * 3, O);
+      }
+    this.geo.computeVertexNormals();
+    const N = this.geo.attributes.normal.array;
+    for (let i = 0; i < W * H; i++) {
+      const f = fold[i];
+      O[i * 3] += N[i * 3] * f;
+      O[i * 3 + 1] += N[i * 3 + 1] * f;
+      O[i * 3 + 2] += N[i * 3 + 2] * f;
+    }
   }
 }

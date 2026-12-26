@@ -3,15 +3,16 @@ import { $ } from '../core/helpers.js';
 import { ARTEFACTS, COLLECTION } from '../data/artefacts.js';
 import { BIOMES } from '../data/biomes.js';
 import { COMBOS, FEARS } from '../data/combos.js';
+import { GEM_LANDS } from '../data/economy.js';
 import { JINN } from '../data/jinn.js';
 import { ICON, POWERS, powerOf } from '../data/powers.js';
 import { hoard } from '../game/hoard.js';
 import { profile } from '../player/profile.js';
 
 const NOTE = {
-  powers: 'A power waits in your satchel until you tap it. Two of a kind share a pocket.',
-  combos: 'Use two powers within a few seconds of each other, in either order.',
-  artefacts: 'One in every land, behind iron doors and at the end of riddles.',
+  powers: 'Pick up a power, then tap it to use it. Two of the same kind share one slot.',
+  combos: 'Use these two powers within a few seconds of each other, in any order.',
+  artefacts: 'One in every land. Look in iron chests and solve riddles to find them. Collect more to unlock rewards.',
   jinn: "Names and traits come from the sources listed. The texts say jinn are made of smokeless fire and stay unseen, and do not describe their faces, so how they look here is the artist's imagination."
 };
 const dark = (c) => '#' + new THREE.Color(c).multiplyScalar(0.45).getHexString();
@@ -43,6 +44,8 @@ export const codexUi = {
       used = profile.data.maps.powers;
     box.textContent = '';
     for (const b of document.querySelectorAll('[data-page]')) b.setAttribute('aria-pressed', b.dataset.page === this.page);
+    if (this.shown !== this.page) $('nrsw-codexscroll').scrollTop = 0;
+    this.shown = this.page;
     $('nrsw-codexnote').textContent = NOTE[this.page];
     if (this.page === 'powers')
       for (const q of POWERS) {
@@ -55,12 +58,20 @@ export const codexUi = {
         box.append(entry(c.of, n ? c.name : 'Not found yet', n ? c.tip : c.of.map((k) => powerOf(k).name).join(' with '), '', !n));
       }
     if (this.page === 'artefacts') {
+      box.append(
+        entry(
+          [],
+          'Diamonds',
+          'They let you continue after a fall. Rare, and only in these lands.',
+          GEM_LANDS.map((b) => BIOMES[b].name).join(', ')
+        )
+      );
       const n = hoard.count;
       for (const [need, what] of COLLECTION)
-        box.append(entry([], `${need} artefacts`, what, n >= need ? 'Opened' : `${n} of ${need}`, n < need));
+        box.append(entry([], `Collect ${need} treasures`, what, n >= need ? 'Unlocked' : `${n} of ${need}`, n < need));
       for (const a of ARTEFACTS) {
         const has = hoard.has(a.land);
-        box.append(entry([], has ? a.name : 'Still lost', has ? a.about : `Somewhere in ${BIOMES[a.land].name}`, '', !has));
+        box.append(entry([], has ? a.name : 'Not found yet', has ? a.about : `Somewhere in ${BIOMES[a.land].name}`, '', !has));
       }
     }
     if (this.page === 'jinn')

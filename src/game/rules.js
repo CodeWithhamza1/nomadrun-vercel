@@ -20,12 +20,15 @@ import { quests } from './quests.js';
 import { G, go, p, state } from './state.js';
 import { prints } from '../world/prints.js';
 import { river } from '../world/rivers.js';
+import { bits } from '../world/bits.js';
+import { puddle } from '../world/terrain.js';
 import { satchel } from './satchel.js';
 import { found } from './shards.js';
-import { HIT, STAGGER, track } from './track.js';
+import { HIT, STAGGER, knock, track } from './track.js';
 import { motion } from '../input/motion.js';
 import { profile } from '../player/profile.js';
 import { U, stage } from '../render/stage.js';
+import { trail } from '../world/path.js';
 import { ui } from '../ui/ui.js';
 import { biome, look, setBiome } from '../world/look.js';
 
@@ -59,7 +62,7 @@ export const act = {
     p.held = true;
     if (p.y > 0.02 && (hero().air || powers.leaf) && !p.air) {
       p.air = 1;
-      p.vy = 10.4;
+      p.vy = 9.2;
       p.jumpAge = 0;
       audio.play('jump', 0, { rate: 1.25 });
       stage.fx.burst(p.x, p.y + 0.1, 0, 14, 0xbfeaff, 3, 0.12, 0.5, 0);
@@ -71,7 +74,7 @@ export const act = {
       return;
     }
     p.slide = 0;
-    p.vy = powers.on('feather') ? 12.6 : 11.2;
+    p.vy = powers.on('feather') ? 11.6 : 10.4;
     p.y = 0.03;
     p.jumpAge = 0;
     p.roll = 0;
@@ -192,9 +195,11 @@ export function simulate(dt) {
   else if (p.slide > 0) want *= lerp(1.06, 0.92 + 0.1 * (1 - grip()), clamp(p.slideAge / 0.66, 0, 1));
   if (p.dash > 0) want = Math.min(65, v0 * 1.55);
   if (powers.on('rush')) want = Math.min(65, Math.max(v0 * 1.5, v0 + 13));
+  /* a hill takes speed, and gives it back on the other side */
+  want *= 1 - clamp(trail.grade * 0.55, -0.05, 0.06);
   /* he has weight: legs can only add so much speed each second, though losing it is quick */
   const boost = p.dash > 0 || powers.on('rush');
-  G.speed += clamp((want - G.speed) * (boost ? 7 : 3.8), -34, boost ? 90 : 15) * dt;
+  G.speed += clamp((want - G.speed) * (boost ? 6 : want > G.speed ? 2.4 : 3.6), -34, boost ? 70 : 9) * dt;
   const dz = G.speed * dt,
     prev = G.dist;
   G.dist += dz;
@@ -216,9 +221,20 @@ export function simulate(dt) {
     G.gap = Math.min(100, G.gap + (G.speed - storm) * dt);
   }
   if (G.gap <= 0) {
-    G.gap = 0;
-    go('gameover', 'storm');
-    return dz;
+    /* The storm no longer ends a run. It rolls over him: combo and breath are gone, and for a moment so is the view */
+    G.gap = 45;
+    G.combo = 1;
+    G.chain = 0;
+    G.stamina = Math.min(G.stamina, 25);
+    p.haze = 2.2;
+    p.stumble = 0.45;
+    p.safe = Math.max(p.safe, 1.8);
+    stage.flash = 1;
+    stage.shake = Math.max(stage.shake, 0.7);
+    audio.play('dust');
+    audio.play('thunder');
+    buzz(120);
+    ui.toast('The storm rolls over you\ncombo and stamina lost', 'warn');
   }
   /* --- timers --- */
   director.update(dt);
@@ -255,7 +271,7 @@ export function simulate(dt) {
        swipes run together and a change of mind has to be braked first */
     const g = grip(),
       hold = g * (p.y > 0.05 ? 0.84 : p.slide > 0 ? 0.9 : 1),
-      w = (21 + Math.min(G.speed, 50) * 0.14) * hold,
+      w = (17.5 + Math.min(G.speed, 40) * 0.14) * hold,
       z = 0.9 - (1 - g) * 0.85,
       h = dt / 3;
     for (let i = 0; i < 3; i++) {
@@ -304,10 +320,10 @@ export function simulate(dt) {
     p.qslide = false;
     p.y = damp(p.y, 1.1 + Math.sin(U.uTime.value * 2.2) * 0.08, 7, dt);
   } else if (p.y > 0 || p.vy > 0) {
-    const apex = Math.abs(p.vy) < 2.2 && p.vy > -2.2 ? 0.72 : 1;
+    const apex = Math.abs(p.vy) < 1.8 ? 0.8 : 1;
     const fell = p.vy;
-    const slow = lerp(0.76, 1, clamp((G.speed - 14) / 20, 0, 1)),
-      pull = powers.on('feather') && p.vy > -8 ? 27 : (p.vy > 0 && p.held ? 23 : p.vy < 0 ? 42 : 38) * slow;
+    /* one arc: about 1.75 m and two thirds of a second, up to 2.4 m while the finger stays down */
+    const pull = powers.on('feather') && p.vy > -8 ? 21 : p.vy > 0 && p.held ? 22.5 : p.vy < 0 ? 33 : 31;
     p.vy -= pull * apex * dt;
     p.y += p.vy * dt;
     if (p.y <= 0) {
@@ -359,13 +375,37 @@ export function simulate(dt) {
   G.ford = ford;
   /* --- footsteps --- */
   if (p.y === 0 && p.slide <= 0 && !p.ride) {
-    const n = Math.floor(stage.nomad.phase / Math.PI + 0.5);
+    const n = Math.floor(stage.nomad.phase / Math.PI - 0.04);
     if (n !== G.foot) {
       G.foot = n;
       const right = n & 1,
         wet = river.wade(G.dist),
+        fx = p.x + (right ? 0.1 : -0.1),
+        pool = wet ? 0 : puddle(fx, G.dist + 0.2),
         deck = !wet && river.onBridge(G.dist);
-      audio.play('step', right, { pan: right ? 0.12 : -0.12, on: wet ? 'water' : deck ? 'wood' : '' });
+      audio.play('step', right, { pan: right ? 0.12 : -0.12, on: wet || pool > 0.5 ? 'water' : deck ? 'wood' : '' });
+      bits.step(fx, G.dist);
+      if (pool > 0.3 && !deck) {
+        /* water jumps out sideways from under the sole */
+        U.uSplash.value.set(fx, (G.dist + 0.2) % 512, 0);
+        for (let i = 0; i < 9; i++) {
+          const a = rand(6.28);
+          stage.fx.add(
+            fx,
+            0.06,
+            -0.15,
+            Math.cos(a) * rand(1, 3),
+            rand(1, 2.8),
+            Math.sin(a) * 1.6 + 3,
+            rand(0.03, 0.08),
+            0.45,
+            0xe6f2f8,
+            -9,
+            0.7,
+            1.4
+          );
+        }
+      }
       if (wet) {
         stage.fx.burst(p.x + (right ? 0.15 : -0.15), 0.12, 0, 9, 0xe8f8ff, 3.2, 0.13, 0.55, -9);
         stage.fx.add(p.x, 0.1, 0.3, rand(-1, 1), 1.6, 3, 0.3, 0.4, 0xdff2fa, -4, 0.35, 2);
@@ -399,10 +439,12 @@ export function simulate(dt) {
   return dz;
 }
 /* what the tide pearl shrugs off */
-const WET = ['wave', 'geyser', 'tentacle', 'crab', 'serpent'];
+const WET = ['wave', 'geyser', 'tentacle'];
 export function collide(prev, dt) {
   const d = G.dist,
-    height = p.slide > 0 ? 0.72 : 1.62;
+    height = p.slide > 0 ? 0.72 : 1.62,
+    /* in the air he draws his feet up under him */
+    feet = p.y + (p.y > 0.12 ? 0.22 : 0);
   for (const o of track.obs) {
     if (o.gone) {
       o.passed = true;
@@ -436,17 +478,16 @@ export function collide(prev, dt) {
           );
           stage.fx.burst(p.x, 0.2, 0, 8, BIOMES[o.b].dust, 2.4, 0.16, 0.6, -4);
         }
-      } else if (!o.taught && o.s - d < G.speed * 1.15 && o.s > d) {
+      } else if (!o.taught && o.s - d < G.speed * 2 && o.s > d) {
         o.taught = 1;
-        ui.teach('mire');
+        if (ui.teach('mire')) director.breath(0.1);
       }
       continue;
     }
     let [hd, y0, y1] = HIT[o.type];
-    /* the post in the middle of the blades; the arch in the middle of the serpent */
+    /* the post in the middle of the blades */
     if (o.type === 'rotor' && Math.abs(p.x) < 0.85) y1 = 9;
-    if (o.type === 'serpent' && Math.abs(p.x) < 1.3) y0 = 1.34;
-    if ((o.type === 'spike' || o.type === 'serpent') && !o.go) continue;
+    if (o.type === 'spike' && !o.go) continue;
     if (o.type === 'swing') y0 = o.yb;
     if (o.type === 'beam') {
       y0 = o.yb - 0.14;
@@ -463,19 +504,21 @@ export function collide(prev, dt) {
       if (prev > b) o.passed = true;
       continue;
     }
-    if (!o.taught && o.s - d < G.speed * 1.15 && o.s > d) {
+    if (!o.taught && o.s - d < G.speed * 2.1 && o.s > d) {
       o.taught = 1;
-      ui.teach(o.type);
+      if (ui.teach(o.type)) director.breath(0.12);
     }
     if (d < a) {
       continue;
     }
     if (prev > b) {
       o.passed = true;
-      if (['block', 'slider', 'boulder', 'swing', 'drop', 'topple', 'shard', 'press', 'hawk', 'spire', 'serpent'].includes(o.type))
+      if (['block', 'slider', 'boulder', 'swing', 'drop', 'topple', 'shard', 'press', 'spire'].includes(o.type))
         audio.play('whoosh', 0, { pan: clamp((o.x - p.x) / 3, -1, 1), vol: clamp(G.speed / 26, 0.4, 1.3), rate: 0.85 + G.speed / 90 });
+      if (o.out && p.laneAge < 0.24 && !o.hit) director.late();
       if (!o.hit && o.near) {
         comboUp(1);
+        knock(o, Math.sign(o.x - p.x) || 1, 0.16, 0.2);
         G.score += 25 * G.combo;
         G.near++;
         director.good();
@@ -485,7 +528,7 @@ export function collide(prev, dt) {
       }
       continue;
     }
-    const overlap = gx < 0 && o.live && p.y < y1 && p.y + height > y0;
+    const overlap = gx < 0 && o.live && feet < y1 && p.y + height > y0;
     if (!overlap) {
       if (gx >= 0) o.out = 1;
       if (gx < 0) {
@@ -510,12 +553,18 @@ export function collide(prev, dt) {
       o.passed = true;
       continue;
     }
+    /* he was past the middle of it before he stepped over: nothing left there to run into */
+    if (p.dash <= 0 && o.out && p.laneAge < 0.4 && d > o.s) {
+      o.near = 1;
+      o.passed = true;
+      continue;
+    }
     const leaving =
       p.dash <= 0 &&
       p.lt < 1 &&
       (p.to - p.from) * (p.x - o.x) >= 0 &&
       Math.abs(p.to - o.x) > o.hw + 0.1 &&
-      ['block', 'slider', 'low', 'over', 'drop', 'boulder', 'geyser', 'spire', 'spike', 'press', 'hawk'].includes(o.type);
+      ['block', 'slider', 'low', 'over', 'drop', 'boulder', 'geyser', 'spire', 'spike', 'press'].includes(o.type);
     if (leaving) {
       o.hit = o.passed = true;
       if (p.safe <= 0) {
@@ -523,6 +572,7 @@ export function collide(prev, dt) {
         p.stumble = 0.35;
         p.safe = 0.5;
         stage.nomad.jolt(0.7, Math.sign(p.x - o.x) || 1);
+        knock(o, Math.sign(o.x - p.x) || 1, 0.8, 0.4);
         G.gap -= 8;
         stage.shake = Math.max(stage.shake, 0.3);
         audio.play('stumble');
@@ -541,7 +591,6 @@ export function collide(prev, dt) {
       o.out &&
       p.laneAge < 0.28 &&
       forks.open(p.prevLane) &&
-      (p.y < 0.3 || p.ride) &&
       ['block', 'low', 'over', 'slider', 'spire', 'spike', 'press'].includes(o.type) &&
       !(SAVE.tilt && motion.live)
     ) {
@@ -555,6 +604,7 @@ export function collide(prev, dt) {
       /* thrown back off the side of it */
       p.lv = -p.lv * 0.55 + Math.sign(p.x - o.x) * 7;
       stage.nomad.jolt(1, Math.sign(p.x - o.x) || 1);
+      knock(o, Math.sign(o.x - p.x) || 1, 1, 0.5);
       slip();
       p.stumble = 0.4;
       p.safe = 0.5;
@@ -590,22 +640,15 @@ export function collide(prev, dt) {
       audio.play('stumble');
       if (o.type === 'shard') p.chill = 2;
       ui.toast(
-        o.type === 'shard'
-          ? 'Chilled  the storm gains'
-          : o.type === 'hawk'
-            ? 'Clawed  the storm gains'
-            : o.type === 'twister'
-              ? 'Tossed  the storm gains'
-              : 'Stumble  the storm gains',
+        o.type === 'shard' ? 'Chilled  the storm gains' : o.type === 'twister' ? 'Tossed  the storm gains' : 'Stumble  the storm gains',
         'warn'
       );
-      if (['swing', 'hawk', 'crab', 'wave'].includes(o.type)) {
+      if (['swing', 'wave'].includes(o.type)) {
         stage.nomad.sqv -= 2;
         if (o.type === 'wave') {
           audio.play('splash');
           stage.fx.burst(p.x, 0.8, 0, 22, 0xeafcff, 5, 0.2, 0.9, -6);
         }
-        if (o.type === 'hawk') stage.fx.burst(o.x, 1.6, 0, 12, 0x9c5c34, 3, 0.12, 0.9, -1);
         continue;
       }
       if (o.type === 'twister') {
@@ -615,7 +658,7 @@ export function collide(prev, dt) {
         p.from = p.x;
         p.to = (to - 1) * LANE;
         p.lt = 0;
-        p.vy = 9.5;
+        p.vy = 8.6;
         p.y = Math.max(p.y, 0.05);
         p.safe = 1.6;
         o.passed = true;
@@ -632,6 +675,7 @@ export function collide(prev, dt) {
       if (['geyser', 'beam'].includes(o.type)) o.passed = true;
       else shatter(o);
     } else {
+      knock(o, Math.sign(o.x - p.x) || 1, 0.5, 1.3);
       go('gameover', o.type);
       return;
     }
@@ -668,12 +712,14 @@ export function collide(prev, dt) {
   }
   const it = track.item;
   if (it && Math.abs(it.s - d) < 1.3 && Math.abs(it.x - p.x) < 1.25 && p.y < 2.4) {
+    track.took = { x: it.x, at: U.uTime.value };
     track.item = null;
     satchel.take(it.k);
   }
   finds.collect();
   const r = track.relic;
   if (r && Math.abs(r.s - d) < 1.1 && Math.abs(r.x - p.x) < 1.15 && p.y < 2) {
+    track.had = { x: r.x, s: r.s, at: U.uTime.value };
     track.relic = null;
     const what = found(r.b);
     persist();
@@ -689,9 +735,9 @@ function fell(o, prev) {
   const d = G.dist,
     late = Math.min(o.hd * 0.4, 0.45 + G.speed * 0.035),
     over = Math.abs(p.x - o.x) < o.w - 0.35;
-  if (!o.taught && o.s - o.hd - d < G.speed * 1.1 && o.s > d) {
+  if (!o.taught && o.s - o.hd - d < G.speed * 2 && o.s > d) {
     o.taught = 1;
-    ui.teach(o.w > 4 ? 'gap' : 'broken');
+    if (ui.teach(o.w > 4 ? 'gap' : 'broken')) director.breath(0.12);
   }
   if (prev > o.s + o.hd - late) {
     o.passed = true;
@@ -714,7 +760,7 @@ function fell(o, prev) {
     go('gameover', 'pit');
     return true;
   }
-  p.vy = 12;
+  p.vy = 10.4;
   p.y = 0.05;
   p.slide = 0;
   o.passed = true;

@@ -2,6 +2,7 @@ import { REDUCED } from '../core/device.js';
 import { $, clamp } from '../core/helpers.js';
 import { SAVE } from '../core/save.js';
 import { BIOMES, SEA } from '../data/biomes.js';
+import { hoard } from '../game/hoard.js';
 import { warden } from '../game/jinn.js';
 import { revive } from '../game/powerups.js';
 import { quests } from '../game/quests.js';
@@ -14,7 +15,6 @@ const N = (n) => Math.floor(n).toLocaleString('en');
 export const resultsUi = {
   results() {
     const c = {
-      storm: 'The storm caught you',
       low: 'You tripped',
       over: 'You hit a low bar',
       block: 'You ran straight into it',
@@ -45,13 +45,9 @@ export const resultsUi = {
       guard: 'Stopped by a stone guard',
       press: 'Crushed by a closing wall',
       rotor: 'Caught by spinning blades',
-      serpent: 'Struck by a sand serpent',
       tentacle: 'Struck by the kraken'
     };
-    if (biome === SEA) {
-      c.serpent = 'Struck by the Tinnin';
-      c.geyser = 'Caught by a water jet';
-    }
+    if (biome === SEA) c.geyser = 'Caught by a water jet';
     if (biome === 6) c.geyser = 'Struck by lightning';
     if (biome === 4 || biome === 2) c.geyser = 'Caught by a water jet';
     $('nrsw-cause').textContent = c[G.cause];
@@ -66,7 +62,8 @@ export const resultsUi = {
       'nrsw-r-foe': warden.banished,
       'nrsw-r-dash': G.dashes,
       'nrsw-r-biome': BIOMES[biome].name,
-      'nrsw-r-relic': G.relics
+      'nrsw-r-relic': G.relics,
+      'nrsw-r-gem': G.gems
     };
     for (const k in r) $(k).textContent = r[k];
     /* the distance counts itself out */
@@ -100,21 +97,22 @@ export const resultsUi = {
       profile.fresh = [];
       this.missionBox('nrsw-overmiss', true);
     }
-    for (const k of ['goals', 'foe', 'dash', 'relic']) {
+    for (const k of ['goals', 'foe', 'dash', 'relic', 'gem']) {
       const e = $('nrsw-r-' + k),
         z = !+e.textContent;
       e.hidden = e.previousElementSibling.hidden = z;
     }
     {
       const c = revive.cost,
-        ok = SAVE.coins >= c,
+        ok = hoard.gems >= c,
+        many = (n) => `${N(n)} ${n === 1 ? 'diamond' : 'diamonds'}`,
         b = $('nrsw-revive');
       b.disabled = !ok;
       b.innerHTML = '<span>Continue</span>';
-      b.append(Object.assign(document.createElement('span'), { className: 'nrsw-coin', textContent: N(c) }));
+      b.append(Object.assign(document.createElement('span'), { className: 'nrsw-gem', textContent: c ? N(c) : 'Free' }));
       $('nrsw-revnote').textContent = ok
-        ? `You have ${N(SAVE.coins)} coins. The next one costs ${N(revive.next)}`
-        : `You have ${N(SAVE.coins)} coins, ${N(c - SAVE.coins)} short`;
+        ? `You have ${many(hoard.gems)}`
+        : `You need ${N(c - hoard.gems)} more. Look in the forests, lava and crystal lands`;
       $('nrsw-retry').classList.toggle('nrsw-btn-main', !ok);
       b.classList.toggle('nrsw-btn-main', ok);
     }

@@ -2,8 +2,12 @@
    the dangerous side of a fork pays well, and rewards are paid once and never doubled. */
 export const COIN = [0, 1, 3, 8]; // bronze, silver, gold
 export const COIN_NAME = ['', 'Bronze', 'Silver', 'Gold'];
-/* the first continue is cheap enough for anyone; each one after it hurts a good deal more */
-export const REVIVE = [40, 150, 450, 1200, 3000, 7000];
+/* Continuing a run is paid in diamonds and stays cheap: the price never goes past the last number */
+export const REVIVE = [1, 1, 2, 2, 3];
+/* everybody starts with a few. They are found only in the forests, the lava and the crystal lands, about one per visit */
+export const GEMS_FREE = 3;
+export const GEM_LANDS = [1, 3, 5, 8];
+export const GEM_EVERY = [850, 1350]; // metres
 export const PAY = {
   level: 1,
   goal: (level) => 2 + Math.min(6, Math.floor(level / 5)),

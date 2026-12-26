@@ -4,6 +4,8 @@ import { lerp, smooth } from '../core/helpers.js';
 import { BIOMES, biomeAt } from '../data/biomes.js';
 import { G, state } from '../game/state.js';
 import { U } from '../render/stage.js';
+import { bits } from './bits.js';
+import { herds } from './herds.js';
 import { landmarks } from './landmarks.js';
 import { reseed } from './scenery.js';
 import { groundMats, groundMesh, setGround, zone } from './terrain.js';
@@ -68,6 +70,8 @@ export function syncZone(dist) {
       zone.run = run;
       reseed(dist, same);
       if (!same) landmarks.reset(dist);
+      herds.reset(dist);
+      bits.reset(dist);
     }
     zone.key = key;
     setGround('A', a);

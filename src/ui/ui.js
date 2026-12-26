@@ -2,6 +2,7 @@ import { audio } from '../audio/audio.js';
 import { $, clamp } from '../core/helpers.js';
 import { SAVE, persist } from '../core/save.js';
 import { charm } from '../game/charm.js';
+import { hoard } from '../game/hoard.js';
 import { revive } from '../game/powerups.js';
 import { act } from '../game/rules.js';
 import { satchel } from '../game/satchel.js';
@@ -142,6 +143,7 @@ export const ui = {
   menuLine() {
     const r = profile.rank;
     $('nrsw-wallet').textContent = SAVE.coins.toLocaleString('en');
+    $('nrsw-gems').textContent = hoard.gems.toLocaleString('en');
     $('nrsw-hello').textContent = profile.data.player.name;
     $('nrsw-chiprank').textContent = r.n;
     $('nrsw-chiptitle').textContent = r.title;

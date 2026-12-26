@@ -12,9 +12,9 @@ import { cloud } from '../player/cloud.js';
 import { profile } from '../player/profile.js';
 
 const NOTE = {
-  tickets: 'For one run only. Used the moment you set off.',
-  training: 'Kept for good, on every hero.',
-  charms: 'Coins on the road charge it. Double tap to use it.'
+  tickets: 'For your next run only.',
+  training: 'Yours for good, for every hero.',
+  charms: 'Collect coins to fill it, then double tap to use it.'
 };
 
 export const soukUi = {
@@ -84,7 +84,7 @@ export const soukUi = {
           pips: n,
           on: full,
           can: !full && SAVE.coins >= cost,
-          line: full ? 'Mastered' : price(cost),
+          line: full ? 'Highest level' : price(cost),
           act: () => {
             SAVE.coins -= cost;
             profile.data.stats.spent += cost;
@@ -106,7 +106,7 @@ export const soukUi = {
           col: q.col,
           on: worn,
           can: open && !worn,
-          line: worn ? 'Carrying it' : open ? 'Carry this one' : `Opens after ${c.need} missions, you have ${quests.total}`,
+          line: worn ? 'Using this one' : open ? 'Use this one' : `Opens after ${c.need} missions, you have ${quests.total}`,
           act: () => {
             SAVE.charm = c.k;
             persist();

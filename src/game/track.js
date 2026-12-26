@@ -5,8 +5,9 @@ import { BIOME_LEN, LANE, LEVEL_LEN, SETTLE } from '../core/constants.js';
 import { clamp, damp, lerp, pick, rand, smooth } from '../core/helpers.js';
 import { BIOMES, SEA, biomeAt } from '../data/biomes.js';
 import { hero } from '../data/heroes.js';
-import { LEVELS, NATIVE, baseSpeed, levelOf, since, tune } from '../data/levels.js';
+import { BEAT, LEVELS, NATIVE, REST, baseSpeed, levelOf, since, tune } from '../data/levels.js';
 import { debris } from './debris.js';
+import { GEM_EVERY, GEM_LANDS } from '../data/economy.js';
 import { finds } from './finds.js';
 import { forks } from './forks.js';
 import { coinMesh } from './gear-effects.js';
@@ -30,7 +31,7 @@ import { pitMesh, shapePit, showPits } from './pits.js';
 import { director } from './director.js';
 import { riddle } from './riddle.js';
 import { satchel } from './satchel.js';
-import { G, state } from './state.js';
+import { G, p, state } from './state.js';
 import { train } from './train.js';
 import { TRAPS, crumble, trapNames } from './traps.js';
 import { U, stage } from '../render/stage.js';
@@ -58,7 +59,7 @@ export const HIT = {
   pit: [0, 0, 0], // see fell() in rules.js
   ...Object.fromEntries(trapNames.map((k) => [k, TRAPS[k].hit]))
 };
-export const STAGGER = { tumble: 1, shard: 1, swing: 1, twister: 1, hawk: 1, crab: 1, wave: 1 };
+export const STAGGER = { tumble: 1, shard: 1, swing: 1, twister: 1, wave: 1 };
 export const HW = {
   tumble: 0.6,
   spore: 0.95,
@@ -78,6 +79,13 @@ export const HW = {
 /* bronze, silver and gold differ in colour and in size, so they can be told apart far off and without colour */
 const COIN_TINT = [null, new THREE.Color(0.86, 0.4, 0.17), new THREE.Color(0.95, 1.3, 2.4), new THREE.Color(1.5, 1.12, 0.62)],
   COIN_SIZE = [0, 0.98, 1.2, 1.5];
+/* what stands on the road by its own weight rocks when it is struck, and settles again */
+const LOOSE = { low: 1, over: 1, block: 1, spire: 1 };
+export function knock(o, side, k, ahead = 0) {
+  if (!LOOSE[o.type]) return;
+  o.wz = (o.wz || 0) - side * k * (o.type === 'block' ? 2.6 : 1.7);
+  o.wx = (o.wx || 0) - ahead * k * 2.2;
+}
 export const track = {
   obs: [],
   motes: [],
@@ -101,6 +109,7 @@ export const track = {
     this.counter = '';
     this.chestAt = start + rand(420, 620);
     this.keyAt = start + rand(700, 1100);
+    this.gemAt = start + rand(260, 620);
     this.riddleAt = start + rand(1000, 1500);
     finds.clear();
     forks.reset(start);
@@ -108,24 +117,10 @@ export const track = {
   },
   add(b, type, lane, s, wide) {
     const hz = type in HW,
-      shared = [
-        'tumble',
-        'spore',
-        'shard',
-        'beam',
-        'twister',
-        'snap',
-        'log',
-        'hawk',
-        'serpent',
-        'mire',
-        'tentacle',
-        'crab',
-        'wave'
-      ].includes(type),
+      shared = ['tumble', 'spore', 'shard', 'beam', 'twister', 'snap', 'log', 'mire', 'tentacle', 'wave'].includes(type),
       key = hz ? (shared ? '' : b) + type + '*' : b + type + (wide ? 1 : 0),
       mesh = take(key, type === 'pit' ? () => pitMesh(b, OBMAT.soft) : hz ? () => hazardMesh(type, b) : solid(GEO[key], OBMAT[b]));
-    const x = wide || ['beam', 'log', 'rotor', 'serpent', 'wave'].includes(type) ? 0 : (lane - 1) * LANE,
+    const x = wide || ['beam', 'log', 'rotor', 'wave'].includes(type) ? 0 : (lane - 1) * LANE,
       o = {
         b,
         type,
@@ -150,6 +145,7 @@ export const track = {
       };
     if (type === 'block') mesh.rotation.y = rand(-0.4, 0.4);
     if (type === 'low' || type === 'over') mesh.rotation.y = 0;
+    if (LOOSE[type]) mesh.rotation.x = mesh.rotation.z = 0;
     if (type === 'tumble') {
       o.vx = o.dir * rand(2.6, 3.8);
       o.y = 0.7;
@@ -169,7 +165,6 @@ export const track = {
       o.vx = b === 3 ? rand(-1, 1) * 4 : 0;
     }
     if (TRAPS[type] && TRAPS[type].reset) TRAPS[type].reset(o);
-    if (type === 'serpent') TRAPS.serpent.dress(o);
     this.obs.push(o);
     return o;
   },
@@ -214,7 +209,10 @@ export const track = {
       from = (k, w) => [k, at(since(k), w)],
       L = Math.floor(rand(3)),
       others = [0, 1, 2].filter((l) => l !== L),
-      side = Math.random() < 0.5 ? 0 : 2;
+      side = Math.random() < 0.5 ? 0 : 2,
+      /* metres he covers in k seconds, but never less than one beat: the time a thumb needs between two moves */
+      deep = clamp((n - 1) / 30, 0, 1),
+      beat = (k) => v * Math.max(k * lerp(1.32, 1.05, deep), lerp(...BEAT, deep)) * (1 + director.soft);
     let free = [L],
       arc = false,
       extra = 0;
@@ -227,7 +225,6 @@ export const track = {
       ['overAll', at(2, 1.1)],
       ['gate', at(3, 1.5)],
       ['mix', at(3, 1.3)],
-      ['guard', at(9, 1.3)],
       from('gap', 1.7),
       from('topple', 1.3),
       from('slider', 1.4),
@@ -246,10 +243,10 @@ export const track = {
       from('spikes', 1.4),
       from('logs', 1.3),
       from('crumble', 1.5),
-      from('hawk', 1.3),
+      from('guard', 1.4),
       from('press', 1.3),
       from('rotor', 1.2),
-      from('serpent', 1.2),
+      from('leaps', 1.2),
       from('temple', 1.2),
       from('ambush', 1.2)
     ]
@@ -289,7 +286,7 @@ export const track = {
         }
         if (h === 'mire') {
           this.mire(b, L, s, v * 0.24);
-          if (n > 4) this.mire(b, others[0], s + v * 0.4, v * 0.24);
+          if (n > 4) this.mire(b, others[0], s + v * 0.55, v * 0.24);
           free = [others[1]];
           break;
         }
@@ -333,7 +330,7 @@ export const track = {
         break;
       }
       case 'spikes': {
-        const g = v * 0.62,
+        const g = beat(0.7),
           rows = n > 12 ? 3 : 2;
         let l = L;
         for (let i = 0; i < rows; i++) {
@@ -347,31 +344,21 @@ export const track = {
       case 'logs':
         this.add(b, 'log', 1, s);
         if (n > 13) {
-          this.add(b, 'log', 1, s + v * 0.95);
-          extra = v * 0.95;
+          this.add(b, 'log', 1, s + (extra = beat(0.95)));
         }
         arc = true;
         break;
       case 'guard':
         this.add(b, 'guard', L, s);
         if (n > 21) {
-          this.add(b, 'guard', others[0], s + v * 1.35);
-          extra = v * 1.35;
-        }
-        break;
-      case 'hawk':
-        this.add(b, 'hawk', L, s);
-        if (n > 18) {
-          this.add(b, 'hawk', others[0], s + v * 0.85);
-          extra = v * 0.85;
+          this.add(b, 'guard', others[0], s + (extra = beat(1.35)));
         }
         break;
       case 'press':
         this.add(b, 'press', 2 - side, s);
         free = [side];
         if (n > 20) {
-          this.add(b, 'press', side, s + v * 1.1);
-          extra = v * 1.1;
+          this.add(b, 'press', side, s + (extra = beat(1.1)));
           free = [2 - side];
         }
         break;
@@ -380,12 +367,14 @@ export const track = {
         free = [side];
         arc = true;
         break;
-      case 'serpent':
-        this.add(b, 'serpent', 1, s);
-        free = [1];
+      case 'leaps':
+        /* two gaps, with just enough road between them to land and push off again */
+        this.pit(b, 0, 4.7, s, v * 0.17);
+        this.pit(b, 0, 4.7, s + (extra = beat(1.25)), v * 0.17);
+        arc = true;
         break;
       case 'temple': {
-        const g = v * 0.95;
+        const g = beat(0.95);
         for (const k of [0, 1, 2]) if (k !== side) this.add(b, 'spike', k, s);
         this.add(b, 'press', side, s + g);
         this.add(b, 'over', 1, s + g * 1.9, true);
@@ -394,11 +383,12 @@ export const track = {
         break;
       }
       case 'ambush': {
-        const g = v * 0.95;
-        this.add(b, 'hawk', L, s);
+        const g = beat(0.95);
+        this.add(b, 'drop', L, s);
         this.add(b, pick(['low', 'log']), 1, s + g, true);
-        this.add(b, 'hawk', others[0], s + g * 1.95);
-        extra = g * 1.95;
+        this.add(b, 'drop', others[0], s + g * 2);
+        free = [others[1]];
+        extra = g * 2;
         break;
       }
       case 'gate': {
@@ -439,21 +429,19 @@ export const track = {
       case 'combo': {
         const f = Math.random() < 0.5;
         this.add(b, f ? 'low' : 'over', 1, s, true);
-        this.add(b, f ? 'over' : 'low', 1, s + v * 0.84, true);
-        extra = v * 0.84;
+        this.add(b, f ? 'over' : 'low', 1, s + (extra = beat(0.9)), true);
         arc = f;
         break;
       }
       case 'twin': {
         const h = NATIVE[b].filter((k) => !['mire', 'wave', 'tentacle'].includes(k));
         this.add(b, pick(h), L, s);
-        this.add(b, pick(h), others[0], s + v * 0.5);
+        this.add(b, pick(h), others[0], s + (extra = beat(0.6)));
         free = [others[1]];
-        extra = v * 0.5;
         break;
       }
       case 'cross': {
-        const g = v * 0.8;
+        const g = beat(0.85);
         for (let i = 0; i < 2; i++) {
           const sd = i ? 2 - side : side,
             o = this.add(b, 'slider', sd, s + i * g);
@@ -464,14 +452,14 @@ export const track = {
         break;
       }
       case 'chain': {
-        const g = v * 1.15;
+        const g = beat(1.2);
         for (let i = 0; i < 3; i++) this.add(b, 'topple', i % 2 ? 2 - side : side, s + i * g);
         free = [side];
         extra = g * 2;
         break;
       }
       case 'rain': {
-        const g = v * 0.55,
+        const g = beat(0.65),
           o = [L, ...others];
         for (let i = 0; i < 4; i++) this.add(b, 'drop', o[i % 3], s + i * g);
         free = [o[1]];
@@ -479,7 +467,7 @@ export const track = {
         break;
       }
       case 'hammers': {
-        const g = v * 1.05;
+        const g = beat(1.1);
         const p1 = this.add(b, 'swing', 1, s),
           p2 = this.add(b, 'swing', 1, s + g);
         p2.a = -p1.a;
@@ -488,7 +476,7 @@ export const track = {
         break;
       }
       case 'weave': {
-        const g = v * 0.95;
+        const g = beat(0.95);
         let l = L;
         for (let i = 0; i < 3; i++) {
           [0, 1, 2].filter((k) => k !== l).forEach((k) => this.add(b, 'block', k, s + i * g));
@@ -501,20 +489,21 @@ export const track = {
       case 'stampede': {
         this.add(b, 'boulder', L, s + 24);
         this.add(b, 'boulder', others[0], s + 26);
-        this.add(b, 'boulder', others[1], s + 26 + v * 1.25);
+        this.add(b, 'boulder', others[1], s + 26 + (extra = beat(1.3)));
         free = [L];
-        extra = 28 + v * 1.25;
+        extra += 28;
         break;
       }
       case 'gauntlet': {
+        const g = beat(0.75);
         let l = L;
         for (let i = 0; i < 3; i++) {
-          [0, 1, 2].filter((k) => k !== l).forEach((k) => this.add(b, 'block', k, s + i * v * 0.66));
+          [0, 1, 2].filter((k) => k !== l).forEach((k) => this.add(b, 'block', k, s + i * g));
           const m = v * 0.33;
-          for (let j = 0; j < 2; j++) this.motes.push({ s: s + i * v * 0.66 - m * 0.4 + j * 1.8, x: (l - 1) * LANE, y: 0.85 });
+          for (let j = 0; j < 2; j++) this.motes.push({ s: s + i * g - m * 0.4 + j * 1.8, x: (l - 1) * LANE, y: 0.85 });
           l = l === 1 ? pick([0, 2]) : 1;
         }
-        extra = v * 1.32;
+        extra = g * 2;
         break;
       }
     }
@@ -528,9 +517,9 @@ export const track = {
         n = levelOf(run) + tune.lift,
         gap =
           Math.max(
-            18,
-            v * 0.98,
-            v * director.gap * lerp(1.7, 1.1, clamp((n - 1) / 26, 0, 1)) * lerp(1.06, 0.96, (run % LEVEL_LEN) / LEVEL_LEN)
+            17,
+            v * 1.2,
+            v * director.gap * lerp(...REST, clamp((n - 1) / 32, 0, 1)) * lerp(1.06, 0.96, (run % LEVEL_LEN) / LEVEL_LEN)
           ) *
             (this.duel ? 2.1 : 1) +
           rand(3);
@@ -617,7 +606,10 @@ export const track = {
       if (o && !this.duel && !o.solid && Math.abs(o.x) <= LANE && o.hw < 1.2 && o.type !== 'pit') {
         const at = o.s + v * 0.36,
           l = Math.round(o.x / LANE) + 1;
-        if (s > this.keyAt) {
+        if (s > this.gemAt && GEM_LANDS.includes(biomeAt(run))) {
+          finds.add('gem', at, l);
+          this.gemAt = s + rand(...GEM_EVERY) * (1 - 0.1 * train('grit'));
+        } else if (s > this.keyAt) {
           finds.add('key', at, l);
           this.keyAt = s + v * rand(60, 95);
         } else if (s > this.chestAt) {
@@ -638,6 +630,7 @@ export const track = {
   update(dt, dist) {
     const t = U.uTime.value,
       G0 = 9.81;
+    G.eye = null;
     for (let i = this.obs.length - 1; i >= 0; i--) {
       const o = this.obs[i],
         m = o.mesh,
@@ -646,6 +639,7 @@ export const track = {
         eta = -z / Math.max(8, G.speed),
         D = m.userData;
       o.t += dt;
+      if (z < -1.5 && z > -42 && (!G.eye || z > G.eye.z) && !o.passed) G.eye = { x: o.x, z };
       let y = o.y;
       if (TRAPS[o.type]) y = TRAPS[o.type].move(o, dt, z, eta, D);
       else if (o.open !== undefined) crumble(o, dt, z, eta);
@@ -860,7 +854,7 @@ export const track = {
         case 'boulder':
           if (z > -78 && !o.dead) {
             // rolls without slipping; hops when it hits a bump; crushes what it meets
-            const vb = 6.5 + o.b * 0.4;
+            const vb = 5 + (o.b % 4) * 0.4;
             o.s -= vb * dt;
             o.roll += (vb / 1.05) * dt;
             o.vy -= G0 * 1.6 * dt;
@@ -962,6 +956,15 @@ export const track = {
         y = -3.4 * (1 - smooth(o.rise));
         if (Math.random() < dt * 40) stage.fx.add(o.x + rand(-0.9, 0.9), 0.2, z, rand(-1, 1), 1.5, 0, 0.3, 0.6, 0x3a1746, 0, 0.7, 1.5);
       }
+      if (o.wz || o.wx) {
+        o.wz += (-120 * (o.rz || 0) - 7 * o.wz) * dt;
+        o.wx += (-120 * (o.rx || 0) - 7 * o.wx) * dt;
+        m.rotation.z = o.rz = (o.rz || 0) + o.wz * dt;
+        m.rotation.x = o.rx = (o.rx || 0) + o.wx * dt;
+        /* it stands on an edge while it rocks */
+        y += Math.abs(o.rz) * Math.min(o.hw, 1) * 0.8 + Math.abs(o.rx) * 0.3;
+        if (Math.abs(o.wz) + Math.abs(o.wx) + Math.abs(o.rz) + Math.abs(o.rx) < 0.02) o.wz = o.wx = 0;
+      }
       m.position.set(o.type === 'topple' ? o.bx : o.type === 'swing' ? 0 : o.x, y, z + (o.shift || 0));
       m.visible = k > 0.02 && !o.gone;
       if (z > 12 + (o.hd || 0)) {
@@ -1011,8 +1014,17 @@ export const track = {
     finds.update(dist);
     forks.update(dt, dist);
     riddle.update(dist);
-    const r = this.relic;
-    relicMesh.visible = relicBeam.visible = !!r;
+    const r = this.relic,
+      had = this.had, // the relic he has just taken: it shrinks into his hand while its light closes
+      k = had ? (t - had.at) / 0.24 : 0;
+    if (had && (r || k >= 1 || k < 0)) this.had = null;
+    relicMesh.visible = relicBeam.visible = !!(r || this.had);
+    relicMesh.scale.setScalar(this.had ? Math.max(0.001, 1 - k * k) : 1);
+    relicBeam.scale.x = this.had ? Math.max(0.001, 1 - k) : 1;
+    if (this.had) {
+      relicMesh.position.set(lerp(had.x, p.x, k), 1.15 + p.y * k, 0);
+      relicBeam.position.set(had.x, 0, dist - had.s);
+    }
     if (r) {
       const z = dist - r.s;
       relicMesh.position.set(r.x, 1.15 + Math.sin(t * 2.5) * 0.12, z);

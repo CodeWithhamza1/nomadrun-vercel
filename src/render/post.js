@@ -1,13 +1,13 @@
 import * as THREE from 'three';
 import { TOUCH } from '../core/device.js';
 import { smooth } from '../core/helpers.js';
-import { gfx, lite } from '../core/quality.js';
+import { lite } from '../core/quality.js';
+import { perf } from './performance.js';
 import { U, stage } from './stage.js';
 import { look } from '../world/look.js';
 import { river } from '../world/rivers.js';
 
 export const post = {
-  on: false,
   rt: null,
   scale: 1,
   sx: 1,
@@ -29,11 +29,14 @@ export const post = {
     this.uSc = { value: new THREE.Vector2(1, 1) };
     this.uPx = { value: new THREE.Vector2(1, 1) };
     const vs = 'varying vec2 vU; void main(){ vU=uv; gl_Position=vec4(position.xy,0.0,1.0); }',
+      /* one broken pixel (a division by nought somewhere) would spread through the glow and black out the whole picture */
+      OK = 'vec3 OK(vec3 c){ return c.r+c.g+c.b>=0.0&&c.r+c.g+c.b<1e5?c:vec3(0.0); }\n',
       T = () => ({ value: null }),
       N = (v = 0) => ({ value: v }),
-      mk = (fs, u) => new THREE.ShaderMaterial({ vertexShader: vs, fragmentShader: fs, uniforms: u, depthTest: false, depthWrite: false });
+      mk = (fs, u) =>
+        new THREE.ShaderMaterial({ vertexShader: vs, fragmentShader: OK + fs, uniforms: u, depthTest: false, depthWrite: false });
     this.mBright = mk(
-      'uniform sampler2D uT; varying vec2 vU; uniform vec2 uSc; void main(){ vec3 c=min(texture2D(uT,vU*uSc).rgb,vec3(6.0)); float l=max(c.r,max(c.g,c.b)); gl_FragColor=vec4(c*smoothstep(0.9,1.8,l),1.0); }',
+      'uniform sampler2D uT; varying vec2 vU; uniform vec2 uSc; void main(){ vec3 c=min(OK(texture2D(uT,vU*uSc).rgb),vec3(6.0)); float l=max(c.r,max(c.g,c.b)); gl_FragColor=vec4(c*smoothstep(0.9,1.8,l),1.0); }',
       { uT: T(), uSc: this.uSc }
     );
     this.mBlur = mk(
@@ -42,11 +45,11 @@ export const post = {
     );
     /* god rays: smear the sky around the sun outwards; anything dark in front carves a shaft */
     this.mRays = mk(
-      `uniform sampler2D uT; uniform vec2 uS,uSc; uniform float uAs; varying vec2 vU; void main(){ vec2 d=(uS-vU)*0.82/float(TAPS); float j=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(0.0671,0.00584)))); vec2 p=vU+d*j; vec3 c=vec3(0.0); float w=1.0; for(int i=0;i<TAPS;i++){ vec2 e=(p-uS)*vec2(uAs,1.0); vec3 t=clamp(texture2D(uT,clamp(p,0.002,0.998)*uSc).rgb-0.3,0.0,1.3); c+=t*w*exp(-dot(e,e)*9.0); w*=DECAY; p+=d; } gl_FragColor=vec4(c/float(TAPS),1.0); }`,
+      `uniform sampler2D uT; uniform vec2 uS,uSc; uniform float uAs; varying vec2 vU; void main(){ vec2 d=(uS-vU)*0.82/float(TAPS); float j=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(0.0671,0.00584)))); vec2 p=vU+d*j; vec3 c=vec3(0.0); float w=1.0; for(int i=0;i<TAPS;i++){ vec2 e=(p-uS)*vec2(uAs,1.0); vec3 t=clamp(OK(texture2D(uT,clamp(p,0.002,0.998)*uSc).rgb)-0.3,0.0,1.3); c+=t*w*exp(-dot(e,e)*9.0); w*=DECAY; p+=d; } gl_FragColor=vec4(c/float(TAPS),1.0); }`,
       { uT: T(), uSc: this.uSc, uS: N(new THREE.Vector2()), uAs: N(1) }
     );
     this.mCopy = mk(
-      'uniform sampler2D uT; varying vec2 vU; uniform vec2 uSc; void main(){ gl_FragColor=vec4(texture2D(uT,vU*uSc).rgb,1.0); }',
+      'uniform sampler2D uT; varying vec2 vU; uniform vec2 uSc; void main(){ gl_FragColor=vec4(OK(texture2D(uT,vU*uSc).rgb),1.0); }',
       {
         uT: T(),
         uSc: this.uSc
@@ -55,7 +58,7 @@ export const post = {
     this.mRays.defines = TOUCH ? { TAPS: 11, DECAY: '0.9' } : { TAPS: 20, DECAY: '0.945' };
     this.mOut = mk(
       `uniform sampler2D uT,uB,uR; uniform float uCA,uV,uBl,uRy,uFl,uSat,uTm,uGr,uBK,uAs; uniform vec2 uS,uSc,uPx; uniform vec3 uLift,uGain,uFC; varying vec2 vU;
-      vec3 S(vec2 p){ return texture2D(uT,min(p*uSc,uSc-uPx)).rgb; }
+      vec3 S(vec2 p){ return OK(texture2D(uT,min(p*uSc,uSc-uPx)).rgb); }
       #ifdef FXAA
       float L(vec3 c){ float l=dot(c,vec3(0.299,0.587,0.114)); return l/(1.0+l); }
       /* edges found from four diagonal neighbours, then softened along their own direction */
@@ -66,18 +69,18 @@ export const post = {
       void main(){ vec2 d=vU-0.5; float r=dot(d,d); vec3 c;
       if(uBl>0.002){ c=vec3(0.0); float j=fract(sin(dot(gl_FragCoord.xy,vec2(12.9,78.2)))*43758.5); for(int i=0;i<6;i++){ float k=1.0-uBl*r*2.2*(float(i)+j)/6.0; c+=S(vec2(0.5,0.46)+(vU-vec2(0.5,0.46))*k); } c/=6.0; }
       #ifdef FXAA
-      else c=edge(min(vU*uSc,uSc-uPx*2.0));
+      else c=OK(edge(min(vU*uSc,uSc-uPx*2.0)));
       #else
       else c=S(vU);
       #endif
       if(uCA>0.001){ vec2 o=d*r*uCA; c.r=mix(c.r,S(vU+o).r,0.8); c.b=mix(c.b,S(vU-o).b,0.8); }
       c+=texture2D(uB,vU).rgb*uBK; c+=texture2D(uR,vU).rgb*uRy;
       if(uFl>0.002){ vec2 ax=vec2(0.5)-uS; vec3 f=vec3(0.0); f+=uFC*blob(vU,uS+ax*0.55,0.045)*0.2; f+=uFC.brg*blob(vU,uS+ax*1.25,0.09)*0.1; f+=uFC.gbr*blob(vU,uS+ax*1.6,0.03)*0.22; float h=abs(length((vU-uS-ax*2.0)*vec2(uAs,1.0))-0.21); f+=vec3(0.5,0.7,1.0)*smoothstep(0.03,0.0,h)*0.018; f+=uFC*exp(-abs(vU.y-uS.y)*150.0)*exp(-abs(vU.x-uS.x)*uAs*2.6)*0.32; c+=f*uFl; }
-      if(uGr>0.0){ float l=dot(c,vec3(0.2126,0.7152,0.0722)); c=mix(vec3(l),c,uSat); c=0.2*pow(max(c,0.0)/0.2,vec3(1.09)); c=c*uGain+uLift*(1.0-smoothstep(0.0,0.5,l)); }
+      if(uGr>0.0){ vec3 g=c; float l=dot(g,vec3(0.2126,0.7152,0.0722)); g=mix(vec3(l),g,uSat); g=0.2*pow(max(g,0.0)/0.2,vec3(1.09)); g=g*uGain+uLift*(1.0-smoothstep(0.0,0.5,l)); c=mix(c,g,uGr); }
       c*=1.0-r*(0.62+uV); gl_FragColor=vec4(c,1.0);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
-      if(uGr>0.0){ float g=fract(sin(dot(gl_FragCoord.xy+fract(uTm)*91.7,vec2(12.9898,78.233)))*43758.5453); gl_FragColor.rgb+=(g-0.5)*0.03; }
+      if(uGr>0.0){ float g=fract(sin(dot(gl_FragCoord.xy+fract(uTm)*91.7,vec2(12.9898,78.233)))*43758.5453); gl_FragColor.rgb+=(g-0.5)*0.03*uGr; }
       }`,
       {
         uT: T(),
@@ -101,14 +104,26 @@ export const post = {
         uFC: N(new THREE.Color())
       }
     );
-    this.mOut.defines = {};
+    /* with and without edge smoothing: both are built while the game loads, so changing over costs nothing */
+    this.plain = this.mOut;
+    this.smooth = new THREE.ShaderMaterial({
+      vertexShader: vs,
+      fragmentShader: this.plain.fragmentShader,
+      uniforms: this.plain.uniforms,
+      defines: { FXAA: 1 },
+      depthTest: false,
+      depthWrite: false
+    });
   },
   size(w, h, aa) {
+    const ms = aa && !lite();
+    this.iter = lite() ? 2 : 3;
+    this.mOut = aa && !ms ? this.smooth : this.plain;
+    if (this.rt && this.rt.width === w && this.rt.height === h && this.rt.samples === (ms ? 4 : 0)) return;
     [this.rt, this.a, this.b, this.r, this.prev].forEach((t) => t && t.dispose());
     this.rt = this.a = this.b = this.r = this.prev = null;
     U.uScr.value = null;
     U.uScrK.value = 0;
-    if (!this.on) return;
     /* R11F_G11F_B10F is half the memory traffic of RGBA16F; fall back where it cannot be drawn to */
     const gl = stage.renderer.getContext();
     if (this.packed === undefined) {
@@ -132,21 +147,27 @@ export const post = {
         this.packed ? { format: 'RGB', internalFormat: 'R11F_G11F_B10F' } : {}
       ),
       sm = () => new THREE.WebGLRenderTarget(Math.max(1, w >> 2), Math.max(1, h >> 2), Object.assign({ depthBuffer: false }, o));
-    const ms = aa && !lite();
     this.rt = new THREE.WebGLRenderTarget(w, h, Object.assign({ samples: ms ? 4 : 0 }, o));
     this.a = sm();
     this.b = sm();
     this.r = sm();
     /* what water mirrors: the frame before this one, at a third of the size */
     this.prev = new THREE.WebGLRenderTarget(Math.max(1, (w / 3) | 0), Math.max(1, (h / 3) | 0), Object.assign({ depthBuffer: false }, o));
-    this.iter = lite() ? 2 : 3;
-    const fx = aa && !ms;
-    if (!!this.mOut.defines.FXAA !== fx) {
-      if (fx) this.mOut.defines.FXAA = 1;
-      else delete this.mOut.defines.FXAA;
-      this.mOut.needsUpdate = true;
-    }
     this.setScale(this.scale);
+  },
+  /* both versions of the last step are built now, whichever the settings use */
+  warm() {
+    const now = this.mOut;
+    for (const m of [this.plain, this.smooth]) {
+      this.mOut = m;
+      this.render();
+    }
+    this.mOut = now;
+    /* steps that only some views need: sun rays and the mirror in water */
+    this.mRays.uniforms.uT.value = this.mCopy.uniforms.uT.value = this.rt.texture;
+    this.pass(this.mRays, this.r);
+    this.pass(this.mCopy, this.prev);
+    stage.renderer.setRenderTarget(null);
   },
   /* dynamic resolution without reallocating anything: draw into a corner of the buffer and read back only that corner */
   setScale(k) {
@@ -178,19 +199,15 @@ export const post = {
     }
   },
   render() {
-    if (!this.on || !this.rt) {
-      stage.renderer.setRenderTarget(null);
-      stage.renderer.render(stage.scene, stage.camera);
-      return;
-    }
-    const q = gfx(),
+    if (!this.rt) return;
+    const q = perf.soft,
       u = this.mOut.uniforms,
       as = stage.camera.aspect;
     stage.renderer.setRenderTarget(this.rt);
     stage.renderer.render(stage.scene, stage.camera);
     /* only while there is water about */
     U.uScrK.value = 0;
-    if (q.reflect && (river.now || U.uWatA.value || U.uWatB.value)) {
+    if (q.reflect > 0.01 && (river.now || U.uWatA.value || U.uWatB.value)) {
       this.mCopy.uniforms.uT.value = this.rt.texture;
       this.pass(this.mCopy, this.prev);
       U.uScr.value = this.prev.texture;
@@ -201,12 +218,12 @@ export const post = {
       sx = s.x * 0.5 + 0.5,
       sy = s.y * 0.5 + 0.5,
       vis = s.z < 1 ? smooth(1.6 - Math.max(Math.abs(s.x), Math.abs(s.y))) : 0;
-    if (q.bloom) {
+    if (q.bloom > 0.01) {
       this.mBright.uniforms.uT.value = this.rt.texture;
       this.pass(this.mBright, this.a);
       this.blurInto(this.a, this.iter);
     }
-    if (q.rays && vis > 0.01) {
+    if (q.rays * vis > 0.01) {
       const r = this.mRays.uniforms;
       r.uT.value = this.rt.texture;
       r.uS.value.set(sx, sy);
@@ -216,21 +233,21 @@ export const post = {
     }
     u.uT.value = this.rt.texture;
     u.uB.value = this.a.texture;
-    u.uBK.value = q.bloom ? 0.6 : 0;
+    u.uBK.value = q.bloom > 0.01 ? q.bloom * 0.6 : 0;
     u.uR.value = this.r.texture;
-    u.uRy.value = q.rays ? vis * 0.5 : 0;
-    u.uFl.value = q.rays ? vis * (0.5 + 0.5 * smooth(1.2 - Math.abs(s.y))) : 0;
+    u.uRy.value = q.rays * vis > 0.01 ? q.rays * vis * 0.5 : 0;
+    u.uFl.value = q.rays ? q.rays * vis * (0.5 + 0.5 * smooth(1.2 - Math.abs(s.y))) : 0;
     u.uS.value.set(sx, sy);
     u.uAs.value = as;
     u.uFC.value.copy(look.sun).multiplyScalar(look.glare);
-    u.uGr.value = q.grade ? 1 : 0;
+    u.uGr.value = q.grade;
     u.uSat.value = look.sat;
     u.uLift.value.copy(look.lift);
     u.uGain.value.copy(look.gain);
     u.uTm.value = U.uTime.value;
     u.uCA.value = this.ca;
     u.uV.value = this.vig;
-    u.uBl.value = q.blur ? this.blur : 0;
+    u.uBl.value = this.blur * q.blur;
     this.pass(this.mOut, null);
   }
 };

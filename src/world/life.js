@@ -1,13 +1,16 @@
 import * as THREE from 'three';
 import { rand } from '../core/helpers.js';
 import { SAVE } from '../core/save.js';
-import { G } from '../game/state.js';
+import { audio } from '../audio/audio.js';
+import { G, state } from '../game/state.js';
 import { M4, cyl, lathe, merge, part } from '../render/geometry.js';
 import { U, stage } from '../render/stage.js';
 import { _e, _m, _q, _s, _v } from './scenery.js';
 import { zone } from './terrain.js';
 
 export let flock, jellies;
+let covey,
+  bird = { s: -1e9, t: -1, next: 120 };
 /* wildlife: a flapping flock over open country, drifting lantern jellies in the forest */
 export function buildLife() {
   const mk = (geo, n, frag, vert) => {
@@ -44,6 +47,8 @@ export function buildLife() {
     y: rand(-1, 1),
     z: Math.ceil(i / 2) * 2.4 + rand(-0.6, 0.6)
   }));
+  covey = mk(g.clone(), 12, 'gl_FragColor=vec4(mix(uC,uHazeC,f),uA);', 'q.y+=abs(q.x)*sin(uTime*(17.0+fract(ph)*5.0)+ph)*0.8;');
+  covey.visible = false;
   const dome = part(
       lathe(
         [
@@ -77,7 +82,49 @@ export function buildLife() {
     k: rand(0.8, 1.9)
   }));
 }
-export function updateLife(wt) {
+/* partridges in the grass: nobody sees them until he is almost upon them */
+function flush(dt) {
+  const b = bird,
+    d = G.dist;
+  if (d + 400 < b.next || b.next < d - 60) b.next = d + rand(90, 200);
+  if (b.t < 0 && d > b.next - 24) {
+    b.next = d + rand(140, 300);
+    if (state !== 'playing' || [1, 3, 5].includes(zone.a)) return;
+    b.t = 0;
+    b.s = d + 24;
+    b.side = Math.random() < 0.5 ? -1 : 1;
+    b.p = Array.from({ length: 12 }, () => ({
+      x: b.side * rand(4.6, 9),
+      z: rand(-3, 4),
+      vx: b.side * rand(0.5, 5),
+      vy: rand(4, 8),
+      vz: rand(3, 11),
+      at: rand(0, 0.5),
+      k: rand(0.32, 0.46)
+    }));
+    audio.play('whoosh', 0, { vol: 0.35, rate: 1.9, pan: b.side * 0.6 });
+  }
+  covey.visible = b.t >= 0;
+  if (b.t < 0) return;
+  b.t += dt;
+  covey.material.uniforms.uC.value.setHex(zone.a === 2 || zone.a === 11 ? 0xdfe6ee : 0x4a3a2a);
+  covey.material.uniforms.uA.value = 1;
+  b.p.forEach((q, i) => {
+    const t = Math.max(0, b.t - q.at),
+      drag = t / (1 + t * 0.35);
+    _e.set(-0.3, -b.side * 0.4, 0);
+    _m.compose(
+      _v.set(q.x + q.vx * drag, 0.3 + q.vy * drag, d - b.s + q.z - q.vz * t),
+      _q.setFromEuler(_e),
+      _s.setScalar(t > 0 ? q.k : 0.0001)
+    );
+    covey.setMatrixAt(i, _m);
+  });
+  covey.instanceMatrix.needsUpdate = true;
+  if (b.t > 5 || d - b.s > 30) b.t = -1;
+}
+export function updateLife(wt, dt) {
+  flush(dt);
   const t = U.uTime.value,
     a = 1 - wt(1),
     fu = flock.material.uniforms,

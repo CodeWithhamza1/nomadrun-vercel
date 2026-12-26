@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { REDUCED } from '../core/device.js';
 import { clamp, damp, lerp, rand } from '../core/helpers.js';
-import { gfx } from '../core/quality.js';
 import { SAVE } from '../core/save.js';
+import { perf } from '../render/performance.js';
 import { U, stage } from '../render/stage.js';
 import { G, p } from '../game/state.js';
 import { updateLife } from './life.js';
@@ -11,6 +11,8 @@ import { river, updateRivers } from './rivers.js';
 import { updateSealife } from './sealife.js';
 import { look, syncZone } from './look.js';
 import { SNAP, _v, updateScenery } from './scenery.js';
+import { bits } from './bits.js';
+import { herds } from './herds.js';
 import { landmarks } from './landmarks.js';
 import { updateMood } from './mood.js';
 import { groundMats, groundMesh, silMeshes, zone } from './terrain.js';
@@ -49,7 +51,7 @@ export function updateWorld(dt, dist, dz, fogMul, stormK) {
   if (gustT < -7) gustT = rand(22, 38);
   gust = damp(gust, gustT < 0 ? 1 : 0, 1.1, dt);
   stage.scene.fog.color.copy(look.haze);
-  stage.scene.fog.density = U.uFogD.value = (look.fog * (1 + gust * 0.75) * fogMul) / gfx().view;
+  stage.scene.fog.density = U.uFogD.value = (look.fog * (1 + gust * 0.75) * fogMul) / perf.soft.view;
   U.uSunW.value.copy(look.dir);
   U.uSunC.value.copy(look.sun).multiplyScalar(look.glare);
   U.uTopC.value.copy(look.sky);
@@ -96,6 +98,9 @@ export function updateWorld(dt, dist, dz, fogMul, stormK) {
   U.uFoot.value.set(p.x, dist, clamp(G.speed / 24, 0.3, 1.6), damp(U.uFoot.value.w, river.wade(dist) && p.y < 0.2 ? 1 : 0, 9, dt));
   updateScenery(dist);
   landmarks.update(dist);
+  herds.update(dt, dist);
+  U.uSplash.value.z += dt;
+  bits.update(dt, dist, gust);
   stage.weather.forEach((m, b) => {
     const a = wt(b),
       w = m.userData,
@@ -124,7 +129,7 @@ export function updateWorld(dt, dist, dz, fogMul, stormK) {
   wo.uOff.value.z = (((wo.uOff.value.z - 20 * dt) % BOX.z) + BOX.z) % BOX.z;
   wo.uOff.value.x = (wo.uOff.value.x + 5 * dt) % BOX.x;
   stage.stormWall.material.uniforms.uC.value.copy(look.haze).multiplyScalar(0.55);
-  updateLife(wt);
+  updateLife(wt, dt);
   updateSealife(wt, dt);
   /* the storm closes in from both sides as it gains */
   for (const m of stage.stormSides) {

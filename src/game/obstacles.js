@@ -5,7 +5,7 @@ import { audio } from '../audio/audio.js';
 import { seeded } from '../core/helpers.js';
 import { BIOMES, NB } from '../data/biomes.js';
 import { debris } from './debris.js';
-import { G } from './state.js';
+import { G, p } from './state.js';
 import { TRAPS } from './traps.js';
 import { M4, cone, cyl, lathe, merge, part, rock, cliff } from '../render/geometry.js';
 import { BEND_GLSL, THREE_PROJECT, stdMat } from '../render/shaders.js';
@@ -219,8 +219,12 @@ export function buildTrack() {
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, bend);
       s.vertexShader = s.vertexShader
-        .replace('#include <common>', '#include <common>\n' + BEND_GLSL)
-        .replace('#include <project_vertex>', THREE_PROJECT);
+        .replace('#include <common>', '#include <common>\nvarying float vNear;\n' + BEND_GLSL)
+        .replace('#include <project_vertex>', THREE_PROJECT + '\nvNear=smoothstep(1.4,4.2,-mvPosition.z);');
+      /* light and mist give way before they fill the camera */
+      s.fragmentShader = s.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying float vNear;')
+        .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.a*=vNear;');
     };
     return m;
   };
