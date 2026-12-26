@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { audio } from '../audio/audio.js';
 import { BIOME_LEN } from '../core/constants.js';
 import { clamp, damp, pick, rand } from '../core/helpers.js';
 import { biomeAt } from '../data/biomes.js';
@@ -116,7 +117,11 @@ export const herds = {
         else continue;
         if (q.run) {
           const near = z > -(24 + G.speed * 1.05) - a.hold * 12 && state !== 'menu';
-          if (near && !a.run) a.run = 1;
+          if (near && !a.run) {
+            a.run = 1;
+            if (!h.fled) audio.play('bolt', 0, { kind: a.k, at: [a.x, z], still: 1 });
+            h.fled = true;
+          }
           if (a.run) {
             /* away from the trail first, then with it. He is a little faster, so the herd falls behind in the end */
             const top = Math.min(q.run, Math.max(9, G.speed * 0.86)) * (0.94 + a.hold * 0.12);
@@ -138,6 +143,9 @@ export const herds = {
             if (z > -60) a.want = 0;
             a.down = damp(a.down, a.want === undefined ? a.down : a.want, 2.2, dt);
           }
+        } else if (!h.fled && z > -18 && state !== 'menu') {
+          h.fled = true;
+          audio.play('caravan', 0, { at: [a.x, z] });
         }
         a.s += Math.cos(a.yaw) * a.v * dt;
         a.x -= Math.sin(a.yaw) * a.v * dt;

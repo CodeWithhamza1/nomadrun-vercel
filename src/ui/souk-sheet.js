@@ -55,7 +55,7 @@ export const soukUi = {
       put('nrsw-wareline', line);
       b.addEventListener('click', () => {
         if (act() === false) return;
-        audio.play('relic');
+        audio.play('buy');
         cloud.soon(2000);
         this.souk();
         this.menuLine();

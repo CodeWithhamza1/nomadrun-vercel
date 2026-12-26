@@ -19,7 +19,7 @@ export function fuseRigid(root) {
     byMat = new Map();
   root.updateMatrixWorld(true);
   root.traverse((o) => {
-    if (!o.isMesh || o.isInstancedMesh || !o.material.isMeshStandardMaterial || o.material.transparent) return;
+    if (!o.isMesh || o.isInstancedMesh || o.userData.live || !o.material.isMeshStandardMaterial || o.material.transparent) return;
     const soft = o.userData.soft,
       base = parts.length;
     if (soft) for (const b of soft) parts.push({ j: b.o, vis: o, m: b.m });

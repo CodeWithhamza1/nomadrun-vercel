@@ -1,3 +1,5 @@
+import { vault } from '../render/vault.js';
+import { reward } from '../ui/reward.js';
 import { audio } from '../audio/audio.js';
 import { SAVE } from '../core/save.js';
 import { revive } from '../game/powerups.js';
@@ -58,6 +60,14 @@ export const input = {
     };
     addEventListener('keydown', (e) => {
       const k = K[e.code];
+      if (vault.on) {
+        /* the reward room: any key goes on, Escape leaves */
+        if (e.target.tagName === 'BUTTON' && ['Enter', 'Space'].includes(e.code)) return;
+        e.preventDefault();
+        if (k === 'p') reward.close();
+        else if (!e.repeat) reward.tap();
+        return;
+      }
       if (!k || ['INPUT', 'SELECT'].includes(e.target.tagName)) return;
       const typing = e.target.tagName === 'BUTTON' && state !== 'playing' && (k === 's' || k === 'f');
       if (typing) return;
@@ -97,7 +107,7 @@ export const input = {
   down(e) {
     if (e.button > 0) return;
     const slot = e.target.closest && !!e.target.closest('.nrsw-slot'),
-      onUi = !slot && e.target.closest && e.target.closest('button,input,select,label,.nrsw-sheet');
+      onUi = !slot && e.target.closest && e.target.closest('button,input,select,label,.nrsw-sheet,.nrsw-rw');
     this.pts.set(e.pointerId, {
       x: e.clientX,
       y: e.clientY,
@@ -118,7 +128,7 @@ export const input = {
     q.cx = e.clientX;
     q.cy = e.clientY;
     if (Math.hypot(e.clientX - q.x0, e.clientY - q.y0) > 12) q.moved = true;
-    if (state === 'gameover') {
+    if (state === 'gameover' && !vault.on) {
       const a = [...this.pts.values()];
       if (a.length >= 2 && a.filter((k) => (k.cy || k.y0) - k.y0 > 45).length >= 2 && G.dead > 0.5) {
         this.pts.clear();

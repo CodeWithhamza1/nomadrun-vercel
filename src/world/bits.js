@@ -116,7 +116,7 @@ export const bits = {
       o.vy = rand(1.4, 3.6) * light;
       o.vs = G.speed * rand(0.75, 1.3);
       for (let j = 0; j < 3; j++) o.w[j] = rand(-16, 16);
-      audio.play('step', 0, { vol: 0.16, rate: 2.4 + Math.random(), pan: clamp(o.x / 4, -1, 1) });
+      audio.play('pebble', 0, { vol: light, pan: clamp(o.x / 4, -1, 1) });
     }
   },
   update(dt, dist, gust) {

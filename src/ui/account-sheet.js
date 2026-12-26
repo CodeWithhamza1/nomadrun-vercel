@@ -6,6 +6,7 @@ import { $ } from '../core/helpers.js';
 import { countryName, fillCountries } from '../data/countries.js';
 import { cloud } from '../player/cloud.js';
 import { profile } from '../player/profile.js';
+import { trove } from '../player/trove.js';
 
 /* a code request survives the phone closing the game while the player looks at their email */
 const STEP_KEY = 'nomads-run.step.v1';
@@ -336,6 +337,8 @@ export const accountUi = {
   async leaveAccount() {
     const warn = $('nrsw-acctwarn');
     const out = $('nrsw-acctout');
+    /* what is still in the chest goes with the account */
+    trove.claim();
     if (!this.acct.sure && cloud.unsaved) {
       out.disabled = true;
       if (!cloud.expired) await cloud.sync().catch(() => {});

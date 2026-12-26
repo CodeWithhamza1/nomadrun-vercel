@@ -7,6 +7,7 @@ import { stage } from '../render/stage.js';
 import { ui } from '../ui/ui.js';
 import { profile, uid } from './profile.js';
 import { ranks } from './ranks.js';
+import { trove } from './trove.js';
 
 /* ONLINE SAVE
    The game always plays from this device and never waits for the server.
@@ -246,6 +247,7 @@ export const cloud = {
     const L = this.link;
     if (!L || !L.inbox || state !== 'menu') return;
     const { reply, sent } = L.inbox;
+    const worth = profile.worth;
     const S = fromServer(reply);
     const now = snap();
     const plus = (server, a, b) => Math.max(0, (server || 0) + (a || 0) - (b || 0));
@@ -268,6 +270,8 @@ export const cloud = {
     L.named = !!p.name;
     L.inbox = null;
     profile.data = profile.shape(D);
+    trove.shift(worth);
+    trove.mark(profile.rankAt(trove.seen).n);
     this.store();
     persist();
     profile.write();
@@ -298,8 +302,9 @@ export const cloud = {
     this.store();
     const clear = blank();
     for (const k of ['coins', 'shards', ...OWNED, ...WORN, ...BEST]) SAVE[k] = clear[k];
-    for (const k of ['charm', 'tickets', 'quest', 'daily', 'week']) SAVE[k] = copy(DEFAULTS[k]);
+    for (const k of ['charm', 'tickets', 'quest', 'daily', 'week', 'trove']) SAVE[k] = copy(DEFAULTS[k]);
     profile.data = profile.shape(null);
+    trove.load();
     persist();
     profile.write();
     if (stage.nomad) {

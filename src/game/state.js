@@ -11,6 +11,7 @@ import { powers } from './powerups.js';
 import { satchel } from './satchel.js';
 import { hoard } from './hoard.js';
 import { KEYS_MAX } from '../data/economy.js';
+import { mostPoints } from '../data/rewards.js';
 import { quests } from './quests.js';
 import { setGoal } from './rules.js';
 import { tickets } from './tickets.js';
@@ -18,6 +19,7 @@ import { track } from './track.js';
 import { motion } from '../input/motion.js';
 import { profile } from '../player/profile.js';
 import { stage } from '../render/stage.js';
+import { reward } from '../ui/reward.js';
 import { ui } from '../ui/ui.js';
 import { look, setBiome } from '../world/look.js';
 
@@ -105,12 +107,16 @@ export function resetRun(keep) {
     dead: 0,
     near: 0,
     pact: false,
-    slow: 1
+    slow: 1,
+    /* the player's level counts in every point of the run */
+    boost: 1 + profile.rank.bonus
   });
   track.clear(G.dist + 48);
   G.goals = 0;
   setGoal(1);
 }
+/* the points of this run as the player and the leaderboard see them */
+export const points = () => Math.floor(Math.max(G.score, Math.min(G.score * (G.boost || 1), mostPoints(G.run) * 0.97)));
 export function go(next, data) {
   if (!FLOW[state].includes(next)) return false;
   const from = state;
@@ -125,10 +131,10 @@ export function go(next, data) {
   if (next === 'calibrating') {
     document.body.classList.remove('nrsw-cine');
     if (from !== 'menu') ui.wipe();
-    audio.ambient(0);
     director.begin();
     resetRun(from === 'menu');
     setBiome(G.order[0], from !== 'menu');
+    audio.ambient(G.order[0]);
     G.calib = 0;
     G.samples = [];
     G.beep = 0;
@@ -149,9 +155,9 @@ export function go(next, data) {
   if (from === 'paused') audio.duck(next === 'playing' && p.dash > 0);
   if (next === 'menu') {
     ui.wipe();
-    audio.ambient(0);
     resetRun();
     setBiome(G.order[0], true);
+    audio.ambient(G.order[0]);
     track.clear(1e12);
     stage.camT = 0;
   }
@@ -166,13 +172,15 @@ export function go(next, data) {
     quests.begin();
   }
   ui.show(state);
+  /* home from a run: what it brought */
+  if (next === 'menu' && from !== 'calibrating') reward.home();
   return true;
 }
 export function endRun(cause) {
   G.endCause = cause;
   G.cause = cause;
   G.dead = 0;
-  const s = Math.floor(G.score),
+  const s = points(),
     d = Math.floor(G.run);
   quests.wait = 0;
   quests.tick(0);

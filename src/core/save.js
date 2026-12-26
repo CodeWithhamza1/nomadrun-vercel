@@ -17,7 +17,8 @@ export const DEFAULTS = {
   volume: 0.8,
   musicVol: 0.8,
   sfxVol: 1,
-  stepVol: 0,
+  feetVol: 0.55,
+  natureVol: 0.8,
   paceMul: 1,
   flow: 1, // the pace that suits this player (game/director.js)
   mute: false,
@@ -64,7 +65,8 @@ export const DEFAULTS = {
   tickets: {},
   quest: {},
   daily: {},
-  week: {}
+  week: {},
+  trove: {}
 };
 /* old, damaged or hand-edited saves must never break the game: keep a stored value only if it is sane */
 export const LIMITS = {
@@ -78,7 +80,8 @@ export const LIMITS = {
   volume: [0, 1],
   musicVol: [0, 1],
   sfxVol: [0, 1],
-  stepVol: [0, 1],
+  feetVol: [0, 1],
+  natureVol: [0, 1],
   paceMul: [0.5, 1.25],
   flow: [0.78, 1.1],
   tiltSens: [0.5, 2.2],

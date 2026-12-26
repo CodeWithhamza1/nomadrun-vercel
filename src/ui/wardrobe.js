@@ -80,7 +80,7 @@ export const wardrobeUi = {
           SAVE[W.own].push(i);
           profile.award();
           profile.save();
-          audio.play('relic');
+          audio.play('buy');
         } else audio.play('tap');
         SAVE[W.cur] = i;
         persist();

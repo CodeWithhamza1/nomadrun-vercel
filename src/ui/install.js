@@ -1,5 +1,5 @@
 import { audio } from '../audio/audio.js';
-import { FRAMED, IOS } from '../core/device.js';
+import { FRAMED, IOS, installed } from '../core/device.js';
 import { $ } from '../core/helpers.js';
 import { ui } from './ui.js';
 
@@ -8,11 +8,7 @@ import { ui } from './ui.js';
 export const app = {
   ask: null,
   get inside() {
-    return (
-      ['fullscreen', 'standalone', 'minimal-ui'].some(
-        (m) => matchMedia(`(display-mode: ${m})`).matches && !(m === 'fullscreen' && document.fullscreenElement)
-      ) || navigator.standalone === true
-    );
+    return installed();
   },
   init() {
     addEventListener('beforeinstallprompt', (e) => {
@@ -23,6 +19,7 @@ export const app = {
     addEventListener('appinstalled', () => {
       this.ask = null;
       this.show();
+      this.keep(true);
     });
     $('nrsw-install').addEventListener('click', async () => {
       audio.init();
@@ -42,10 +39,26 @@ export const app = {
       this.show();
     });
     if ('serviceWorker' in navigator && window.isSecureContext && !FRAMED && location.protocol !== 'file:')
-      navigator.serviceWorker.register('/sw.js').catch(() => {
-        /* game still runs, only without offline play */
-      });
+      navigator.serviceWorker
+        .register('/sw.js')
+        .then(() => setTimeout(() => this.keep(this.inside), 9000))
+        .catch(() => {
+          /* game still runs, only without offline play */
+        });
     this.show();
+  },
+  /* An installed game keeps its effects and landscapes on the phone (about 6 MB); each tune joins them when it is first
+     played. A visitor in a browser tab stores none of that. Either way what an older version left behind goes. */
+  async keep(on) {
+    if (!('serviceWorker' in navigator)) return;
+    const net = navigator.connection || {},
+      w = (await navigator.serviceWorker.ready).active;
+    if (!w) return;
+    w.postMessage({ nomad: 'tidy' });
+    if (!on) return;
+    if (!net.saveData) w.postMessage({ nomad: 'keep' });
+    /* so that the phone does not clear the player's progress when it runs short of space */
+    if (this.inside && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   },
   get steps() {
     const ua = navigator.userAgent,

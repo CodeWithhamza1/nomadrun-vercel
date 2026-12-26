@@ -13,7 +13,7 @@ import { blade } from '../game/khanjar.js';
 import { charm } from '../game/charm.js';
 import { powers } from '../game/powerups.js';
 import { scoreMul } from '../game/rules.js';
-import { G, p, state } from '../game/state.js';
+import { G, p, points, state } from '../game/state.js';
 import { motion } from '../input/motion.js';
 
 const KEY = 'M22 9a13 13 0 1 0 8 23l4 4v6h6v6h6v6h8v-8L34 26A13 13 0 0 0 22 9zM19 16a4 4 0 1 1 0 8 4 4 0 1 1 0-8z';
@@ -254,7 +254,7 @@ export const hudUi = {
       }
     }
     this.set('nrsw-dist', Math.max(0, Math.floor(G.run)).toLocaleString('en'));
-    this.set('nrsw-score', Math.floor(G.score).toLocaleString('en'));
+    this.set('nrsw-score', points().toLocaleString('en'));
     this.set('nrsw-combo', '×' + G.combo);
     this.css('nrsw-combo', 'opacity', G.combo > 1 ? '1' : '0');
     this.css('nrsw-stamfill', 'transform', `scaleX(${(G.stamina / 100).toFixed(3)})`);

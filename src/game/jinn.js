@@ -1367,6 +1367,11 @@ export const warden = {
     if (this.root) this.root.visible = false;
     ui.foe(null);
     audio.duel = false;
+    audio.part();
+  },
+  /* its voice comes from where it stands, and is never lost in the distance */
+  say(n) {
+    audio.play(n, 0, { at: [this.pos.x, this.pos.z], still: 1, close: 1 });
   },
   clearShots() {
     this.shots.forEach((a) => {
@@ -1383,6 +1388,7 @@ export const warden = {
     this.met++;
     const b = biomeAt(G.run);
     this.become(JINN[natural(b) ? BIOMES[b].jinn : b]);
+    audio.meet(this.kind.id);
     profile.add('jinnMet');
     profile.tally('met', this.kind.id);
     const J = SAVE.jinn;
@@ -1391,6 +1397,7 @@ export const warden = {
     this.need = J === 3 ? 3 : 2;
     this.dur = 0;
     this.wait = 1.6;
+    this.growl = 2.6;
     this.hits = 0;
     this.lastKind = '';
     this.side = Math.random() < 0.5 ? -1 : 1;
@@ -1399,7 +1406,7 @@ export const warden = {
     this.vel.set(0, 0, 0);
     this.root.visible = true;
     this.set('enter');
-    audio.play('foeEnter');
+    this.say('foeEnter');
     audio.duel = true;
     ui.cine(2.2);
     ui.foe(this);
@@ -1423,6 +1430,7 @@ export const warden = {
     mind.store();
     this.nextAt = G.run + (beaten ? 1100 : 900);
     audio.duel = false;
+    audio.part();
     ui.foe(null);
     this.beaten = beaten;
     this.set('leave');
@@ -1441,15 +1449,17 @@ export const warden = {
       coins.add(pay);
       persist();
       ui.toast(this.kind.name + ' defeated  +' + pay + ' coins', 'relic');
-      audio.play('foeDie');
-      audio.play('relic');
+      this.say('foeDie');
+      /* the prize is heard after him, not over him */
+      audio.play('relic', 0, { delay: 0.75 });
+      audio.play('coins', 0, { delay: 1.15 });
       stage.flash = 1;
       stage.shake = 1;
       stage.fx.burst(this.pos.x, this.pos.y + 1.5, this.pos.z, 46, this.kind.foe, 8, 0.2, 1.3, -3);
       debris.spray(this.pos.x, this.pos.y + 1.4, this.pos.z, 16, this.kind.hot, 0, 4, -5, 0.6);
     } else {
       ui.toast(this.kind.name + ' withdraws', 'warn');
-      audio.play('foeLaugh');
+      this.say('foeLaugh');
     }
   },
   /* fairness check: is there an obstacle-free window around T seconds from now? returns the first usable T */
@@ -1527,7 +1537,7 @@ export const warden = {
       if (!m) return false;
       const low = Math.random() < clamp(0.5 + (mind.lowFail || 0) * 0.25, 0.25, 0.75);
       this.shots.push({ k, m, low, z: -(v + 9) * T, eta: T, spd: v + 9 });
-      audio.play('foeWave');
+      this.say('foeWave');
       ui.teach(low ? 'foeLow' : 'foeHigh');
     }
     if (k === 'orb') {
@@ -1545,7 +1555,7 @@ export const warden = {
         x0: this.pos.x,
         y0: this.pos.y + 2
       });
-      audio.play('foeOrb');
+      this.say('foeOrb');
       ui.teach('foeOrb');
     }
     if (k === 'wall') {
@@ -1570,7 +1580,7 @@ export const warden = {
       this.T = T + 0.15;
       this.shots.push({ k, eta: this.T, x: (p.lane - 1) * LANE });
       mind.cue = { lane: p.lane };
-      audio.play('foeCharge');
+      this.say('foeCharge');
       ui.teach('foeCharge');
     }
     this.lastKind = k;
@@ -1610,7 +1620,7 @@ export const warden = {
       }[k] || 'Hit',
       'warn'
     );
-    if (Math.random() < 0.5) audio.play('foeLaugh');
+    if (Math.random() < 0.5) this.say('foeLaugh');
     return true;
   },
   resolve(k, hit) {
@@ -1627,12 +1637,13 @@ export const warden = {
   /* the power it fears: a third of its strength gone, and it stands there open */
   dread(k) {
     this.clearShots();
+    this.cried = performance.now();
     this.struck({ x: this.pos.x, y: 1.8, z: this.pos.z }, Math.max(3, Math.ceil(this.hpMax * 0.35)));
     if (!this.on || this.hp <= 0) return;
     this.expose();
     ui.toast(this.kind.name + ' fears it\nopen now, dash', 'relic');
     stage.flash = 1;
-    audio.play('foeWound');
+    this.say('foeWound');
   },
   expose() {
     if (this.st === 'expose') return;
@@ -1662,7 +1673,13 @@ export const warden = {
     buzz(25);
     stage.fx.burst(at.x, at.y, at.z, n > 1 ? 16 : 9, this.kind.tip, 5, 0.08, 0.6, -5);
     if (n > 1) ui.toast('Critical', 'near');
-    if (this.hp <= 0) this.end(true);
+    if (this.hp <= 0) return this.end(true);
+    /* daggers come fast: it cries out, but not at every one */
+    const now = performance.now();
+    if (now - (this.cried || 0) > 850) {
+      this.cried = now;
+      this.say('foeCry');
+    }
   },
   wound() {
     this.hp = Math.max(0, this.hp - 4);
@@ -1671,7 +1688,7 @@ export const warden = {
     stage.flash = 0.8;
     G.score += 300 * G.combo;
     comboUp(1);
-    audio.play('foeWound');
+    this.say('foeWound');
     audio.play('smash');
     buzz(60);
     stage.fx.burst(this.pos.x, 1.8, this.pos.z, 30, this.kind.foe, 7, 0.18, 1, -4);
@@ -1691,6 +1708,12 @@ export const warden = {
     if (playing) {
       mind.watch(dt);
       const into = G.run % BIOME_LEN;
+      if (this.st === 'away' && SAVE.jinn && this.heard !== this.nextAt && G.run > this.nextAt - 180) {
+        /* fetch its voice while it is still on its way */
+        this.heard = this.nextAt;
+        const b = biomeAt(this.nextAt + 60);
+        audio.meet(JINN[natural(b) ? BIOMES[b].jinn : b].id);
+      }
       if (
         this.st === 'away' &&
         SAVE.jinn &&
@@ -1742,6 +1765,11 @@ export const warden = {
           if (SAVE.focus && !hover && Math.abs(g.x) < 2.6) g.x = this.side * 2.6;
           this.dur += dt;
           this.wait -= dt;
+          this.growl -= dt;
+          if (this.growl <= 0 && !hover) {
+            this.growl = rand(4, 6.5);
+            this.say('foeGrowl');
+          }
           const span = 24 + this.hpMax;
           if (this.dur > span && !this.shots.length) {
             this.end(false);
@@ -1810,7 +1838,7 @@ export const warden = {
             this.set('stalk');
             this.wait = 0.8;
             ui.toast(this.kind.name + ' recovers', 'warn');
-            audio.play('foeLaugh');
+            this.say('foeLaugh');
           }
           break;
         }

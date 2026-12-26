@@ -1,6 +1,7 @@
 import { audio } from '../audio/audio.js';
 import { $ } from '../core/helpers.js';
 import { countryName, fillCountries } from '../data/countries.js';
+import { TITLES, titleOf } from '../data/rewards.js';
 import { cloud } from '../player/cloud.js';
 import { profile } from '../player/profile.js';
 import { ranks } from '../player/ranks.js';
@@ -110,11 +111,14 @@ export const ranksUi = {
         const [title, small, score, me] = nation
           ? [countryName(r[0]), 'Best: ' + r[2], r[1], r[0] === mine.country]
           : [r[0], `${countryName(r[1])}, ${N(r[3])} m`, r[2], r[0] === mine.name];
+        /* the level is there once the third database file has been run */
+        const level = nation ? 0 : r[4] || (me ? profile.rank.n : 0);
         const row = el('li', 'nrsw-rankrow');
         row.dataset.top = i < 3;
         row.dataset.me = me;
         const who = el('span', 'nrsw-rankwho', title);
         who.append(el('small', '', small));
+        if (level) who.append(el('small', 'nrsw-ranklevel', `Level ${level}, ${TITLES[titleOf(level)].name}`));
         row.append(el('b', 'nrsw-rankno', i + 1), who, el('span', 'nrsw-rankscore', N(score)));
         return row;
       })

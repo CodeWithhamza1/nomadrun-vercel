@@ -7,15 +7,18 @@ const serviceWorker = () => ({
   name: 'nomadsrun-service-worker',
   apply: 'build',
   generateBundle(_, bundle) {
+    /* recordings are never part of the first visit. An installed game keeps the effects and landscapes; music is saved as it is played */
+    const sounds = Object.keys(bundle).filter((f) => f.endsWith('.mp3'));
     const files = [
-      ...Object.keys(bundle).filter((f) => f.startsWith('assets/') && !f.endsWith('.map')),
+      ...Object.keys(bundle).filter((f) => f.startsWith('assets/') && !f.endsWith('.map') && !sounds.includes(f)),
       ...readdirSync('public').filter((f) => !f.startsWith('shot-'))
     ].map((f) => '/' + f);
     const page = JSON.stringify(files) + readFileSync('index.html', 'utf8');
     const version = createHash('sha256').update(page).digest('hex').slice(0, 10);
     const source = readFileSync('src/pwa/sw.js', 'utf8')
       .replace("__VERSION__'", version + "'")
-      .replace('= __FILES__', '= ' + JSON.stringify(files));
+      .replace('= __FILES__', '= ' + JSON.stringify(files))
+      .replace('= __SOUNDS__', '= ' + JSON.stringify(sounds.map((f) => '/' + f)));
     this.emitFile({ type: 'asset', fileName: 'sw.js', source });
   }
 });

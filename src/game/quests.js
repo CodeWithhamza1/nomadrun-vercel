@@ -1,8 +1,10 @@
 import { audio } from '../audio/audio.js';
 import { SAVE, persist } from '../core/save.js';
+import { WORTH, XP } from '../data/rewards.js';
 import { DAILY, MISSIONS, WEEKLY, dailyPay } from '../data/missions.js';
-import { G, state } from './state.js';
+import { G, points, state } from './state.js';
 import { profile } from '../player/profile.js';
+import { trove } from '../player/trove.js';
 import { ui } from '../ui/ui.js';
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -23,7 +25,6 @@ export const quests = {
   run: {},
   marks: {},
   best: {},
-  done: [], // finished since the last results screen: [name, coins]
   wait: 0,
 
   finished(m) {
@@ -38,7 +39,6 @@ export const quests = {
     this.run = {};
     this.marks = { hit: 0, coin: 0, power: 0, continue: 0 };
     this.best = {};
-    this.done = [];
     this.today();
     this.week();
   },
@@ -89,7 +89,7 @@ export const quests = {
     if (state === 'menu') return 0;
     if (m.kind === 'free') return this.best[m.key] || 0;
     if (m.key === 'dist') return Math.max(0, G.run);
-    if (m.key === 'score') return G.score;
+    if (m.key === 'score') return points();
     if (m.key === 'level') return G.level;
     return this.run[m.key] || 0;
   },
@@ -103,13 +103,15 @@ export const quests = {
       SAVE.daily.done = true;
       SAVE.daily.streak = d.streak + 1;
       SAVE.daily.last = SAVE.daily.d;
-      this.pay('Daily challenge', dailyPay(SAVE.daily.streak));
+      profile.add('xp', XP.daily);
+      this.pay('Daily challenge', dailyPay(SAVE.daily.streak), WORTH.daily);
     }
     const w = this.week();
     if (!w.done && w.have >= w.need) {
       SAVE.week.done = true;
       SAVE.week.paid = w.w;
-      this.pay('Weekly challenge', w.pay);
+      profile.add('xp', XP.weekly);
+      this.pay('Weekly challenge', w.pay, WORTH.weekly);
     }
   },
   finish(m) {
@@ -118,12 +120,12 @@ export const quests = {
     delete SAVE.quest[m.id];
     this.pay(m.text.split(':')[0], m.pay);
   },
-  pay(name, n) {
-    SAVE.coins += n;
-    this.done.push([name, n]);
+  /* the coins wait in the reward chest until after the run */
+  pay(name, n, worth = WORTH.mission) {
+    trove.put(name, n, worth);
     persist();
     profile.write();
     audio.play('relic');
-    ui.toast(`Done: ${name}  +${n}`, 'relic');
+    ui.toast(`Done: ${name}\nreward in your chest`, 'relic');
   }
 };

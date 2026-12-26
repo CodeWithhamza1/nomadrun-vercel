@@ -2,7 +2,8 @@ import './styles/index.css';
 import * as THREE from 'three';
 import { audio } from './audio/audio.js';
 import { score } from './audio/score.js';
-import { REDUCED, TOUCH } from './core/device.js';
+import { SOUND } from './audio/bank.js';
+import { REDUCED, TOUCH, installed } from './core/device.js';
 import { $, clamp, damp, rand } from './core/helpers.js';
 import { SAVE, persist } from './core/save.js';
 import { NB, SEA } from './data/biomes.js';
@@ -39,6 +40,7 @@ import { motion } from './input/motion.js';
 import { session } from './account/session.js';
 import { cloud } from './player/cloud.js';
 import { BADGES, profile } from './player/profile.js';
+import { trove } from './player/trove.js';
 import { Burst } from './render/burst.js';
 import { fit, resize, updateCamera } from './render/camera.js';
 import { pace, perf } from './render/performance.js';
@@ -46,7 +48,9 @@ import { post } from './render/post.js';
 import { U, stage } from './render/stage.js';
 import { weldAll } from './render/weld.js';
 import { TEX, buildTextures, refineTextures } from './render/textures.js';
+import { vault } from './render/vault.js';
 import { app } from './ui/install.js';
+import { reward } from './ui/reward.js';
 import { ui } from './ui/index.js';
 import { buildLife, flock, jellies } from './world/life.js';
 import { biome, look, setBiome, syncZone } from './world/look.js';
@@ -64,6 +68,8 @@ import { buildRivers, river, riverParts } from './world/rivers.js';
 import { buildMood } from './world/mood.js';
 import { buildLights, updateWorld } from './world/world.js';
 
+/* what the music was told last: it goes on while the road stands still behind the reward room */
+let heard = null;
 export function update(dt) {
   if (state === 'paused') {
     updateCamera(dt);
@@ -165,7 +171,8 @@ export function update(dt) {
   if (stage.nextFlash < 0) {
     stage.nextFlash = rand(3, 9) * (1.3 - G.stormK);
     stage.flash = 1;
-    if ((G.stormK > 0.2 && state === 'playing') || state === 'menu') audio.play('thunder');
+    if ((G.stormK > 0.2 && state === 'playing') || state === 'menu')
+      audio.play('thunder', 0, { vol: state === 'menu' ? 0.3 : 0.45 + G.stormK * 0.5 });
   }
   stage.flash = Math.max(0, stage.flash - dt * 3.2);
   stage.stormWall.material.uniforms.uFlash.value = REDUCED ? 0 : stage.flash * stage.flash;
@@ -183,24 +190,30 @@ export function update(dt) {
   audio.setStorm(state === 'gameover' ? 0 : G.stormK);
   audio.setWind(state === 'playing' ? clamp((G.speed - 8) / 60, 0, 1) : state === 'menu' ? 0.12 : 0, p.y > 0.1);
   audio.tick(clamp((G.speed - 12) / 25, 0, 1), state === 'playing');
-  score.scene(audio, real, {
-    level: G.level + tune.lift * 0.5,
-    combo: G.combo,
-    danger: state === 'playing' ? G.stormK : 0,
-    speed: G.speed,
-    biome,
-    playing: state === 'playing',
-    dead: state === 'gameover',
-    paused: state === 'paused',
-    slow: powers.on('slow'),
-    dazed: p.haze > 0 || p.mire > 0,
-    night: events.night,
-    rain: events.rain,
-    dust: events.dust,
-    quake: events.quake,
-    gold: events.gold,
-    river: river.near(G.dist)
-  });
+  score.scene(
+    audio,
+    real,
+    (heard = {
+      level: G.level + tune.lift * 0.5,
+      combo: G.combo,
+      danger: state === 'playing' ? G.stormK : 0,
+      speed: G.speed,
+      biome,
+      state,
+      playing: state === 'playing',
+      dead: state === 'gameover',
+      cloth: stage.nomad.cloak.stir(),
+      paused: state === 'paused',
+      slow: powers.on('slow'),
+      dazed: p.haze > 0 || p.mire > 0,
+      night: events.night,
+      rain: events.rain,
+      dust: events.dust,
+      quake: events.quake,
+      gold: events.gold,
+      river: river.near(G.dist)
+    })
+  );
   updateCamera(real);
   if (state === 'playing' || state === 'gameover') ui.hud();
 }
@@ -216,6 +229,7 @@ export function idle(t) {
     since = t;
     stage.fresh = true;
   }
+  if (vault.on) return reward.still ? 33 : 0;
   if (state === 'playing' || state === 'calibrating') return 0;
   const still = t - since;
   if (state === 'paused') return stage.fresh || still < 400 ? 33 : 1000;
@@ -241,6 +255,13 @@ export function frame(t) {
   const dt = pace.idle ? Math.min(raw, 0.1) : pace.smooth(raw),
     n = Math.ceil(dt / 0.022);
   perf.ease(raw);
+  if (vault.on) {
+    vault.update(raw);
+    if (heard) score.scene(audio, raw, heard);
+    U.uTime.value += raw;
+    post.show(vault.scene, vault.camera);
+    return;
+  }
   for (let i = 0; i < n; i++) update(dt / n);
   post.render();
 }
@@ -283,6 +304,7 @@ function warm() {
   }
 }
 export async function boot() {
+  audio.load(installed());
   profile.load();
   cloud.load();
   const bar = $('nrsw-loadbar'),
@@ -341,6 +363,7 @@ export async function boot() {
   post.init();
   resetRun();
   setBiome(G.order[0], true);
+  audio.ambient(G.order[0]);
   syncZone(G.dist);
   track.clear(1e12);
   ui.init();
@@ -357,7 +380,7 @@ export async function boot() {
       cloud.leave();
       if (state === 'playing') go('paused');
       if (audio.ctx) audio.ctx.suspend();
-    } else if (audio.ctx) audio.ctx.resume();
+    } else audio.wake();
   });
   $('nrsw-canvas').addEventListener('webglcontextlost', (e) => {
     e.preventDefault();
@@ -472,6 +495,9 @@ export async function boot() {
   perf.drawn = true;
   $('nrsw-load').classList.add('nrsw-done');
   setTimeout(refineTextures, 2500);
+  setTimeout(() => audio.stock(), 600);
+  /* the reward room is built while the menu is up and nothing is moving fast */
+  setTimeout(() => state === 'menu' && vault.prepare(), 5000);
   if (import.meta.env.VITE_TEST && location.hash === '#dev')
     window.nomadDev = {
       bendAt,
@@ -538,12 +564,17 @@ export async function boot() {
       tune,
       baseSpeed,
       score,
+      BANK: SOUND,
       events,
       quests,
       tickets,
       simurgh,
       twins,
       stage,
+      vault,
+      reward,
+      trove,
+      TEX,
       get state() {
         return state;
       },

@@ -173,6 +173,7 @@ export function simulate(dt) {
     if (G.stamina <= 0) {
       G.stamina = 0;
       G.winded = 1.6;
+      audio.play('winded');
       ui.toast('Winded', 'warn');
     }
   } else G.stamina = Math.min(100, G.stamina + 1.6 * dt);
@@ -326,6 +327,12 @@ export function simulate(dt) {
     const pull = powers.on('feather') && p.vy > -8 ? 21 : p.vy > 0 && p.held ? 22.5 : p.vy < 0 ? 33 : 31;
     p.vy -= pull * apex * dt;
     p.y += p.vy * dt;
+    /* the landing is heard when it is seen, however slow the speaker is */
+    if (p.vy > 0) p.thump = false;
+    if (p.y > 0 && p.vy < -3 && !p.thump && p.y + p.vy * audio.late() <= 0) {
+      p.thump = true;
+      audio.play('land', 0, { hit: p.clean && p.qslide ? 0.5 : clamp(-p.vy / 16, 0.45, 1.35) });
+    }
     if (p.y <= 0) {
       const impact = -fell,
         neat = p.clean && p.qslide;
@@ -335,7 +342,8 @@ export function simulate(dt) {
       p.y = 0;
       p.vy = 0;
       p.air = 0;
-      audio.play('land', 0, { hit: neat ? 0.5 : clamp(impact / 16, 0.45, 1.35) });
+      if (!p.thump) audio.play('land', 0, { hit: neat ? 0.5 : clamp(impact / 16, 0.45, 1.35) });
+      p.thump = false;
       if (neat) {
         /* perfect roll: the speed of the fall goes into the run */
         p.roll = 0.46;
@@ -375,7 +383,22 @@ export function simulate(dt) {
   G.ford = ford;
   /* --- footsteps --- */
   if (p.y === 0 && p.slide <= 0 && !p.ride) {
-    const n = Math.floor(stage.nomad.phase / Math.PI - 0.04);
+    /* the sound is sent off early enough to be heard at the very moment the foot is down */
+    const N = stage.nomad,
+      ahead = (N.phase + N.gait * audio.footLead()) / Math.PI - 0.04,
+      m = Math.floor(ahead);
+    if (m !== G.heard) {
+      G.heard = m;
+      const at = G.dist + G.speed * audio.footLead(),
+        fx = p.x + (m & 1 ? 0.1 : -0.1),
+        wet = river.wade(at) || puddle(fx, at + 0.2) > 0.5;
+      audio.play('step', m & 1, {
+        pan: m & 1 ? 0.12 : -0.12,
+        on: wet ? 'water' : river.onBridge(at) ? 'wood' : '',
+        skip: Math.min(0.03, ((ahead - m) * Math.PI) / N.gait)
+      });
+    }
+    const n = Math.floor(N.phase / Math.PI - 0.04);
     if (n !== G.foot) {
       G.foot = n;
       const right = n & 1,
@@ -383,7 +406,6 @@ export function simulate(dt) {
         fx = p.x + (right ? 0.1 : -0.1),
         pool = wet ? 0 : puddle(fx, G.dist + 0.2),
         deck = !wet && river.onBridge(G.dist);
-      audio.play('step', right, { pan: right ? 0.12 : -0.12, on: wet || pool > 0.5 ? 'water' : deck ? 'wood' : '' });
       bits.step(fx, G.dist);
       if (pool > 0.3 && !deck) {
         /* water jumps out sideways from under the sole */
@@ -429,11 +451,13 @@ export function simulate(dt) {
   }
   quests.tick(dt);
   /* --- biome --- */
+  audio.ahead(biomeAt(G.run + 220));
   const reach = Math.floor(G.run / BIOME_LEN);
   if (reach > G.reach) {
     G.reach = reach;
     setBiome(biomeAt(G.run));
     audio.ambient(biome);
+    audio.play('shift');
     ui.biomeCard(BIOMES[biome].name);
   }
   return dz;

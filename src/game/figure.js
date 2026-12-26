@@ -423,3 +423,60 @@ export function hairShape() {
   g.computeVertexNormals();
   return prune(g, seen);
 }
+/* The shoulder cloth of a head scarf. It hangs from the head, lies over the shoulders and the collar of the cloak, and runs
+   down to a point between the shoulder blades. border: only its lowest strip, a finger outside */
+export function drape(border) {
+  const K = [
+      [0.7, 0.116, 0.12, 0, 0],
+      [0.655, 0.136, 0.14, 0, 0],
+      [0.615, 0.176, 0.17, 0, 0.012],
+      [0.58, 0.236, 0.2, 0, 0.018],
+      [0.54, 0.288, 0.218, 0, 0.022],
+      [0.495, 0.326, 0.226, 0, 0.024],
+      [0.45, 0.342, 0.23, 0, 0.026]
+    ],
+    g = loft(K, border ? 48 : 22, 46, (y, a) => {
+      const d = clamp((0.62 - y) / 0.17, 0, 1);
+      return d * (0.008 * Math.sin(a * 9 + 0.6) + 0.004 * Math.sin(a * 16 + y * 40)) + (border ? 0.005 : 0);
+    }),
+    q = g.attributes.position;
+  for (let i = 0; i < q.count; i++) {
+    const x = q.getX(i),
+      y = q.getY(i),
+      z = q.getZ(i),
+      d = clamp((0.6 - y) / 0.15, 0, 1),
+      back = Math.max(0, z / Math.hypot(x, z));
+    /* over the shoulder blades it stands off, so that the arms can swing back under it */
+    const side = z > 0 ? (2 * Math.abs(x) * z) / (x * x + z * z) : 0,
+      out = 1 + 0.13 * d * side * side;
+    q.setX(i, x * (1 + (out - 1) * 0.4));
+    q.setY(i, y - 0.1 * d * d * back * back);
+    q.setZ(i, z * out + 0.018 * d * back);
+  }
+  if (border) {
+    const I = Array.from(g.index.array),
+      out = [];
+    for (let i = 0; i < I.length; i++) if (Math.floor(i / (46 * 6)) >= 42) out.push(I[i]);
+    g.setIndex(out);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+/* a cloth tied over nose and mouth and tucked in at the neck */
+export const veil = () =>
+  loft(
+    [
+      [0.092, 0.13, 0.15, 0, -0.024],
+      [0.05, 0.135, 0.157, 0, -0.024],
+      [0.0, 0.13, 0.152, 0, -0.022],
+      [-0.045, 0.112, 0.128, 0, -0.012],
+      [-0.085, 0.094, 0.102, 0, 0.002],
+      [-0.12, 0.09, 0.094, 0, 0.008]
+    ],
+    22,
+    30,
+    (y, a) => {
+      const low = clamp((0.07 - y) / 0.12, 0, 1);
+      return 0.0055 * low * Math.sin(y * 92 + Math.cos(a) * 2.2 + Math.sin(a * 2) * 0.9) + 0.003 * low * Math.sin(a * 11 + y * 20);
+    }
+  );

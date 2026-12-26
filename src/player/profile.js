@@ -7,12 +7,14 @@ import { ARTEFACTS } from '../data/artefacts.js';
 import { COMBOS } from '../data/combos.js';
 import { POWERS } from '../data/powers.js';
 import { TRAINING } from '../data/souk.js';
+import { TITLES, WORTH, XP, bonusOf, levelOfXp, titleOf, xpOfLevel } from '../data/rewards.js';
 import { warden } from '../game/jinn.js';
 import { quests } from '../game/quests.js';
-import { G } from '../game/state.js';
+import { G, points } from '../game/state.js';
 import { HIT } from '../game/track.js';
 import { countryCode } from '../data/countries.js';
 import { cloud } from './cloud.js';
+import { trove } from './trove.js';
 import { stage } from '../render/stage.js';
 import { biome } from '../world/look.js';
 
@@ -20,16 +22,6 @@ import { biome } from '../world/look.js';
    identity, totals, badges, the last runs, and an outbox of finished runs the server has not confirmed yet.
    This file only knows the device. player/cloud.js keeps it in step with the server. */
 export const PROFILE_KEY = 'nomads-run.profile.v1';
-export const RANKS = [
-  [1, 'Wanderer'],
-  [3, 'Traveller'],
-  [6, 'Pathfinder'],
-  [10, 'Caravan guard'],
-  [15, 'Dune runner'],
-  [21, 'Storm walker'],
-  [28, 'Keeper of roads'],
-  [36, 'Legend of the wilds']
-];
 export const STAT0 = () => ({
   runs: 0,
   time: 0,
@@ -67,6 +59,9 @@ export const STAT0 = () => ({
   chest: 0,
   fork: 0,
   riddle: 0,
+  /* experience that no other counter stands for: daily and weekly challenges. With this the list is 40 long, and the server
+     takes 40 at once */
+  xp: 0,
   /* training bought in the Souk */
   ...Object.fromEntries(TRAINING.map((t) => ['up_' + t.k, 0]))
 });
@@ -115,10 +110,10 @@ export const clean = (t, n) =>
     .replace(/[\u0000-\u001f<>]/g, '')
     .trim()
     .slice(0, n);
+export const sum = (o) => Object.values(o).reduce((a, v) => a + v, 0);
 export const profile = {
   data: null,
   run: null,
-  fresh: [],
   /* accept anything, keep only what makes sense: old saves, edited files and server replies all pass through here */
   shape(raw) {
     const r = raw && typeof raw === 'object' ? raw : {},
@@ -143,8 +138,8 @@ export const profile = {
       out.maps[k] = {};
       for (const q of MAPS[k]()) out.maps[k][q] = num(r.maps && r.maps[k] && r.maps[k][q]);
     }
-    /* finished missions are kept next to the badges */
-    for (const id of [...BADGES.map((b) => b[0]), ...MISSIONS.map((m) => m.id)])
+    /* finished missions and titles that were celebrated are kept next to the badges */
+    for (const id of [...BADGES.map((b) => b[0]), ...MISSIONS.map((m) => m.id), ...TITLES.map((t) => 'r_' + t.at)])
       if (r.badges && num(r.badges[id])) out.badges[id] = num(r.badges[id]);
     const run = (q) =>
       q && typeof q === 'object' && okId(q.id)
@@ -179,6 +174,7 @@ export const profile = {
       /* unreadable: start fresh */
     }
     this.data = this.shape(raw);
+    trove.load();
     if (!raw) this.save();
     this.begin();
   },
@@ -221,6 +217,7 @@ export const profile = {
     const R = this.run,
       D = this.data;
     if (!R || (!R.counted && R.total < 2 && cause === 'quit')) return this.begin();
+    const before = this.rank.n;
     if (!R.counted) {
       R.counted = true;
       R.s.runs++;
@@ -235,7 +232,7 @@ export const profile = {
       id: R.id,
       at: R.at,
       dist: Math.floor(G.run),
-      score: Math.floor(G.score),
+      score: points(),
       level: G.level,
       coins: G.coins,
       time: Math.round(R.total),
@@ -249,34 +246,46 @@ export const profile = {
     for (const k of ['runs', 'outbox']) {
       D[k] = [e, ...D[k].filter((q) => q.id !== e.id)].slice(0, k === 'runs' ? 30 : 200);
     }
-    this.fresh = this.award();
+    this.award();
+    trove.rise(before, this.rank.n);
     this.save();
     persist();
     cloud.soon(1200);
   },
   award() {
-    const got = [];
     for (const [id, name, , pay, f] of BADGES)
       if (!this.data.badges[id]) {
         const [have, need] = f(this.data);
         if (have >= need) {
           this.data.badges[id] = Date.now();
-          SAVE.coins += pay;
-          got.push([name, pay]);
+          trove.put(name, pay, WORTH.badge);
         }
       }
-    return got;
+  },
+  /* experience by where it came from */
+  get worth() {
+    const s = this.data.stats,
+      badges = Object.keys(this.data.badges).filter((k) => !k.startsWith('r_')).length;
+    return {
+      dist: s.dist * XP.metre,
+      goals: s.goals * XP.goal,
+      jinn: s.jinnBeaten * XP.jinn,
+      near: s.near * XP.near,
+      work: badges * XP.badge + s.xp
+    };
   },
   get xp() {
-    const s = this.data.stats;
-    return Math.floor(s.dist / 10 + s.goals * 15 + s.jinnBeaten * 60 + s.near * 2 + Object.keys(this.data.badges).length * 80);
+    return Math.floor(sum(this.worth));
   },
   get rank() {
-    const x = this.xp,
-      n = 1 + Math.floor(Math.sqrt(x / 60)),
-      a = 60 * (n - 1) * (n - 1),
-      b = 60 * n * n;
-    return { n, title: RANKS.filter((r) => r[0] <= n).pop()[1], k: (x - a) / (b - a), left: b - x };
+    return this.rankAt(this.xp);
+  },
+  rankAt(x) {
+    const n = levelOfXp(x),
+      a = xpOfLevel(n),
+      b = xpOfLevel(n + 1),
+      t = titleOf(n);
+    return { n, tier: t, title: TITLES[t].name, next: TITLES[t + 1] || null, k: (x - a) / (b - a), left: b - x, bonus: bonusOf(n) };
   },
   top(map) {
     const e = Object.entries(this.data.maps[map])
@@ -324,6 +333,9 @@ export const profile = {
       }
     }
     this.data = next;
+    trove.data.seen = this.worth;
+    trove.mark(this.rank.n);
+    persist();
     this.write();
     return true;
   }

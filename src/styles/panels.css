@@ -71,26 +71,6 @@
   font-weight: 500;
   color: #b9c0c6;
 }
-.nrsw-won {
-  display: grid;
-  gap: 4px;
-  max-height: 22vh;
-  overflow: auto;
-  font-size: 14px;
-  text-align: left;
-}
-.nrsw-won[hidden] {
-  display: none;
-}
-.nrsw-won span {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-}
-.nrsw-won b {
-  flex: none;
-  color: #f5cd7c;
-}
 .nrsw-lead b {
   font-size: clamp(50px, 16vw, 68px);
   font-weight: 600;
@@ -573,7 +553,7 @@ body[data-tilt='true'] .nrsw-stamlabel {
   .nrsw-results > h2,
   .nrsw-results > .nrsw-reached,
   .nrsw-results > .nrsw-lead,
-  .nrsw-results > .nrsw-won {
+  .nrsw-results > .nrsw-chestbar {
     grid-column: 1;
   }
   .nrsw-results > .nrsw-tiles,

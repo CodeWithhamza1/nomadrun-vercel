@@ -1,561 +1,589 @@
-import { BANK, Synth } from './synth.js';
-import { BIOME_FADE } from '../core/constants.js';
-import { clamp, lerp, pick, rand } from '../core/helpers.js';
-import { SAVE } from '../core/save.js';
-import { p } from '../game/state.js';
+import { SOUND } from './bank.js';
+import { decode, file, hurry } from './files.js';
 import { score } from './score.js';
+import { clamp, rand } from '../core/helpers.js';
+import { SAVE } from '../core/save.js';
+import { hero } from '../data/heroes.js';
+import { G, p } from '../game/state.js';
 import { biome } from '../world/look.js';
+
+/* Every sound in the game is a recording (src/assets/audio, listed in bank.js). This file plays them: it decodes what is
+   needed shortly before it is needed, lets go of what is not, and places each sound where its source is.
+   score.js looks after everything that sounds all the time: music, the land, the weather. */
+
+/* what lies under his feet, by land */
+const GROUND = ['Sand', 'Soil', 'Snow', 'Rock', 'Soil', 'Rock', 'Rock', 'Rock', 'Grass', 'Grass', 'Rock', 'Snow'];
+/* the jinn share recordings; pitch and element make each one its own */
+/* none of them far below the recording: what is only deep is only felt, and a phone speaker plays nothing under 400 Hz */
+const VOICE = { ghul: 0.95, silat: 1.18, marid: 0.87, ifrit: 0.91, shiqq: 1.07, khinzab: 1.22, qareen: 1, ghawwas: 0.83 };
+/* hits that push the music aside, and for how long */
+const PUNCH = {
+  crash: 1.1,
+  smash: 0.32,
+  zap: 0.4,
+  foeWound: 0.35,
+  foeHit: 0.5,
+  foeEnter: 3,
+  foeGrowl: 1.3,
+  foeLaugh: 1.2,
+  foeCharge: 0.8,
+  foeDie: 2.4,
+  stumble: 0.3,
+  horn: 0.8,
+  quake: 1.2
+};
+/* never dropped when the phone is busy with other voices */
+const FIRST = new Set([
+  'crash',
+  'stumble',
+  'foeCue',
+  'foeHit',
+  'jVoice',
+  'jGrowl',
+  'jHurt',
+  'jDie',
+  'zap',
+  'relic',
+  'tap',
+  'jump',
+  'land',
+  'near',
+  'go',
+  'ready'
+]);
+/* the same sound twice within this many seconds is one sound */
+const GAP = 0.035;
+const CLOSE = 7; // metres: from here a sound loses nothing on its way
+const LEAD = 0.06; // a footstep recording begins this long before the foot is down
+const semi = (n) => Math.pow(2, n / 12);
+const small = (navigator.deviceMemory || 4) <= 3;
+const ROOM_FOR = (small ? 14 : 34) * 1048576; // bytes of decoded sound to keep
+/* how late a sound may still come, in seconds: a step that is late is wrong, a jinn's roar that is late is still his roar */
+const STRICT = /^(step|slide[SRG]|gear|coin$|chime|swish|jump|land|whoosh|near|tap|toss|wings|pebble)/,
+  PATIENT = /^([jc][A-Z]|el_|foe|pw_|sp_|level|relic|coins|crash|horn|quake|dust|zap|power|shift|smash|thunder|blade|go$)/;
 
 export const audio = {
   ctx: null,
-  amb: [],
-  cur: -1,
-  step: 0,
-  next: 0,
-  buf: {},
+  buf: {}, // name: { takes, size, used, wait }
+  pins: {}, // sounds that must stay ready: for the run, for the land ahead, for the jinn
+  held: 0,
+  voices: [],
   turn: {},
   recent: {},
   duel: false,
+  foe: 'ghul',
+  slow: 1,
+  lag: 0,
+  /* As soon as the page runs: nothing may sound before the first touch, but everything can be fetched and decoded by then.
+     An installed game may sound at once. */
+  load(installed) {
+    file('core', true);
+    file('music-menu', true);
+    this.want('menu', ['tap', 'open', 'close', 'go', 'ready', 'jump', 'land', 'swish']);
+    for (const e of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(e, () => this.init(), { capture: true, passive: true });
+    if (installed) this.init();
+  },
+  /* while the menu is up the rest comes in quietly, one file after the other, so that nothing is missing later */
+  async stock() {
+    const net = navigator.connection || {};
+    if (this.stocked || net.saveData || /2g/.test(net.effectiveType || '')) return;
+    this.stocked = true;
+    const list = [
+      'core',
+      'music-menu',
+      ...score.needs(score.now.biome),
+      'loop-storm',
+      'loop-air',
+      'loop-cloak',
+      'jinn',
+      'world',
+      'reward',
+      'spot'
+    ];
+    for (const n of [...list, 'music-duel'])
+      await file(n)
+        .until()
+        .catch(() => {});
+  },
   init() {
     if (this.ctx) {
-      if (this.ctx.state !== 'running') this.ctx.resume();
+      if (this.ctx.state !== 'running') this.wake();
       return;
     }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     const c = (this.ctx = new AC({ latencyHint: 'interactive' }));
+    /* a phone call or an alarm takes the sound away: ask for it back */
+    c.onstatechange = () => c.state !== 'running' && setTimeout(() => this.wake(), 250);
     const node = (g, to) => {
         const n = c.createGain();
         n.gain.value = g;
         if (to) n.connect(to);
         return n;
       },
-      filt = (t, f, g, to) => {
+      filt = (t, f, to) => {
         const n = c.createBiquadFilter();
         n.type = t;
         n.frequency.value = f;
-        if (g) n.gain.value = g;
         n.connect(to);
         return n;
       };
     this.lim = c.createDynamicsCompressor();
-    Object.entries({ threshold: -5, knee: 3, ratio: 16, attack: 0.002, release: 0.14 }).forEach(([k, v]) => (this.lim[k].value = v));
+    Object.entries({ threshold: -6, knee: 4, ratio: 14, attack: 0.003, release: 0.16 }).forEach(([k, v]) => (this.lim[k].value = v));
     this.lim.connect(c.destination);
-    this.master = node(1, this.lim);
-    /* small speakers cannot play deep bass: remove it so it stops eating the headroom, and lift the presence band */
-    this.sfx = node(1, filt('highpass', 70, 0, filt('peaking', 2400, 3, this.master)));
+    this.master = node(0, this.lim);
+    /* small speakers cannot play the deepest bass: take it out so it does not eat the headroom */
+    this.sfx = node(1, filt('highpass', 60, this.master));
+    this.menu = node(1, this.master);
+    this.nature = node(1, this.master);
     this.duckBus = node(1, this.master);
     /* one filter over the whole score: it closes when he is dead, dazed or slowed, and opens as the run heats up */
-    this.veil = filt('lowpass', 9000, 0, this.duckBus);
-    this.music = node(0.7, filt('highpass', 95, 0, filt('peaking', 260, -3, this.veil)));
-    const n = c.sampleRate * 2;
-    this.noise = c.createBuffer(1, n, c.sampleRate);
-    const d = this.noise.getChannelData(0);
-    for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
-    const ir = c.createBuffer(2, (c.sampleRate * 2) | 0, c.sampleRate);
+    this.veil = filt('lowpass', 9000, this.duckBus);
+    this.music = node(0, this.veil);
+    this.room = node(0.5, this.master);
+    score.build(this);
+    this.setVolume();
+    this.ambient(biome);
+  },
+  /* The echo of the place, `sec` long: a cave answers, a steppe hardly does. It is the dearest part of the whole mix and
+     its price grows with its length, so open country gets a short one, and weak phones and the Low setting none */
+  echo(sec) {
+    const c = this.ctx,
+      len = small || SAVE.preset === 'low' ? 0 : sec;
+    if (len === this.echoes) return;
+    this.echoes = len;
+    const old = this.verb;
+    if (old) setTimeout(() => old.disconnect(), 1800);
+    this.verb = null;
+    if (!len) return;
+    const n = (c.sampleRate * len) | 0,
+      ir = c.createBuffer(2, n, c.sampleRate);
     for (let k = 0; k < 2; k++) {
       const a = ir.getChannelData(k);
       let lp = 0;
-      for (let i = 0; i < a.length; i++) {
-        const u = i / a.length;
+      for (let i = 0; i < n; i++) {
+        const u = i / n;
         lp += (Math.random() * 2 - 1 - lp) * (0.75 - u * 0.6);
         a[i] = lp * Math.pow(1 - u, 3.4);
       }
     }
     this.verb = c.createConvolver();
     this.verb.buffer = ir;
-    this.room = node(0.55, this.master);
     this.verb.connect(this.room);
-    this.storm = this.noiseLoop('bandpass', 240, 0.6, 0, this.sfx);
-    this.wind = this.noiseLoop('bandpass', 520, 0.8, 0, this.sfx);
-    score.build(this, filt);
-    this.setVolume();
-    this.ambient(biome);
-    this.bake();
   },
-  /* render the bank a few milliseconds at a time so the first tap does not stall */
-  bake() {
-    const jobs = [];
-    for (const k in BANK) for (let i = 0; i < BANK[k][0]; i++) jobs.push(k);
-    const order = ['tap', 'step0', 'jump', 'swish', 'slide', 'land', 'chime', 'crash'];
-    jobs.sort((a, b) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99));
-    const sr = this.ctx.sampleRate,
-      run = () => {
-        const t = performance.now();
-        while (jobs.length && performance.now() - t < 5) {
-          const k = jobs.shift(),
-            a = Synth.make(sr, BANK[k][1], BANK[k][4]),
-            b = this.ctx.createBuffer(1, a.length, sr);
-          b.getChannelData(0).set(a);
-          (this.buf[k] || (this.buf[k] = [])).push(b);
-        }
-        if (jobs.length) setTimeout(run, 12);
-      };
-    run();
+  /* ---- decoding ---- */
+  /* some decoders leave a little silence in front of every MP3, always the same number of samples. The click of a button
+     starts at once, so it shows how many */
+  gauge(b) {
+    const a = b.getChannelData(0),
+      top = a.reduce((m, v) => Math.max(m, Math.abs(v)), 0),
+      i = a.findIndex((v) => Math.abs(v) > top * 0.06);
+    this.lag = clamp(i - 0.004 * b.sampleRate, 0, 2400);
   },
+  /* fetch and decode. One take is enough to be heard, the others follow */
+  get(name) {
+    const d = SOUND[name],
+      b = this.buf[name];
+    if (!d) return null;
+    if (b) {
+      b.used = performance.now();
+      return b;
+    }
+    const e = (this.buf[name] = { takes: [], size: 0, used: performance.now() }),
+      pack = file(d[0], true),
+      from = pack.done ? Math.floor(rand(d[3].length)) : 0,
+      list = [...d[3].slice(from), ...d[3].slice(0, from)],
+      one = ([i, n]) =>
+        pack
+          .until(i + n)
+          .then(() => decode(pack.cut(i, n), d[4] ? 24000 : 44100, name))
+          .then((t) => {
+            if (this.buf[name] !== e) return;
+            e.takes.push(t);
+            e.size += t.length * 4;
+            this.held += t.length * 4;
+            if (name === 'tap' && e.takes.length === 1) this.gauge(t);
+          });
+    const lose = () => {
+      if (this.buf[name] !== e || e.takes.length) return;
+      delete this.buf[name];
+    };
+    e.wait = one(list[0]).then(() => {
+      Promise.all(list.slice(1).map(one)).then(() => this.tidy(), lose);
+    }, lose);
+    return e;
+  },
+  pinned(name) {
+    return Object.values(this.pins).some((s) => s.has(name));
+  },
+  /* let go of what has not been heard for longest, but never of what is sure to be needed */
+  tidy() {
+    if (this.held < ROOM_FOR) return;
+    const now = performance.now(),
+      old = Object.keys(this.buf)
+        .filter((k) => this.buf[k].takes.length && now - this.buf[k].used > 5000 && !this.pinned(k))
+        .sort((a, b) => this.buf[a].used - this.buf[b].used);
+    for (const k of old) {
+      this.held -= this.buf[k].size;
+      delete this.buf[k];
+      if (this.held < ROOM_FOR * 0.85) break;
+    }
+  },
+  /* have these ready and keep them so, until the same reason asks for others */
+  want(why, names) {
+    this.pins[why] = new Set(names);
+    names.forEach((n) => this.get(n));
+  },
+  /* everything the next minute is sure to need */
+  ready() {
+    const g = GROUND[biome];
+    this.want('run', [
+      ...[
+        'jump',
+        'land',
+        'swish',
+        'step' + g,
+        'slide' + g,
+        this.gear(hero()),
+        'coin',
+        'chime',
+        'whoosh',
+        'near',
+        'stumble',
+        'crash',
+        'thud'
+      ],
+      ...['power', 'relic', 'roll', 'splash', 'stepWood', 'stepWater', 'toss', 'blade', 'shieldBreak', 'level', 'dash', 'winded', 'shift']
+    ]);
+  },
+  /* the land after this one: its ground, its loop and its tune are here before he is */
+  ahead(b) {
+    if (this.next === b) return;
+    this.next = b;
+    this.want('ahead', ['step' + GROUND[b], 'slide' + GROUND[b]]);
+    for (const n of score.needs(b)) file(n);
+  },
+  /* the jinn is on its way. Its voice and its music are kept until it is gone, however long the road makes it wait */
+  meet(id) {
+    this.foe = id;
+    clearTimeout(this.bye);
+    file('music-duel', true);
+    this.want('foe', [
+      ...[
+        'jBoom',
+        'el_' + id,
+        'jVoice',
+        'jGrowl',
+        'jDie',
+        'jHurt',
+        'foeCue',
+        'foeWave',
+        'foeOrb',
+        'foeHit',
+        'foeCharge',
+        'foeOpen',
+        'jLaugh'
+      ],
+      ...['blade', 'relic', 'coins', 'smash']
+    ]);
+  },
+  part() {
+    clearTimeout(this.bye);
+    this.bye = setTimeout(() => delete this.pins.foe, 9000);
+  },
+  gear(h) {
+    return h.armour || h.blades ? 'gearMetal' : h.dress ? 'gearCloth' : 'gearLeather';
+  },
+  /* ---- levels ---- */
   setVolume() {
     if (!this.ctx) return;
-    const t = this.ctx.currentTime;
-    this.sfx.gain.setTargetAtTime(1.15 * SAVE.sfxVol, t, 0.03);
+    const t = this.ctx.currentTime,
+      on = !SAVE.mute && SAVE.volume > 0;
+    this.sfx.gain.setTargetAtTime(1.1 * SAVE.sfxVol, t, 0.03);
+    this.menu.gain.setTargetAtTime(SAVE.sfxVol, t, 0.03);
+    this.nature.gain.setTargetAtTime(SAVE.natureVol * SAVE.natureVol * 1.6, t, 0.1);
     this.duck(this.ducked);
-    this.master.gain.setTargetAtTime(SAVE.mute ? 0 : SAVE.volume * SAVE.volume * 1.25, t, 0.03);
+    this.master.gain.setTargetAtTime(on ? SAVE.volume * SAVE.volume * 1.3 : 0, t, 0.03);
+    /* silence costs nothing: with the sound off the whole engine sleeps */
+    clearTimeout(this.sleep);
+    if (on) this.wake();
+    else this.sleep = setTimeout(() => this.ctx.suspend(), 400);
   },
-  noiseLoop(type, f, q, gain, out) {
-    const c = this.ctx,
-      s = c.createBufferSource(),
-      b = c.createBiquadFilter(),
-      g = c.createGain();
-    s.buffer = this.noise;
-    s.loop = true;
-    b.type = type;
-    b.frequency.value = f;
-    b.Q.value = q;
-    g.gain.value = gain;
-    s.connect(b).connect(g).connect(out);
-    s.start();
-    return { s, b, g };
+  wake() {
+    if (!this.ctx || document.hidden || SAVE.mute || !(SAVE.volume > 0)) return null;
+    return this.ctx.state === 'running' ? null : this.ctx.resume();
   },
-  tone(type, f0, f1, t, dur, gain, out, attack = 0.005) {
-    const c = this.ctx,
-      o = c.createOscillator(),
-      g = c.createGain();
-    o.type = type;
-    o.frequency.setValueAtTime(f0, t);
-    if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(1, f1), t + dur);
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(gain, t + attack);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g).connect(out || this.sfx);
-    o.start(t);
-    o.stop(t + dur + 0.05);
-    return g;
-  },
-  hiss(type, f0, f1, q, t, dur, gain, out, attack = 0.005) {
-    const c = this.ctx,
-      s = c.createBufferSource(),
-      b = c.createBiquadFilter(),
-      g = c.createGain();
-    s.buffer = this.noise;
-    b.type = type;
-    b.Q.value = q;
-    b.frequency.setValueAtTime(f0, t);
-    b.frequency.exponentialRampToValueAtTime(f1, t + dur);
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(gain, t + attack);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    s.connect(b)
-      .connect(g)
-      .connect(out || this.sfx);
-    s.start(t, Math.random() * 1.5);
-    s.stop(t + dur + 0.05);
-    return g;
-  },
-  /* o: pan -1..1, vol, rate, at:[x, z] for distance and position */
-  sample(k, o = {}) {
-    const B = this.buf[k];
-    if (!B) return;
-    const c = this.ctx,
-      t = c.currentTime + (o.delay || 0),
-      D = BANK[k];
-    if (t - (this.recent[k] || 0) < 0.035) return;
-    this.recent[k] = t;
-    let i = Math.floor(rand(B.length));
-    if (B.length > 1 && i === this.turn[k]) i = (i + 1) % B.length;
-    this.turn[k] = i;
-    let vol = (o.vol === undefined ? 1 : o.vol) * D[2] * rand(0.9, 1.08),
-      pan = o.pan || 0,
-      cut = 0;
-    if (o.at) {
-      const dz = Math.abs(o.at[1]),
-        f = 1 / (1 + dz * dz * 0.0035);
-      vol *= f;
-      pan = clamp((o.at[0] - p.x) / (3 + dz * 0.12), -0.9, 0.9);
-      cut = lerp(1200, 15000, f);
-    }
-    const s = c.createBufferSource(),
-      g = c.createGain();
-    s.buffer = B[i];
-    s.playbackRate.value = o.rate || rand(0.94, 1.06);
-    g.gain.value = vol;
-    let q = s.connect(g);
-    if (cut) {
-      const l = c.createBiquadFilter();
-      l.type = 'lowpass';
-      l.frequency.value = cut;
-      q = q.connect(l);
-    }
-    if (pan && c.createStereoPanner) {
-      const n = c.createStereoPanner();
-      n.pan.value = pan;
-      q = q.connect(n);
-    }
-    q.connect(this.sfx);
-    if (D[3]) {
-      const v = c.createGain();
-      v.gain.value = D[3];
-      q.connect(v).connect(this.verb);
-    }
-    s.start(t);
+  duck(on) {
+    this.ducked = !!on;
+    if (this.ctx)
+      this.music.gain.setTargetAtTime((on ? 0.3 : 1) * SAVE.musicVol * SAVE.musicVol * 1.25, this.ctx.currentTime, on ? 0.08 : 0.5);
   },
   /* pull the music down for a moment so big hits read clearly */
-  punch(depth, hold) {
-    const g = this.duckBus.gain,
-      t = this.ctx.currentTime;
-    g.cancelScheduledValues(t);
-    g.setTargetAtTime(depth, t, 0.012);
-    g.setTargetAtTime(1, t + hold, 0.22);
+  punch(hold) {
+    const t = this.ctx.currentTime;
+    [
+      [this.duckBus.gain, 0.3],
+      [this.nature.gain, SAVE.natureVol * SAVE.natureVol * 0.8]
+    ].forEach(([g, v], i) => {
+      g.cancelScheduledValues(t);
+      g.setTargetAtTime(v, t, 0.015);
+      g.setTargetAtTime(i ? SAVE.natureVol * SAVE.natureVol * 1.6 : 1, t + hold, 0.25);
+    });
+  },
+  /* how long before a sound is due it has to be sent on its way, on this device */
+  late() {
+    const c = this.ctx;
+    return c ? clamp((c.outputLatency || 0) + (c.baseLatency || 0), 0, 0.14) : 0;
+  },
+  /* ---- one sound ----
+     o: vol, rate, pan -1..1, delay, skip (seconds into the recording), at [x, z] for a place in the world,
+     close: heard from that side but as if near, for a voice that has to reach him wherever it comes from */
+  sample(name, o = {}) {
+    const c = this.ctx,
+      d = SOUND[name];
+    if (!d) return;
+    const e = this.get(name);
+    if (!e.takes.length) {
+      /* not decoded yet: to the front of the line with it, and play it if it is not too late by then */
+      const t0 = performance.now(),
+        max = PATIENT.test(name) ? 0.8 : STRICT.test(name) ? 0.14 : 0.35;
+      hurry(name);
+      e.wait.then(() => {
+        const late = (performance.now() - t0) / 1000 - (o.delay || 0);
+        if (e.takes.length && late < max) this.sample(name, { ...o, delay: Math.max(0, -late) });
+      });
+      return;
+    }
+    const t = c.currentTime + (o.delay || 0);
+    if (t - (this.recent[name] || -1) < GAP) return;
+    this.recent[name] = t;
+    /* never the same take twice in a row */
+    const B = e.takes;
+    let i = Math.floor(rand(B.length));
+    if (B.length > 1 && i === this.turn[name]) i = (i + 1) % B.length;
+    this.turn[name] = i;
+    const rate = (o.rate || 1) * rand(0.96, 1.04) * this.slow,
+      vol = (o.vol === undefined ? 1 : o.vol) * d[1] * rand(0.9, 1.08);
+    if (vol < 0.004) return;
+    /* a phone speaker cannot tell twenty voices apart, and each one costs battery */
+    this.voices = this.voices.filter((v) => v.end > c.currentTime);
+    const first = FIRST.has(name);
+    if (this.voices.length >= (small ? 12 : 20)) {
+      const k = this.voices.reduce((a, v) => (!v.first && (!a || v.vol < a.vol) ? v : a), null);
+      if (!k || (k.vol > vol && !first)) return;
+      k.g.gain.setTargetAtTime(0, c.currentTime, 0.01);
+      k.end = 0;
+    }
+    const s = c.createBufferSource(),
+      g = c.createGain(),
+      from = this.lag / B[i].sampleRate + (o.skip || 0) * rate,
+      dur = Math.max(0, B[i].duration - from) / rate;
+    s.buffer = B[i];
+    s.playbackRate.value = rate;
+    if (o.skip) {
+      /* cut in the middle of a sound: no click at the cut */
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(vol, t + 0.008);
+    } else g.gain.value = vol;
+    let q = s.connect(g),
+      send = d[2];
+    if (o.at) {
+      const v = o.still ? 0 : G.speed || 0;
+      let x = o.at[0] - p.x,
+        z = o.at[1],
+        far = Math.hypot(x, z);
+      if (far > 95) return;
+      if (o.close) {
+        /* the panner takes 3 dB from a sound straight ahead: given back here */
+        const k = Math.min(1, CLOSE / far);
+        x *= k;
+        z *= k;
+        far *= k;
+        g.gain.value = vol * 1.4;
+      }
+      /* air swallows the high notes first; they come back as the thing comes closer */
+      const l = c.createBiquadFilter(),
+        end = Math.hypot(x, z + v * dur);
+      l.type = 'lowpass';
+      l.frequency.setValueAtTime(clamp(19000 / (1 + far * 0.075), 900, 18000), t);
+      l.frequency.linearRampToValueAtTime(clamp(19000 / (1 + end * 0.075), 900, 18000), t + dur);
+      q = q.connect(l);
+      const n = c.createPanner();
+      n.panningModel = SAVE.preset === 'ultra' ? 'HRTF' : 'equalpower';
+      n.distanceModel = 'inverse';
+      n.refDistance = 7;
+      n.rolloffFactor = 0.85;
+      if (n.positionZ) {
+        /* the runner moves, so the source does: it comes, passes him and falls behind */
+        n.positionX.value = x;
+        n.positionY.value = 0.4;
+        n.positionZ.setValueAtTime(z, t);
+        n.positionZ.linearRampToValueAtTime(z + v * dur, t + dur);
+      } else n.setPosition(x, 0.4, z);
+      q = q.connect(n);
+      if (v > 8 && z < -3 && -z / v < dur) {
+        /* the note drops as it goes by */
+        s.playbackRate.setValueAtTime(rate * (1 + v / 343), t);
+        s.playbackRate.setTargetAtTime(rate * (1 - v / 343), t - z / v - 0.03, 0.06);
+      }
+      send *= 1 + Math.min(1.5, far / 25);
+    } else if (o.pan && c.createStereoPanner) {
+      const n = c.createStereoPanner();
+      n.pan.value = clamp(o.pan, -1, 1);
+      q = q.connect(n);
+    }
+    q.connect(o.menu ? this.menu : o.nature ? this.nature : this.sfx);
+    if (send > 0.01 && this.verb) {
+      const v = c.createGain();
+      v.gain.value = send;
+      q.connect(v).connect(this.verb);
+    }
+    s.start(t, from);
+    this.voices.push({ g, vol, first, end: t + dur });
+  },
+  /* pitched to the music that is playing: k counts up its scale */
+  note(k, o = {}) {
+    const [root, scale] = score.key();
+    this.recent.chime = -1;
+    this.sample('chime', { ...o, rate: semi(root + scale[k % scale.length] + 12 * Math.floor(k / scale.length)) * (o.rate || 1) });
   },
   play(name, k = 0, o) {
-    if (!this.ctx || this.ctx.state !== 'running') return;
-    const t = this.ctx.currentTime;
-    if (['crash', 'smash', 'zap', 'foeWound', 'foeHit', 'foeEnter', 'foeDie', 'stumble'].includes(name))
-      this.punch(0.25, name === 'foeEnter' || name === 'foeDie' ? 1.4 : 0.32);
+    if (!this.ctx) return;
+    if (this.ctx.state !== 'running') {
+      /* the first touch wakes the sound and should itself be heard */
+      const t0 = performance.now(),
+        up = this.wake();
+      if (up) up.then(() => this.ctx.state === 'running' && performance.now() - t0 < 450 && this.play(name, k, o));
+      return;
+    }
+    if (PUNCH[name]) this.punch(PUNCH[name]);
+    const v = VOICE[this.foe] || 1;
     switch (name) {
-      case 'step':
-        /* water always answers; every other surface only if steps are turned up in Settings */
-        if (o && o.on === 'water') this.sample('wade', { pan: o.pan, vol: 0.34, rate: rand(0.88, 1.12) });
-        else if (SAVE.stepVol > 0 && o && o.on === 'wood')
-          this.sample('plank', { pan: o.pan, vol: SAVE.stepVol * 0.7, rate: rand(0.9, 1.08) });
-        else if (SAVE.stepVol > 0)
-          this.sample('step' + [0, 1, 2, 3, 1, 2, 3, 3, 4, 4, 3, 5][biome], {
-            pan: o && o.pan,
-            vol: SAVE.stepVol * 0.6,
-            rate: rand(0.8, 0.92)
-          });
-        break; // off unless turned up in Settings
-      /* a landing is the ground it happens on and how hard it was */
+      case 'tap':
+      case 'open':
+      case 'close':
+      case 'buy':
+      case 'ready':
+        this.sample(name, { ...o, menu: 1 });
+        break;
+      case 'step': {
+        const on = o.on === 'water' ? 'Water' : o.on === 'wood' ? 'Wood' : GROUND[biome],
+          push = clamp(0.62 + G.speed * 0.012, 0.6, 1),
+          vol = SAVE.feetVol * push * (on === 'Water' ? 1.1 : 1);
+        this.sample('step' + on, { pan: o.pan, skip: o.skip, vol, rate: 0.97 + push * 0.06 });
+        /* what he carries answers every other step, a little after the foot */
+        if (k) this.sample(this.gear(hero()), { pan: -o.pan, vol: vol * rand(0.25, 0.6), rate: rand(0.92, 1.1), delay: 0.05 });
+        break;
+      }
+      /* a landing is the ground it happens on, how hard it was, and everything he carries coming down with him */
       case 'land': {
-        const hit = (o && o.hit) || 1;
-        this.sample('land', { vol: 0.35 + hit * 0.6, rate: 1.18 - hit * 0.22 });
-        this.sample('step' + [0, 1, 2, 3, 1, 2, 3, 3, 4, 4, 3, 5][biome], { vol: 0.5 * hit, rate: 0.72 });
+        const hit = (o && o.hit) || 1,
+          on = 'step' + GROUND[biome];
+        this.sample('land', { vol: 0.4 + hit * 0.55, rate: 1.16 - hit * 0.2 });
+        this.recent[on] = -1;
+        this.sample(on, { vol: (0.4 + hit * 0.5) * (0.4 + SAVE.feetVol * 0.6), rate: 0.82, skip: LEAD * 0.6 });
+        this.sample(this.gear(hero()), { vol: 0.5 + hit * 0.5, rate: 0.9, delay: 0.03 });
         break;
       }
       case 'slide':
-        this.sample('slide', { rate: [1, 0.92, 1.3, 0.84, 0.95, 1.36, 0.88, 1.05, 0.95, 1, 0.9, 1.2][biome], vol: 0.95 });
+        this.sample('slide' + GROUND[biome], { vol: 1 });
+        this.sample(this.gear(hero()), { vol: 0.6, rate: 0.85, delay: 0.08 });
         break;
       case 'combo':
         /* each step of the combo is the next note of the scale */
-        this.recent.chime = 0;
-        this.sample('chime', { rate: Math.pow(2, [0, 0, 2, 4, 7, 9, 12, 14, 16][k] / 12), vol: 0.9 });
-        this.sample('chime', { rate: Math.pow(2, ([0, 0, 2, 4, 7, 9, 12, 14, 16][k] + 7) / 12), vol: 0.45, delay: 0.07 });
+        this.note(k, { vol: 0.95 });
+        this.note(k + 2, { vol: 0.5, delay: 0.08 });
+        break;
+      case 'chime':
+        this.note(k);
         break;
       case 'near':
-        this.sample('near', { rate: 0.9 + Math.min(0.5, score.now.speed / 120), vol: 1 });
+        this.sample('near', { rate: 0.9 + Math.min(0.4, G.speed / 120) });
         break;
-      case 'dust':
-        this.hiss('bandpass', 300, 1900, 0.7, t, 2.2, 0.55, null, 1.2);
+      case 'level':
+        this.sample(k % 10 === 0 ? 'level10' : k % 5 === 0 ? 'level5' : 'level', { rate: semi(score.key()[0]) });
+        break;
+      case 'relic':
+        this.sample('relic', { ...o, rate: semi(score.key()[0]) * ((o && o.rate) || 1) });
+        break;
+      case 'powerUse':
+        this.sample(SOUND['pw_' + (o && o.k)] ? 'pw_' + o.k : 'power', { vol: 1 });
         break;
       case 'quake':
-        this.sample('quake', { vol: 1.2 });
-        this.sample('crack', { delay: 0.5, vol: 0.8 });
-        break;
-      case 'chime': {
-        const s = [0, 2, 4, 7, 9][k % 5] + 12 * Math.floor(k / 5);
-        this.sample('chime', { rate: Math.pow(2, s / 12) });
-        break;
-      }
-      case 'relic':
-        [0, 4, 7, 11, 14].forEach((s, i) => {
-          this.recent.chime = 0;
-          this.sample('chime', { rate: Math.pow(2, (s - 3) / 12), delay: i * 0.075, vol: 1.3, pan: (i - 2) * 0.25 });
-        });
-        break;
-      case 'dash':
-        this.hiss('bandpass', 220, 3200, 0.9, t, 0.5, 0.8, null, 0.28);
-        this.hiss('bandpass', 1800, 420, 0.7, t + 0.4, 1.4, 0.5);
-        this.tone('sawtooth', 110, 330, t, 0.5, 0.16, null, 0.2);
-        this.sample('whoosh', { rate: 0.7, vol: 1.5 });
-        this.sample('zap', { rate: 0.75, vol: 0.35, delay: 0.3 });
+        this.sample('quake', { vol: 1.1 });
+        this.sample('sp_rock', { delay: 0.9, vol: 2.2, rate: 0.8 });
         break;
       case 'thunder':
-        this.sample('zap', { rate: rand(0.45, 0.6), vol: 0.55, pan: rand(-0.7, 0.7) });
-        this.hiss('bandpass', 420, 110, 0.5, t + 0.1, 2.4, 0.5, null, 0.1);
+        this.sample('thunder', { vol: 1, pan: rand(-0.6, 0.6), rate: rand(0.85, 1.05), ...o });
         break;
-      case 'shift':
-        this.hiss('bandpass', 260, 2400, 0.8, t, 1.6, 0.5, null, 0.9);
-        [146.8, 220, 293.7].forEach((f, i) => this.tone('triangle', f, f * 1.5, t + i * 0.08, 1.6, 0.1, null, 0.8));
+      /* a herd bolts: hooves, and one of them calls */
+      case 'bolt':
+        if (o.kind !== 'fox') this.sample('hooves', { nature: 1, vol: 1.6, ...o });
+        if (o.kind === 'horse') this.sample('neigh', { nature: 1, vol: 1.8, delay: 0.25, ...o });
+        if (o.kind === 'ibex') this.sample('bleat', { nature: 1, vol: 1.8, delay: 0.2, ...o });
+        if (o.kind === 'oryx') this.sample('lowing', { nature: 1, vol: 1.6, delay: 0.2, rate: 1.25, ...o });
         break;
-      case 'level': {
-        /* the call climbs with the level; every fifth is answered, every tenth is a fanfare */
-        const root = 293.66 * Math.pow(2, [0, 2, 4, 5, 7][k % 5] / 12),
-          big = k % 10 === 0 ? 2 : k % 5 === 0 ? 1 : 0;
-        [0, 7, 12, 16, ...(big ? [19, 24] : [])].forEach((q, i) => {
-          const f = root * Math.pow(2, q / 12);
-          this.tone('triangle', f, f, t + i * 0.085, 0.55 + big * 0.2, 0.17);
-          this.tone('sawtooth', f, f, t + i * 0.085, 0.22 + big * 0.15, 0.035);
-        });
-        if (big)
-          [0, 4, 7].forEach((q) =>
-            this.tone('sawtooth', (root / 2) * Math.pow(2, q / 12), (root / 2) * Math.pow(2, q / 12), t + 0.5, 1.3, 0.05, null, 0.15)
-          );
-        this.sample('thud', { vol: 0.6 + big * 0.25, rate: 1.3 - big * 0.15 });
-        if (big > 1) this.sample('horn', { vol: 0.5, delay: 0.35 });
+      case 'caravan':
+        this.sample('lowing', { nature: 1, vol: 1.8, rate: 0.9, ...o });
+        this.sample('gearMetal', { nature: 1, vol: 1.6, delay: 0.4, rate: 1.2, ...o });
         break;
-      }
-      case 'ready':
-        this.tone('triangle', 440, 440, t, 0.16, 0.2);
-        this.tone('sine', 880, 880, t, 0.09, 0.06);
+      /* he is heard before he is seen: the roar comes at once and everything else makes room for it */
+      case 'foeEnter':
+        this.sample('jVoice', { rate: v, delay: 0.05, ...o });
+        this.sample('jBoom', { vol: 0.8 });
+        this.sample('el_' + this.foe, { vol: 0.8, delay: 0.5, ...o });
         break;
-      case 'go':
-        this.tone('triangle', 880, 880, t, 0.45, 0.22);
-        this.tone('sine', 1318, 1318, t, 0.4, 0.1);
+      case 'foeGrowl':
+        this.sample('jGrowl', { rate: v, ...o });
         break;
-      case 'foeCue':
-        this.tone('square', 660, 1320, t, 0.18, 0.05);
-        this.tone('sine', 1320, 1980, t, 0.22, 0.1);
-        this.hiss('bandpass', 1200, 4200, 4, t, 0.5, 0.2, null, 0.4);
+      case 'foeLaugh':
+        this.sample('jLaugh', { rate: v, ...o });
+        /* the double has two mouths */
+        if (this.foe === 'qareen') this.sample('jHurt', { rate: 0.8, vol: 0.4, delay: 0.12, ...o });
+        break;
+      case 'foeCry':
+        this.sample('jHurt', { rate: v * 1.08, vol: 0.55, ...o });
+        break;
+      case 'foeWound':
+        this.sample('jHurt', { rate: v, ...o });
+        break;
+      case 'foeDie':
+        this.sample('jDie', { rate: 0.6 + v * 0.4, ...o });
+        this.sample('el_' + this.foe, { vol: 0.8, delay: 0.3, ...o });
+        break;
+      case 'foeCharge':
+        this.sample('jGrowl', { rate: v * 1.12, ...o });
+        this.sample('foeCharge', { rate: 0.7 + v * 0.3, ...o });
+        break;
+      case 'foeOrb':
+        this.sample('foeOrb', o);
+        this.sample('el_' + this.foe, { vol: 0.45, rate: 1.3, ...o });
         break;
       case 'foeMiss':
-        this.sample('near', { rate: 1.2 });
-        break;
-      case 'foeOpen':
-        [0, 5, 9, 14].forEach((s, i) =>
-          this.tone('triangle', 440 * Math.pow(2, s / 12), 440 * Math.pow(2, s / 12), t + i * 0.06, 0.4, 0.15)
-        );
-        this.sample('foeWound', { vol: 0.5, rate: 0.8 });
+        this.sample('near', { rate: 1.15 });
         break;
       default:
         this.sample(name, o);
     }
   },
-  duck(on) {
-    this.ducked = !!on;
-    if (this.ctx) this.music.gain.setTargetAtTime((on ? 0.18 : 0.7) * SAVE.musicVol, this.ctx.currentTime, on ? 0.06 : 0.5);
+  /* the runner's foot will be down in `ahead` seconds or less: that is when a step has to be started */
+  footLead() {
+    return LEAD + this.late();
   },
   setStorm(k) {
-    if (!this.ctx) return;
-    const t = this.ctx.currentTime;
-    this.storm.g.gain.setTargetAtTime(k * k * 0.75, t, 0.2);
-    this.storm.b.frequency.setTargetAtTime(200 + k * 260, t, 0.3);
+    score.now.storm = k;
   },
   setWind(k, air) {
-    if (!this.ctx) return;
-    const t = this.ctx.currentTime;
-    this.wind.g.gain.setTargetAtTime(k * k * (air ? 0.2 : 0.1), t, 0.15);
-    this.wind.b.frequency.setTargetAtTime(420 + k * 900 + (air ? 350 : 0), t, 0.2);
-  },
-  /* layered bed for each biome; only the audible ones are kept alive */
-  bed(bi) {
-    const b = [0, 1, 2, 3, 1, 2, 3, 4, 1, 0, 2, 2][bi],
-      KEY = [1, 1, 1, 1, 1.189, 0.841, 0.891, 1, 1.122, 1.122, 0.891, 0.944][bi];
-    const c = this.ctx,
-      out = c.createGain(),
-      nodes = [],
-      lfo = (f, depth, param) => {
-        const o = c.createOscillator(),
-          g = c.createGain();
-        o.frequency.value = f;
-        g.gain.value = depth;
-        o.connect(g).connect(param);
-        o.start();
-        nodes.push(o);
-      };
-    const osc = (type, f, det, gain, dest) => {
-      const o = c.createOscillator(),
-        g = c.createGain();
-      o.type = type;
-      o.frequency.value = f * KEY;
-      o.detune.value = det;
-      g.gain.value = gain;
-      o.connect(g).connect(dest);
-      o.start();
-      nodes.push(o);
-      return g;
-    };
-    const nz = (t, f, q, g) => {
-      const n = this.noiseLoop(t, f, q, g, out);
-      nodes.push(n.s);
-      return n;
-    };
-    const lp = c.createBiquadFilter();
-    lp.type = 'lowpass';
-    lp.connect(out);
-    out.gain.value = 0.0001;
-    out.connect(this.music);
-    const vs = c.createGain();
-    vs.gain.value = 0.22;
-    out.connect(vs).connect(this.verb);
-    if (b === 0) {
-      lp.frequency.value = 620;
-      lp.Q.value = 2;
-      lfo(0.07, 260, lp.frequency);
-      osc('sawtooth', 146.8, -6, 0.05, lp);
-      osc('sawtooth', 146.8, 7, 0.05, lp);
-      osc('triangle', 220, 3, 0.06, lp);
-      osc('sine', 110, 0, 0.07, out);
-      const w = nz('bandpass', 700, 1.5, 0.11);
-      lfo(0.11, 360, w.b.frequency);
-      lfo(0.17, 0.06, w.g.gain);
-    }
-    if (b === 1) {
-      lp.frequency.value = 1300;
-      lfo(0.09, 600, lp.frequency);
-      [164.8, 220, 246.9, 329.6, 493.9].forEach((f, i) => {
-        const g = osc('triangle', f, i % 2 ? 9 : -9, 0.045, lp);
-        lfo(0.12 + i * 0.07, 0.026, g.gain);
-      });
-      nz('highpass', 5200, 0.5, 0.012);
-    }
-    if (b === 2) {
-      lp.frequency.value = 1900;
-      [220, 293.7, 440, 587.3].forEach((f, i) => {
-        const g = osc('sine', f, i * 4 - 6, 0.05, lp);
-        lfo(0.08 + i * 0.05, 0.03, g.gain);
-      });
-      const w = nz('bandpass', 1500, 2.6, 0.1);
-      lfo(0.13, 640, w.b.frequency);
-      lfo(0.09, 0.06, w.g.gain);
-      nz('highpass', 4200, 0.5, 0.014);
-    }
-    if (b === 3) {
-      lp.frequency.value = 420;
-      lp.Q.value = 3;
-      lfo(0.13, 170, lp.frequency);
-      osc('sawtooth', 123.5, -8, 0.1, lp);
-      osc('sawtooth', 123.5, 8, 0.1, lp);
-      osc('square', 185, 0, 0.035, lp);
-      const r = nz('lowpass', 260, 0.8, 0.26);
-      lfo(0.21, 0.12, r.g.gain);
-    }
-    if (b === 4) {
-      /* the sea: two swells that never quite meet, a warm drone, wind in the rigging */
-      lp.frequency.value = 900;
-      lfo(0.06, 300, lp.frequency);
-      osc('triangle', 146.8, -5, 0.07, lp);
-      osc('sawtooth', 146.8, 6, 0.03, lp);
-      osc('triangle', 220, 4, 0.05, lp);
-      const s1 = nz('lowpass', 620, 0.6, 0.15),
-        s2 = nz('bandpass', 1500, 0.7, 0.07),
-        w = nz('bandpass', 2300, 5, 0.012);
-      lfo(0.105, 0.11, s1.g.gain);
-      lfo(0.105, 260, s1.b.frequency);
-      lfo(0.074, 0.055, s2.g.gain);
-      lfo(0.13, 500, w.b.frequency);
-    }
-    return { out, nodes };
+    score.now.wind = k;
+    score.now.air = air;
   },
   ambient(b) {
-    if (!this.ctx || b === this.cur) return;
-    const t = this.ctx.currentTime,
-      old = this.amb[this.cur];
-    if (old) {
-      old.out.gain.cancelScheduledValues(t);
-      old.out.gain.setTargetAtTime(0.0001, t, BIOME_FADE / 3.5);
-      const k = this.cur;
-      this.amb[k] = null;
-      setTimeout(() => {
-        old.nodes.forEach((n) => n.stop());
-        old.out.disconnect();
-      }, 16000);
-    }
-    const n = (this.amb[b] = this.bed(b));
-    n.out.gain.setTargetAtTime(1, t, BIOME_FADE / 3.5);
-    this.cur = b;
+    score.now.biome = b;
+    this.ready();
+    for (const n of score.needs(b)) file(n, true);
   },
-  drum(o, t, f0, f1, d, g) {
-    this.tone('sine', f0 * 1.9, f1 * 1.6, t, d, g, o);
-    this.tone('triangle', f0 * 3.1, f1 * 2, t, d * 0.4, g * 0.4, o);
-    this.hiss('bandpass', 1700, 700, 1, t, 0.03, g * 0.5, o);
-  },
-  /* generative score, scheduled just ahead of the clock; hand-drum pulse, biome melody, and a hunt layer for Azhrak */
-  tick(intensity, running) {
-    if (!this.ctx || this.ctx.state !== 'running') return;
-    const c = this.ctx,
-      bed = this.amb[this.cur];
-    if (!bed) return;
-    if (this.next < c.currentTime - 0.5) this.next = c.currentTime + 0.05;
-    while (this.next < c.currentTime + 0.12) {
-      const t = this.next,
-        s = this.step++,
-        o = bed.out,
-        b = [0, 1, 2, 3, 1, 2, 3, 4, 1, 0, 2, 2][this.cur],
-        st = (n) => Math.pow(2, (n + [0, 0, 0, 0, 3, -3, -2, 0, 2, 2, -2, -1][this.cur]) / 12),
-        hit = Math.random(),
-        e = s % 16,
-        duel = this.duel && running;
-      if (duel) {
-        if (e % 2 === 0) this.drum(o, t, e % 8 ? 136 : 112, 80, 0.16, e % 8 ? 0.16 : 0.32);
-        if ([3, 7, 11, 14].includes(e)) this.hiss('bandpass', 4200, 2600, 1.4, t, 0.05, 0.12, o);
-        const f = 146.8 * st([0, 0, 1, 0, 6, 0, 1, -1][e >> 1]);
-        if (e % 2 === 0) {
-          this.tone('sawtooth', f, f, t, 0.17, 0.06, o);
-          this.tone('square', f * 2, f * 2, t, 0.1, 0.02, o);
-        }
-        if (e === 0) [0, 6, 13].forEach((n) => this.tone('sawtooth', 293.7 * st(n), 293.7 * st(n) * 0.99, t, 1.1, 0.022, o, 0.2));
-      }
-      if (b === 0) {
-        if (hit < 0.3 && !duel) {
-          const f = 293.66 * st(pick([0, 1, 4, 5, 7, 8, 12]));
-          this.tone('sawtooth', f, f * 0.996, t, 0.5, 0.045, o);
-          this.tone('triangle', f * 2, f * 2, t, 0.3, 0.05, o);
-        }
-        if (running && !duel) {
-          if ([0, 6, 10].includes(e)) this.drum(o, t, 86, 56, 0.2, 0.26);
-          if ([4, 7, 12, 15].includes(e)) this.drum(o, t, 190, 130, 0.09, 0.1);
-          if (e === 14) this.hiss('bandpass', 2600, 1800, 1.5, t, 0.06, 0.03, o);
-        }
-      }
-      if (b === 1) {
-        if (s % 2 === 0 && hit < 0.42) {
-          const f = 440 * st(pick([0, 2, 3, 7, 10, 12, 14]));
-          this.tone('sine', f, f, t, 1.1, 0.075, o, 0.08);
-          this.tone('triangle', f * 2, f * 2, t, 0.4, 0.02, o, 0.05);
-        }
-        if (hit > 0.84) {
-          const f = rand(1900, 3400);
-          for (let i = 0; i < 3; i++) this.tone('sine', f * (1 + i * 0.06), f * 1.35, t + i * 0.065, 0.05, 0.03, o);
-        }
-        if (running && !duel) {
-          if ([0, 8].includes(e)) this.drum(o, t, 78, 52, 0.26, 0.26);
-          if ([5, 11, 14].includes(e)) this.drum(o, t, 240, 170, 0.08, 0.1);
-        }
-      }
-      if (b === 2) {
-        if (hit < 0.4) {
-          const f = 587.33 * st(pick([0, 2, 5, 7, 9, 12, 14, 17]));
-          this.tone('sine', f, f, t, 1.6, 0.07, o);
-          this.tone('sine', f * 2.76, f * 2.76, t, 0.7, 0.028, o);
-        }
-        if (running && !duel) {
-          if ([0, 10].includes(e)) this.drum(o, t, 84, 54, 0.28, 0.25);
-          if (s % 4 === 2) this.hiss('highpass', 6000, 7500, 0.7, t, 0.07, 0.06, o);
-          if (e === 7 || e === 13) this.drum(o, t, 210, 150, 0.07, 0.09);
-        }
-      }
-      if (b === 3) {
-        for (let i = 0; i < 3; i++)
-          if (Math.random() < 0.4) this.hiss('bandpass', rand(1400, 5200), 1100, 5, t + rand(0.18), 0.025, rand(0.05, 0.18), o);
-        if (running && !duel) {
-          if ([0, 3, 8, 11].includes(e)) this.drum(o, t, e % 8 ? 96 : 76, 48, 0.22, 0.3);
-          if ([6, 14].includes(e)) this.drum(o, t, 170, 110, 0.1, 0.14);
-        }
-        if (hit < 0.14) {
-          const f = 164.8 * st(pick([0, 1, 3, 6, 7]));
-          this.tone('sawtooth', f, f, t, 0.9, 0.05, o, 0.1);
-        }
-      }
-      if (b === 4) {
-        /* an oud in Hijaz over a maqsum: dum tek . tek dum . tek . */
-        if ((running ? hit < 0.5 : hit < 0.3) && !duel) {
-          const f =
-            293.66 * st([0, 1, 4, 5, 7, 8, 10, 12][(this.oud = ((((this.oud || 0) + pick([-2, -1, -1, 1, 1, 2, 3])) % 8) + 8) % 8)]);
-          this.tone('triangle', f, f * 0.997, t, 0.42, 0.1, o, 0.003);
-          this.tone('sawtooth', f, f * 0.996, t, 0.16, 0.03, o, 0.002);
-          if (e % 8 === 0) this.tone('triangle', f / 2, f / 2, t, 0.6, 0.06, o, 0.003);
-        }
-        if (hit > 0.985) {
-          /* a gull */
-          for (let i = 0; i < 3; i++) this.tone('sine', 1500, 980, t + i * 0.22, 0.18, 0.025, o, 0.03);
-        }
-        if (running && !duel) {
-          if ([0, 8].includes(e)) this.drum(o, t, 88, 56, 0.2, 0.27);
-          if ([2, 6, 12].includes(e)) this.drum(o, t, 260, 190, 0.07, 0.12);
-          if ([3, 7, 10, 14, 15].includes(e)) this.hiss('bandpass', 3800, 2900, 1.4, t, 0.04, 0.035, o);
-        }
-      }
-      const beat = running ? (duel ? 0.165 : 0.2 - intensity * 0.045) : 0.36;
-      if (running) score.beat(this, o, t, e, s, st, duel, beat);
-      this.next += beat;
-    }
+  tick(heat, running) {
+    score.now.pace = heat;
+    score.now.running = running;
   }
 };

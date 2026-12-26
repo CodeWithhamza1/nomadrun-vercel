@@ -1,145 +1,303 @@
+import { LOOP, SOUND } from './bank.js';
+import { decode, file, forget } from './files.js';
+import { Stream } from './stream.js';
+import { BIOME_FADE } from '../core/constants.js';
 import { clamp, damp, pick, rand } from '../core/helpers.js';
+import { SAVE } from '../core/save.js';
+import { hero } from '../data/heroes.js';
+import { p } from '../game/state.js';
 
-/* The sound follows the run. Two parts:
-   scene()  once a frame: weather beds, heartbeat, room size and how open the music is
-   beat()   once a step of the music: players join the band as level, combo and danger rise
-   Everything reads one picture of the moment, filled in by main.js. */
-const PENTA = [0, 3, 5, 7, 10, 12, 15, 17];
-const ROOM = [0.42, 0.5, 0.62, 0.45, 0.6, 1.05, 0.55, 0.5, 0.35, 0.18, 0.8, 0.4];
-const WIND = [0, 0.012, 0, 0, 0.012, 0, 0, 0, 0.032, 0.026, 0.03, 0.02],
-  BIRDS = [0, 0, 0, 0, 1, 0, 0, 0, 1, 2, 3, 0];
-const KEY = [146.8, 164.8, 146.8, 123.5, 164.8, 146.8, 123.5, 146.8, 164.8, 164.8, 130.8, 138.6];
+/* The sound follows the run. Everything here reads one picture of the moment (score.now, filled in by main.js):
+   beds    recorded loops of the land, the weather, the wind of his own speed and his cloak
+   spots   now and then something calls, drips or cracks, somewhere out there
+   music   one tune per kind of country, a second layer when the run heats up, and the duel */
+
+/* how much of the echo each land gives back */
+const ROOM = [0.3, 0.45, 0.6, 0.4, 0.45, 1.1, 0.45, 0.35, 0.3, 0.12, 0.85, 0.3];
+/* the tune of each land */
+const TUNE = ['warm', 'wood', 'cold', 'warm', 'warm', 'wood', 'cold', 'warm', 'wood', 'warm', 'cold', 'cold'];
+/* layers; beat in seconds (a change of tune waits for it); root in semitones above C and the notes that fit */
+const TUNES = {
+  menu: { files: ['music-menu'], beat: 0, root: 5, scale: [0, 3, 7, 10] },
+  warm: { files: ['music-warm0', 'music-warm1'], beat: 0.5, root: 0, scale: [0, 4, 7, 11] },
+  wood: { files: ['music-wood'], gain: 1.15, beat: 0.375, root: 2, scale: [0, 2, 7, 9] },
+  cold: { files: ['music-cold'], gain: 1.25, beat: 0.5, root: -2, scale: [0, 3, 5, 7, 10] },
+  duel: { files: ['music-duel'], beat: 0.5, root: -3, scale: [0, 5, 7, 8] }
+};
+/* what can be heard out there: by day, by night. The number is how often, against the others */
+const SPOTS = [
+  [
+    ['sp_gust', 3, 'sp_rock', 1],
+    ['sp_wolf', 2, 'sp_gust', 2]
+  ],
+  [
+    ['sp_drip', 3, 'sp_frog', 2, 'sp_leaf', 2],
+    ['sp_owl', 2, 'sp_frog', 3, 'sp_drip', 2]
+  ],
+  [
+    ['sp_ice', 3, 'sp_gust', 2],
+    ['sp_wolf', 2, 'sp_ice', 2]
+  ],
+  [
+    ['sp_lava', 4, 'sp_rock', 2],
+    ['sp_lava', 4, 'sp_rock', 1]
+  ],
+  [
+    ['sp_song', 5, 'sp_frog', 1, 'sp_leaf', 1],
+    ['sp_frog', 4, 'sp_owl', 1]
+  ],
+  [
+    ['sp_chime', 3, 'sp_drip', 5, 'sp_rock', 1],
+    ['sp_chime', 3, 'sp_drip', 4]
+  ],
+  [
+    ['sp_gust', 3, 'sp_rock', 1],
+    ['sp_gust', 3, 'sp_wolf', 1]
+  ],
+  [
+    ['sp_gull', 1],
+    ['sp_gust', 1]
+  ],
+  [
+    ['sp_song', 5, 'sp_crow', 1, 'sp_leaf', 2],
+    ['sp_owl', 3, 'sp_wolf', 1, 'sp_leaf', 1]
+  ],
+  [
+    ['sp_lark', 5, 'sp_crow', 1, 'sp_gust', 1],
+    ['sp_owl', 1, 'sp_wolf', 1]
+  ],
+  [
+    ['sp_crow', 2, 'sp_rock', 2, 'sp_gust', 2],
+    ['sp_wolf', 2, 'sp_gust', 2]
+  ],
+  [
+    ['sp_gust', 3, 'sp_ice', 1],
+    ['sp_wolf', 2, 'sp_gust', 1]
+  ]
+];
+const BIRD = new Set(['sp_song', 'sp_lark', 'sp_gull', 'sp_crow']);
+
+/* a loop that exists only while it can be heard */
+class Bed {
+  constructor(A, name, out, rise = 0.4) {
+    Object.assign(this, { A, name, out, rise, g: null, v: 0, quiet: 0, rate: 1 });
+  }
+  set(v, rate = 1, rise = this.rise) {
+    const c = this.A.ctx,
+      t = c.currentTime;
+    if (v > 0.004) {
+      this.quiet = 0;
+      if (!this.g) this.open();
+    } else if (this.g && (this.quiet += 0.08) > 7) return this.close();
+    if (!this.g) return;
+    if (Math.abs(v - this.v) > 0.01 * (this.v + 0.05)) this.g.gain.setTargetAtTime((this.v = v), t, (this.now = rise));
+    if (this.s && Math.abs(rate - this.rate) > 0.01) this.s.playbackRate.setTargetAtTime((this.rate = rate), t, 0.3);
+  }
+  open() {
+    const c = this.A.ctx,
+      g = (this.g = c.createGain());
+    g.gain.value = 0;
+    g.connect(this.out);
+    this.v = 0;
+    const f = file('loop-' + this.name, true);
+    f.until()
+      .then(() => decode(f.cut(), this.name === 'rumble' ? 24000 : 32000, 'bed', true))
+      .then((b) => {
+        if (this.g !== g) return;
+        const s = (this.s = c.createBufferSource());
+        s.buffer = b;
+        s.loop = true;
+        /* the file repeats past both ends, so the seam falls between two identical moments */
+        s.loopStart = 4 * 0.024;
+        s.loopEnd = s.loopStart + LOOP[this.name] * 0.024;
+        s.playbackRate.value = this.rate;
+        s.connect(g);
+        s.start(0, s.loopStart + rand(LOOP[this.name] * 0.024));
+        /* the level may have been waiting for the file: begin from silence all the same */
+        g.gain.cancelScheduledValues(c.currentTime);
+        g.gain.setValueAtTime(0, c.currentTime);
+        g.gain.setTargetAtTime(this.v, c.currentTime, Math.min(this.now, 0.6));
+      })
+      .catch(() => this.g === g && this.close());
+  }
+  close() {
+    if (this.s) this.s.stop();
+    if (this.g) this.g.disconnect();
+    this.s = this.g = null;
+    this.v = 0;
+    forget('loop-' + this.name);
+  }
+}
 
 export const score = {
   now: { level: 1, combo: 1, danger: 0, speed: 0, biome: 0, playing: false, night: 0, rain: 0, dust: 0, quake: 0, gold: 0, river: 0 },
   heat: 0,
   heart: 0,
-  cricket: 0,
-  bird: 2,
-  /* 1 songbirds, 2 larks high over grassland, 3 a lone chough on the pass */
-  sing(A, t, kind) {
-    const pan = A.ctx.createStereoPanner ? A.ctx.createStereoPanner() : null;
-    if (pan) {
-      pan.pan.value = rand(-0.9, 0.9);
-      pan.connect(A.sfx);
-    }
-    const g = rand(0.006, 0.017);
-    let u = t;
-    if (kind === 3) {
-      for (let i = 0; i < 2; i++) A.tone('triangle', rand(1500, 1700), 900, t + i * 0.26, 0.2, g * 1.1, pan, 0.02);
-      return;
-    }
-    const f = kind === 2 ? rand(3000, 3900) : rand(2300, 3700),
-      n = kind === 2 ? 9 : pick([2, 3, 4, 5]);
-    for (let i = 0; i < n; i++) {
-      const a = f * rand(0.86, 1.2),
-        d = kind === 2 ? rand(0.035, 0.07) : rand(0.06, 0.13);
-      A.tone('sine', a, a * rand(0.8, 1.3), u, d, g, pan, 0.012);
-      u += d + rand(0.015, 0.06);
-    }
+  spot: 3,
+  clock: 0,
+  land: [],
+  tune: null,
+  tuneName: '',
+  coming: null, // the next tune, until its first seconds are ready
+  sulk: {},
+  shelf: [],
+  places: {},
+  key() {
+    const T = TUNES[this.tuneName] || TUNES.warm;
+    return [T.root, T.scale];
   },
-  build(A, filt) {
-    this.rain = A.noiseLoop('highpass', 2600, 0.4, 0, A.sfx);
-    this.drops = A.noiseLoop('bandpass', 900, 0.7, 0, A.sfx);
-    this.dust = A.noiseLoop('bandpass', 700, 1.6, 0, A.sfx);
-    this.stream = A.noiseLoop('bandpass', 760, 0.6, 0, A.sfx);
-    this.babble = A.noiseLoop('bandpass', 2600, 1.1, 0, A.sfx);
-    this.leaves = A.noiseLoop('bandpass', 1500, 0.5, 0, A.sfx);
-    this.ground = A.noiseLoop('lowpass', 150, 0.9, 0, filt('peaking', 110, 5, A.sfx));
+  /* the files a land needs all the time */
+  needs(b) {
+    return ['loop-land' + b, ...TUNES[TUNE[b]].files];
   },
+  build(A) {
+    const bed = (n, out, rise) => new Bed(A, n, out, rise);
+    this.land = ROOM.map((_, i) => bed('land' + i, A.nature, BIOME_FADE / 3.5));
+    this.beds = {
+      rain: bed('rain', A.nature, 0.8),
+      storm: bed('storm', A.nature, 0.4),
+      rumble: bed('rumble', A.sfx, 0.2),
+      stream: bed('stream', A.nature, 0.35),
+      night: bed('night', A.nature, 1.2),
+      air: bed('air', A.sfx, 0.25),
+      cloak: bed('cloak', A.sfx, 0.12)
+    };
+  },
+  /* once a frame; the work is done twelve times a second, which is as fine as these things can be heard */
   scene(A, dt, q) {
     const N = Object.assign(this.now, q);
     if (!A.ctx || A.ctx.state !== 'running') return;
+    this.clock += dt;
+    if (this.clock < 0.08) return;
+    const d = Math.min(this.clock, 0.5);
+    this.clock = 0;
     const t = A.ctx.currentTime,
-      to = (param, v, k = 0.25) => param.setTargetAtTime(v, t, k);
-    /* heat 0..1: how much is going on. Level sets the floor, combo, danger and weather push it up */
+      to = (param, v, k = 0.25) => {
+        if (Math.abs((param.last || 0) - v) < 0.01 * Math.abs(v) && param.last !== undefined) return;
+        param.last = v;
+        param.setTargetAtTime(v, t, k);
+      };
+    /* heat 0..1: how much is going on. Level sets the floor; combo, danger and weather push it up */
     const want = N.playing ? clamp(N.level / 34 + (N.combo - 1) * 0.05 + N.danger * 0.25 + (N.quake + N.dust) * 0.12, 0, 1) : 0;
-    this.heat = damp(this.heat, want, 0.8, dt);
-    to(A.veil.frequency, N.dead ? 420 : N.slow ? 900 : N.dazed ? 1500 : N.paused ? 700 : 5200 + this.heat * 11000, N.dead ? 0.12 : 0.3);
+    this.heat = damp(this.heat, want, 0.8, d);
+    to(A.veil.frequency, N.dead ? 420 : N.slow ? 900 : N.dazed ? 1500 : N.paused ? 700 : 6500 + this.heat * 11000, N.dead ? 0.12 : 0.3);
+    A.slow = damp(A.slow, N.slow ? 0.82 : 1, 5, d);
+    A.echo(ROOM[N.biome] > 0.7 ? 1.7 : 0.8);
     to(A.room.gain, ROOM[N.biome] * (1 + 0.35 * N.night), 0.8);
-    to(this.rain.g.gain, N.rain * 0.075);
-    to(this.drops.g.gain, N.rain * 0.05);
-    to(this.dust.g.gain, N.dust * (0.16 + 0.07 * Math.sin(t * 1.7)));
-    to(this.dust.b.frequency, 620 + 260 * Math.sin(t * 0.9) + N.speed * 6, 0.2);
-    to(this.ground.g.gain, N.quake * (0.5 + 0.2 * Math.sin(t * 11)));
-    /* the land itself: running water near a crossing, wind in the trees, birds by day */
-    const w = N.river * N.river;
-    to(this.stream.g.gain, w * (0.11 + 0.02 * Math.sin(t * 2.3)));
-    to(this.babble.g.gain, w * (0.045 + 0.025 * Math.sin(t * 5.1) * Math.sin(t * 3.3)));
-    to(this.leaves.g.gain, WIND[N.biome] * (0.55 + 0.45 * Math.sin(t * 0.37) * Math.sin(t * 0.23 + 1)), 0.6);
-    this.bird -= dt;
-    if (this.bird <= 0) {
-      this.bird = rand(1.4, 4.6);
-      if (BIRDS[N.biome] && !N.dead && !N.paused && N.night < 0.3 && N.rain < 0.3 && N.danger < 0.6) this.sing(A, t, BIRDS[N.biome]);
+    const hush = N.dead ? 0.35 : N.paused ? 0.4 : 1,
+      B = this.beds;
+    /* the land, melting from one into the next over the same distance as the light does */
+    const quiet = !this.land.some((b) => b.v > 0.02); // the very first one need not creep in
+    this.land.forEach((b, i) =>
+      b.set(i === N.biome ? 0.75 * hush * (1 - 0.35 * N.night) * (1 - 0.3 * N.rain) : 0, 1, quiet ? 0.5 : b.rise)
+    );
+    B.rain.set(N.rain * 0.8 * hush, 1);
+    const k = Math.max(N.storm * N.storm * 0.95, N.dust * 0.8);
+    B.storm.set(k * hush, 0.85 + k * 0.25);
+    B.rumble.set(N.quake * 0.9 * hush, 1);
+    B.stream.set(N.river * N.river * 0.85 * hush, 1);
+    B.night.set(N.night * (N.rain > 0.3 ? 0.25 : 0.7) * hush, 1);
+    /* the air he runs through, and the cloak in it: louder and quicker with speed, fuller in a jump */
+    const w = N.wind || 0;
+    B.air.set((w * w * 0.62 + (N.air ? 0.06 + w * 0.14 : 0)) * hush, 0.8 + w * 0.45);
+    B.cloak.set(N.playing ? clamp((N.cloth || 0) * 0.11 + (N.air ? 0.08 : 0), 0, 0.34) : 0, clamp(0.75 + N.speed * 0.012, 0.75, 1.3));
+    this.call(A, N, d);
+    this.pulse(A, N, d);
+    this.play(A, N);
+  },
+  /* somewhere in the land, never the same place twice */
+  call(A, N, d) {
+    this.spot -= d;
+    if (this.spot > 0 || N.dead || N.paused) return;
+    this.spot = rand(2.6, 7.5);
+    if (N.danger > 0.7 || A.duel) return;
+    const L = SPOTS[N.biome][N.night > 0.5 ? 1 : 0];
+    let sum = 0;
+    for (let i = 1; i < L.length; i += 2) sum += L[i];
+    let r = rand(sum),
+      i = 0;
+    while ((r -= L[i + 1]) > 0) i += 2;
+    const k = L[i];
+    if (!SOUND[k] || (BIRD.has(k) && (N.rain > 0.3 || N.dust > 0.3))) return;
+    const side = pick([-1, 1]);
+    A.sample(k, { nature: 1, vol: 2.4, at: [p.x + side * rand(5, 16), -rand(4, 34)], rate: rand(0.92, 1.08) });
+  },
+  /* the storm at his back is a heartbeat: slow and quiet first, then fast */
+  pulse(A, N, d) {
+    if (!N.playing || N.danger < 0.35) return void (this.heart = 0);
+    this.heart -= d;
+    if (this.heart > 0) return;
+    const k = (N.danger - 0.35) / 0.65;
+    this.heart = 0.98 - k * 0.42;
+    A.sample('heart', { vol: 0.4 + k * 0.75, rate: 0.95 + k * 0.25 });
+  },
+  /* ---- music ---- */
+  play(A, N) {
+    const name = !(SAVE.musicVol > 0) ? '' : N.state === 'menu' ? 'menu' : A.duel && !N.dead ? 'duel' : TUNE[N.biome];
+    if (name !== (this.coming ? this.coming.tag : this.tuneName)) this.choose(A, name);
+    const q = this.coming;
+    if (q) {
+      /* the old tune plays on until the new one can really start: a slow line never means silence */
+      q.pump();
+      if (q.first) this.change(A, q);
+      else if (q.lost) {
+        this.sulk[q.tag] = performance.now() + 15000;
+        q.stop(0);
+        this.coming = null;
+      }
     }
-    /* the storm at his back is a heartbeat: slow and quiet first, then fast */
-    if (N.playing && N.danger > 0.35) {
-      this.heart -= dt;
-      if (this.heart <= 0) {
-        const k = (N.danger - 0.35) / 0.65;
-        this.heart = 0.95 - k * 0.45;
-        A.drum(A.sfx, t + 0.01, 62, 44, 0.16, 0.16 + k * 0.26);
-        A.drum(A.sfx, t + 0.17, 56, 40, 0.14, 0.1 + k * 0.18);
+    const s = this.tune;
+    if (!s) return;
+    s.pump();
+    /* the second layer comes in when the run heats up and leaves again when it calms down */
+    if (s.names.length > 1) {
+      const up = this.full ? this.heat > 0.2 || N.combo >= 5 : this.heat > 0.3 || N.combo >= 7;
+      if (up !== this.full) {
+        this.full = up;
+        s.layer(0, up ? 0 : 1, 1.4);
+        s.layer(1, up ? 1 : 0, 1.4);
       }
-    } else this.heart = 0;
-    if (N.playing && N.night > 0.4) {
-      this.cricket -= dt;
-      if (this.cricket <= 0) {
-        this.cricket = rand(0.5, 1.6);
-        const f = rand(3900, 4700),
-          pan = A.ctx.createStereoPanner ? A.ctx.createStereoPanner() : null;
-        if (pan) {
-          pan.pan.value = rand(-0.9, 0.9);
-          pan.connect(A.sfx);
-        }
-        for (let i = 0; i < 4; i++) A.tone('sine', f, f * 1.02, t + i * 0.055, 0.035, 0.022 * N.night, pan);
-      }
+    }
+    /* he lies on the ground and the music goes on far away; on the menu it is only company */
+    const v = Math.round((N.dead ? 0.7 : N.state === 'menu' ? 0.8 : N.gold > 0.4 ? 1.1 : 0.82 + this.heat * 0.2) * 20) / 20;
+    if (v !== this.vol) {
+      s.fade(v * (TUNES[this.tuneName].gain || 1), this.vol < 0 ? 0.3 : 1.2);
+      this.vol = v;
     }
   },
-  /* o: where to play, t: when, e: step 0-15, s: step count, st: semitones in this biome's key */
-  beat(A, o, t, e, s, st, duel, len) {
-    const N = this.now,
-      h = this.heat,
-      root = KEY[N.biome];
-    /* a coin trail is a holiday: bells only */
-    if (N.gold > 0.4) {
-      if (e % 2 === 0) {
-        const f = 587.33 * st(PENTA[(s >> 1) % 6]);
-        A.tone('triangle', f, f, t, 0.4, 0.06, o);
-        A.tone('sine', f * 2, f * 2, t, 0.25, 0.03, o);
-      }
+  choose(A, name) {
+    if (this.coming) this.coming.stop(0);
+    this.coming = null;
+    if (name === this.tuneName || (name && this.sulk[name] > performance.now())) return;
+    if (!name) {
+      this.places[this.tuneName] = this.tune.stop(0.6);
+      this.tune = null;
+      this.tuneName = '';
       return;
     }
-    if (duel) return;
-    /* from level 4: a soft shaker */
-    if (h > 0.1 && e % 2 === 1) A.hiss('bandpass', 3600, 2800, 1.2, t, 0.035, 0.018 + h * 0.03, o);
-    /* from level 8: a plucked bass that walks with the drum */
-    if (h > 0.22 && [0, 3, 6, 8, 11, 14].includes(e)) {
-      const f = (root / 2) * st([0, 0, 3, 0, 0, 5, 0, 0][(s >> 3) % 8] + (e === 14 ? 7 : e === 6 ? 12 : 0));
-      A.tone('triangle', f, f * 0.995, t, len * 1.7, 0.1 + h * 0.08, o);
-      A.tone('sawtooth', f * 2, f * 2, t, len, 0.012 + h * 0.018, o);
+    /* a duel starts from the top, a journey goes on where it was */
+    this.coming = new Stream(A.ctx, TUNES[name].files, A.music, name === 'duel' ? 0 : this.places[name] || 0);
+    this.coming.tag = name;
+  },
+  change(A, q) {
+    const c = A.ctx,
+      old = this.tune,
+      duel = q.tag === 'duel' || this.tuneName === 'duel';
+    let on = c.currentTime + 0.04;
+    if (old) {
+      const beat = TUNES[this.tuneName].beat;
+      /* the new tune comes in on the old one's beat */
+      if (beat && old.start) on = old.start + Math.ceil((c.currentTime + 0.06 - old.start) / beat) * beat;
+      this.places[this.tuneName] = old.stop(duel ? 0.7 : 3.5);
     }
-    /* from level 14: a second drum between the beats */
-    if (h > 0.4 && [2, 5, 7, 10, 13, 15].includes(e)) A.drum(o, t, e % 5 ? 220 : 165, 120, 0.08, 0.05 + h * 0.07);
-    /* from level 20: a lead that answers itself every two bars */
-    if (h > 0.58 && s % 32 >= 16 && e % 2 === 0 && e < 14) {
-      const f = 293.66 * st(PENTA[(e / 2 + ((s >> 5) % 4) * 2) % PENTA.length]);
-      A.tone('sawtooth', f, f * 1.003, t, len * 1.5, 0.026, o, 0.02);
-      A.tone('triangle', f, f, t, len * 1.8, 0.04, o, 0.01);
-    }
-    /* high levels: the off-beats double */
-    if (h > 0.8 && e % 4 === 2) A.hiss('highpass', 5200, 6800, 0.8, t, 0.05, 0.05, o);
-    /* a long combo sparkles */
-    if (N.combo >= 5 && e % 4 === 0) {
-      const f = 1174.7 * st(PENTA[(e / 4 + N.combo) % 5]);
-      A.tone('sine', f, f, t, 0.3, 0.012 + (N.combo - 4) * 0.006, o);
-    }
-    /* the storm is close: a low note that should not be there */
-    if (N.danger > 0.5 && e === 0) A.tone('sawtooth', root * 1.0595, root * 1.05, t, len * 14, 0.03 * N.danger, o, 0.3);
-    if (N.quake > 0.3 && [0, 1, 8, 9].includes(e)) A.drum(o, t, 74, 46, 0.2, 0.3 * N.quake);
-    if (N.night > 0.4 && e % 8 === 4) {
-      const f = 880 * st(pick([0, 3, 7, 10]));
-      A.tone('sine', f, f, t, 1.3, 0.03 * N.night, o);
-    }
+    this.tune = q;
+    this.tuneName = q.tag;
+    this.coming = null;
+    this.full = false;
+    this.vol = -1;
+    q.begin(on);
+    /* the last few tunes stay at hand; an older one is a megabyte nobody needs, and the browser has its own copy */
+    this.shelf = [...this.shelf.filter((n) => !q.names.includes(n)), ...q.names];
+    while (this.shelf.length > 5) forget(this.shelf.shift());
   }
 };

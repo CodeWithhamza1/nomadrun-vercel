@@ -102,7 +102,7 @@ function flush(dt) {
       at: rand(0, 0.5),
       k: rand(0.32, 0.46)
     }));
-    audio.play('whoosh', 0, { vol: 0.35, rate: 1.9, pan: b.side * 0.6 });
+    audio.play('wings', 0, { pan: b.side * 0.6 });
   }
   covey.visible = b.t >= 0;
   if (b.t < 0) return;

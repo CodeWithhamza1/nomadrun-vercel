@@ -111,6 +111,11 @@ export function buildTextures(progress) {
     progress(++n / TEX_JOBS.length);
   });
 }
+/* more textures while the game is already running: one worker, so that the picture does not stutter */
+export function bakeMore(jobs) {
+  const list = jobs.filter(([name]) => !TEX[name]);
+  return list.length ? crew(1, list, ([name, size], data) => put(name, size, data)) : Promise.resolve();
+}
 /* computers with cores to spare redraw the ground at twice the detail while the menu is up, one texture at a time */
 export function refineTextures() {
   if (TOUCH || cores < 6) return;

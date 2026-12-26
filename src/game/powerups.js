@@ -33,7 +33,9 @@ export const coins = {
     profile.add('coins', m);
     SAVE.coins += m;
     G.coins += m;
-    if (why) ui.toast(why + '  +' + m + ' coins', 'relic');
+    if (!why) return;
+    audio.play('coins');
+    ui.toast(why + '  +' + m + ' coins', 'relic');
   },
   spend(n) {
     if (SAVE.coins < n) return false;
@@ -140,7 +142,7 @@ export const powers = {
   fire(k) {
     const q = powerOf(k),
       sec = q.sec * (hero().last || 1) * (1 + 0.1 * train('long'));
-    audio.play('powerUse');
+    audio.play('powerUse', 0, { k });
     buzz(30);
     if (sec) {
       this.live[k] = Math.min(sec * 2, (this.live[k] || 0) + sec);
@@ -159,14 +161,12 @@ export const powers = {
           y: 4.3,
           c: 1
         });
-      audio.play('whoosh', 0, { rate: 0.7, vol: 1.4 });
     }
     if (k === 'rush') {
       p.fly = this.live.rush;
       p.slide = 0;
       p.vy = 0;
       p.safe = Math.max(p.safe, 0.5);
-      audio.play('dash');
     }
     if (k === 'mirage') p.twins = 2;
     if (k === 'cedar') p.shield = 2;
@@ -174,7 +174,6 @@ export const powers = {
       p.haze = p.chill = 0;
       this.dawnGap = G.gap;
       if (['night', 'rain', 'dust'].includes(events.k)) events.end();
-      audio.play('horn', 0, { vol: 0.35, rate: 1.7 });
     }
     if (k === 'tide') p.mire = 0;
     if (k === 'feather') this.leaf = false;
@@ -183,7 +182,6 @@ export const powers = {
       G.gap = Math.min(100, G.gap + 40);
       G.stamina = 100;
       G.winded = 0;
-      audio.play('dash');
     }
     if (k === 'horn') {
       stage.shake = 0.9;
@@ -362,7 +360,7 @@ export const powers = {
     /* war drum: one beat every .8 s breaks the nearest thing standing in the runner's way */
     if (this.on('drum') && (this.beat = (this.beat || 0) - dt) <= 0) {
       this.beat = 0.8;
-      audio.play('thud', 0, { vol: 0.7, rate: 1.4 });
+      audio.play('drumBeat');
       let best = null;
       for (const o of track.obs) {
         const d = o.s - G.dist;

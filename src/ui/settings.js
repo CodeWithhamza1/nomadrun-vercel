@@ -81,7 +81,8 @@ export const settingsUi = {
     ['sound', 'volume', 'Master volume', 'range', [0, 100, 5, 100, '%']],
     ['sound', 'musicVol', 'Music', 'range', [0, 100, 5, 100, '%']],
     ['sound', 'sfxVol', 'Effects', 'range', [0, 100, 5, 100, '%']],
-    ['sound', 'stepVol', 'Footsteps', 'range', [0, 100, 5, 100, '%']],
+    ['sound', 'natureVol', 'Nature and weather', 'range', [0, 100, 5, 100, '%']],
+    ['sound', 'feetVol', 'Footsteps', 'range', [0, 100, 5, 100, '%']],
     ['game', 'focus', 'Simple screen (fewer buttons and numbers)', 'sw'],
     [
       'game',
@@ -166,7 +167,8 @@ export const settingsUi = {
         });
         e.addEventListener('change', () => {
           write(e.value / k);
-          if (tab === 'sound') audio.play('chime', 3);
+          if (key === 'feetVol') audio.play('step', 1, { pan: 0.1, on: '' });
+          else if (tab === 'sound') audio.play('chime', 3);
         });
         w.append(e, o);
         row.append(w);
@@ -212,7 +214,7 @@ export const settingsUi = {
       perf.apply();
       if (SAVE.focus) document.body.classList.remove('nrsw-cine');
     }
-    if (['volume', 'musicVol', 'sfxVol', 'mute'].includes(key)) {
+    if (['volume', 'musicVol', 'sfxVol', 'natureVol', 'mute'].includes(key)) {
       audio.init();
       audio.setVolume();
     }

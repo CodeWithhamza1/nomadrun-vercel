@@ -198,6 +198,31 @@ export const post = {
       this.pass(this.mBlur, t);
     }
   },
+  /* another scene through the same glow, colours and edge smoothing: the reward room (render/vault.js) */
+  show(scene, camera, bloom = 0.8) {
+    if (!this.rt) return;
+    const q = perf.soft,
+      u = this.mOut.uniforms;
+    stage.renderer.setRenderTarget(this.rt);
+    stage.renderer.render(scene, camera);
+    if (q.bloom > 0.01) {
+      this.mBright.uniforms.uT.value = this.rt.texture;
+      this.pass(this.mBright, this.a);
+      this.blurInto(this.a, this.iter);
+    }
+    u.uT.value = this.rt.texture;
+    u.uB.value = this.a.texture;
+    u.uBK.value = q.bloom > 0.01 ? bloom : 0;
+    u.uRy.value = u.uFl.value = u.uCA.value = u.uBl.value = 0;
+    u.uV.value = 0.35;
+    u.uAs.value = camera.aspect;
+    u.uGr.value = q.grade;
+    u.uSat.value = 1.06;
+    u.uLift.value.set(0x05070c);
+    u.uGain.value.set(0xffffff);
+    u.uTm.value = U.uTime.value;
+    this.pass(this.mOut, null);
+  },
   render() {
     if (!this.rt) return;
     const q = perf.soft,

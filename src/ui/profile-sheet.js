@@ -6,6 +6,7 @@ import { BIOMES } from '../data/biomes.js';
 import { HEROES } from '../data/heroes.js';
 import { JINN } from '../data/jinn.js';
 import { powerOf } from '../data/powers.js';
+import { TITLES } from '../data/rewards.js';
 import { fillCountries } from '../data/countries.js';
 import { cloud } from '../player/cloud.js';
 import { BADGES, clean, profile } from '../player/profile.js';
@@ -103,9 +104,9 @@ export const profileUi = {
       };
     if (document.activeElement !== $('nrsw-pname')) $('nrsw-pname').value = D.player.name;
     if (document.activeElement !== $('nrsw-pland')) $('nrsw-pland').value = D.player.country;
-    $('nrsw-prank').textContent = `${r.title}, rank ${r.n}`;
+    $('nrsw-prank').textContent = `Level ${r.n}, ${r.title}`;
     $('nrsw-pxp').style.transform = `scaleX(${clamp(r.k, 0, 1).toFixed(3)})`;
-    $('nrsw-pleft').textContent = N(r.left) + ' XP to rank ' + (r.n + 1);
+    $('nrsw-pleft').textContent = N(r.left) + ' XP to level ' + (r.n + 1);
     this.sync();
     for (const b of document.querySelectorAll('[data-card]')) b.setAttribute('aria-pressed', b.dataset.card === this.card);
     const box = $('nrsw-pbody');
@@ -133,9 +134,11 @@ export const profileUi = {
       const h = profile.top('heroes'),
         pw = profile.top('powers');
       list([
+        ['Score bonus from your level', `+${Math.round(r.bonus * 100)}%`],
+        ['Next rank', r.next ? `${r.next.name}, level ${r.next.at}` : 'You have the highest'],
         ['Best score', N(SAVE.best)],
         ['Longest run', km(SAVE.bestDist)],
-        ['Highest level', N(SAVE.bestLevel)],
+        ['Highest level in a run', N(SAVE.bestLevel)],
         ['Runs', N(s.runs)],
         ['Time on the road', hm(s.time)],
         ['Distance in all', km(s.dist)],
@@ -177,6 +180,13 @@ export const profileUi = {
       });
     }
     if (this.card === 'badges') {
+      head('Ranks');
+      TITLES.forEach((t) => {
+        const got = r.n >= t.at;
+        bar(t.name, Math.min(r.n, t.at), t.at, got ? 'Reached' : `Level ${t.at}`, '#' + new THREE.Color(t.metal).getHexString());
+        box.lastChild.dataset.done = got;
+      });
+      head('Badges');
       box.append(el('p', 'nrsw-jinnnote', `${BADGES.filter((b) => D.badges[b[0]]).length} of ${BADGES.length} earned`));
       for (const [id, name, ask, pay, f] of BADGES) {
         const [a, n] = f(D),

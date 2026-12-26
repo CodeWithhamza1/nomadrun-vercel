@@ -48,6 +48,10 @@
           d="M12 3c.6 3.2-3.7 4.9-3.7 9a3.7 3.7 0 0 0 7.4.3c0-1.5-.7-2.5-1.1-3.3 2.6 1.3 4 3.5 4 5.9 0 3.5-2.9 6.1-6.6 6.1s-6.6-2.6-6.6-6.1C5.4 9.8 10.9 8.4 12 3Z"
         />
       </symbol>
+      <symbol id="nrsw-i-chest" viewBox="0 0 24 24">
+        <path d="M3.5 11V9.5a4 4 0 0 1 4-4h9a4 4 0 0 1 4 4V11M3.5 11h6.7M13.8 11h6.7M3.5 11v7.5h17V11M7 5.6V18.5M17 5.6V18.5" />
+        <circle cx="12" cy="11.6" r="1.9" />
+      </symbol>
       <symbol id="nrsw-i-trophy" viewBox="0 0 24 24">
         <path
           d="M8 4h8v5.5a4 4 0 0 1-8 0V4ZM8 5.5H4.5c0 3 1.2 4.8 3.7 5.2M16 5.5h3.5c0 3-1.2 4.8-3.7 5.2M12 13.5V17M8.5 20.5h7M9.5 20.5c0-2 1-3.5 2.5-3.5s2.5 1.5 2.5 3.5"
@@ -197,6 +201,11 @@
         </p>
       </div>
       <div class="nrsw-foot">
+        <button class="nrsw-chestbar" id="nrsw-chestchip" hidden>
+          <svg class="nrsw-ic" aria-hidden="true"><use href="#nrsw-i-chest" /></svg
+          ><span><b id="nrsw-chipchest"></b><small>Rewards from your last run</small></span
+          ><i>Open</i>
+        </button>
         <button class="nrsw-next" data-sheet="quests" id="nrsw-next" aria-label="Missions"></button>
         <button class="nrsw-btn nrsw-btn-main nrsw-go" id="nrsw-play">
           <svg class="nrsw-ic" aria-hidden="true"><use href="#nrsw-i-run" /></svg><span>Play</span><small id="nrsw-best"></small>
@@ -332,7 +341,10 @@
           <dt class="nrsw-r-opt">Diamonds found</dt>
           <dd class="nrsw-r-opt" id="nrsw-r-gem"></dd>
         </dl>
-        <div class="nrsw-won" id="nrsw-badge" hidden></div>
+        <button class="nrsw-chestbar" id="nrsw-overchest" hidden>
+          <svg class="nrsw-ic" aria-hidden="true"><use href="#nrsw-i-chest" /></svg
+          ><span><b id="nrsw-chestname"></b><small id="nrsw-chestnote"></small></span><i>Open</i>
+        </button>
         <div class="nrsw-missbox" id="nrsw-overmiss"></div>
         <button class="nrsw-btn nrsw-btn-main" id="nrsw-revive"></button>
         <p class="nrsw-revnote" id="nrsw-revnote"></p>
@@ -355,6 +367,22 @@
         <p class="nrsw-touchtip">Two-finger swipe down to retry</p>
       </div>
     </div>
+
+    <section class="nrsw-rw" id="nrsw-rw" aria-label="Rewards" inert>
+      <header class="nrsw-rw-top">
+        <b class="nrsw-coin" id="nrsw-rw-coins"></b><b class="nrsw-gem" id="nrsw-rw-gems"></b
+        ><button class="nrsw-rw-skip" id="nrsw-rw-skip">Skip</button>
+      </header>
+      <div class="nrsw-rw-head" aria-live="polite">
+        <p id="nrsw-rw-over"></p>
+        <h2 id="nrsw-rw-title"></h2>
+      </div>
+      <div class="nrsw-rw-foot">
+        <ol class="nrsw-rw-list" id="nrsw-rw-list"></ol>
+        <div class="nrsw-rw-card" id="nrsw-rw-card"></div>
+        <button class="nrsw-btn nrsw-btn-main nrsw-rw-go" id="nrsw-rw-go" hidden></button>
+      </div>
+    </section>
 
     <section class="nrsw-sheet" id="nrsw-sheet-settings" aria-label="Settings" inert>
       <div class="nrsw-setbox">
@@ -380,7 +408,13 @@
             </div>
             <div id="nrsw-pane-controls"></div>
           </div>
-          <div data-pane="sound" id="nrsw-pane-sound"></div>
+          <div data-pane="sound">
+            <div id="nrsw-pane-sound"></div>
+            <p class="nrsw-note">
+              Music: "Nomadic Sunset" and "Cold Journey" by Alexander Nakarada (CC BY 4.0, edited), and FreePD. Sounds: elevenlabs.io,
+              Kenney, Wyzowl, OpenGameArt, Freesound, Moodist.
+            </p>
+          </div>
           <div data-pane="game">
             <div id="nrsw-pane-game"></div>
             <div class="nrsw-syncrow" id="nrsw-syncrow" hidden>

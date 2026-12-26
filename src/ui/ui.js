@@ -10,6 +10,9 @@ import { BIOMES } from '../data/biomes.js';
 import { G, go, start, state } from '../game/state.js';
 import { motion } from '../input/motion.js';
 import { cloud } from '../player/cloud.js';
+import { CHESTS } from '../data/rewards.js';
+import { trove } from '../player/trove.js';
+import { reward } from './reward.js';
 import { profile } from '../player/profile.js';
 import { fit } from '../render/camera.js';
 import { stage } from '../render/stage.js';
@@ -104,6 +107,7 @@ export const ui = {
         if (v.target === e) this.closeSheet();
       });
     back.init();
+    reward.init();
     this.initProfile();
     this.initAccount();
     this.initRanks();
@@ -151,11 +155,15 @@ export const ui = {
     $('nrsw-from').textContent = BIOMES[G.order[0]].name;
     $('nrsw-best').textContent = SAVE.best ? `Best ${SAVE.bestDist.toLocaleString('en')} m\n${SAVE.best.toLocaleString('en')} points` : '';
     $('nrsw-moves').hidden = SAVE.best > 0;
+    /* a chest that was not opened: the game was closed on the results card */
+    $('nrsw-chestchip').hidden = !trove.count;
+    $('nrsw-chipchest').textContent = CHESTS[trove.grade].name;
     this.nextGoal();
   },
   openSheet(n) {
     this.closeSheet(true);
     document.body.dataset.sheet = n;
+    audio.play('open');
     this.sheet = $('nrsw-sheet-' + n);
     this.sheet.classList.add('nrsw-on');
     this.sheet.inert = false;
@@ -183,6 +191,7 @@ export const ui = {
     this.sheet.inert = true;
     this.sheet = null;
     if (!swap) {
+      audio.play('close');
       if (state === 'menu') this.menuLine();
       back.sync();
     }

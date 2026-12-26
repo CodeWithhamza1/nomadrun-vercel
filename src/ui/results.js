@@ -5,9 +5,11 @@ import { BIOMES, SEA } from '../data/biomes.js';
 import { hoard } from '../game/hoard.js';
 import { warden } from '../game/jinn.js';
 import { revive } from '../game/powerups.js';
-import { quests } from '../game/quests.js';
-import { G } from '../game/state.js';
+import { G, points, state } from '../game/state.js';
+import { reward } from './reward.js';
+import { CHESTS } from '../data/rewards.js';
 import { profile } from '../player/profile.js';
+import { trove } from '../player/trove.js';
 import { biome } from '../world/look.js';
 
 const N = (n) => Math.floor(n).toLocaleString('en');
@@ -54,7 +56,7 @@ export const resultsUi = {
     $('nrsw-newbest').hidden = !G.newBest;
     const r = {
       'nrsw-r-dist': N(G.run),
-      'nrsw-r-score': Math.floor(G.score).toLocaleString('en'),
+      'nrsw-r-score': points().toLocaleString('en'),
       'nrsw-r-best': SAVE.best.toLocaleString('en'),
       'nrsw-r-level': G.level,
       'nrsw-r-goals': G.goals,
@@ -78,46 +80,41 @@ export const resultsUi = {
         };
       requestAnimationFrame(tick);
     }
-    /* what was finished since the last time this card was up, each reward once */
-    {
-      const e = $('nrsw-badge'),
-        won = [...quests.done, ...profile.fresh];
-      e.hidden = !won.length;
-      e.textContent = '';
-      for (const [n, c] of won) {
-        const row = document.createElement('span'),
-          pay = document.createElement('b');
-        row.textContent = n;
-        pay.textContent = '+' + N(c);
-        pay.className = 'nrsw-coin';
-        row.append(pay);
-        e.append(row);
-      }
-      quests.done = [];
-      profile.fresh = [];
-      this.missionBox('nrsw-overmiss', true);
-    }
+    this.chestLine();
+    this.missionBox('nrsw-overmiss', true);
     for (const k of ['goals', 'foe', 'dash', 'relic', 'gem']) {
       const e = $('nrsw-r-' + k),
         z = !+e.textContent;
       e.hidden = e.previousElementSibling.hidden = z;
     }
-    {
-      const c = revive.cost,
-        ok = hoard.gems >= c,
-        many = (n) => `${N(n)} ${n === 1 ? 'diamond' : 'diamonds'}`,
-        b = $('nrsw-revive');
-      b.disabled = !ok;
-      b.innerHTML = '<span>Continue</span>';
-      b.append(Object.assign(document.createElement('span'), { className: 'nrsw-gem', textContent: c ? N(c) : 'Free' }));
-      $('nrsw-revnote').textContent = ok
-        ? `You have ${many(hoard.gems)}`
-        : `You need ${N(c - hoard.gems)} more. Look in the forests, lava and crystal lands`;
-      $('nrsw-retry').classList.toggle('nrsw-btn-main', !ok);
-      b.classList.toggle('nrsw-btn-main', ok);
-    }
     const e = document.querySelector('[data-screen="gameover"]');
     e.classList.add('nrsw-on');
     e.inert = false;
+  },
+  /* what waits to be shown: the chest with finished challenges, a new level, or both. It can wait as long as he likes */
+  chestLine() {
+    const b = $('nrsw-overchest'),
+      n = trove.count,
+      up = profile.rank.n - profile.rankAt(trove.seen).n;
+    b.hidden = !n && !up;
+    $('nrsw-chestname').textContent = n ? CHESTS[trove.grade].name : `Level ${profile.rank.n}`;
+    $('nrsw-chestnote').textContent = n ? `${n} ${n === 1 ? 'challenge' : 'challenges'} finished` : 'You reached a new level';
+    this.reviveLine();
+    /* made ready while the card is being read */
+    if (trove.news) setTimeout(() => state === 'gameover' && reward.prepare(), 700);
+  },
+  reviveLine() {
+    const c = revive.cost,
+      ok = hoard.gems >= c,
+      many = (n) => `${N(n)} ${n === 1 ? 'diamond' : 'diamonds'}`,
+      b = $('nrsw-revive');
+    b.disabled = !ok;
+    b.innerHTML = '<span>Continue</span>';
+    b.append(Object.assign(document.createElement('span'), { className: 'nrsw-gem', textContent: c ? N(c) : 'Free' }));
+    $('nrsw-revnote').textContent = ok
+      ? `You have ${many(hoard.gems)}`
+      : `You need ${N(c - hoard.gems)} more. Look in the forests, lava and crystal lands`;
+    $('nrsw-retry').classList.toggle('nrsw-btn-main', !ok);
+    b.classList.toggle('nrsw-btn-main', ok);
   }
 };

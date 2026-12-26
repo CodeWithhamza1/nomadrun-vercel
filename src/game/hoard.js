@@ -69,6 +69,7 @@ export const hoard = {
     const r = Math.random();
     if (iron) {
       coins.add(PAY.iron(G.level));
+      audio.play('coins', 0, { delay: 0.5 });
       if (r < 0.3 && this.artefact(land)) return;
       if (r > 0.65 && GEM_LANDS.includes(land)) {
         this.gem();
