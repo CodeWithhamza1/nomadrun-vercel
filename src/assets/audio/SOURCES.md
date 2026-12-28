@@ -20,6 +20,13 @@ Made with ElevenLabs on the Free plan: credit to elevenlabs.io is required and c
 - amb_fungal
 - amb_volcano
 - jinn_laugh
+- new_gem1 (diamond found)
+- new_key1 (key found)
+- new_mirror1 (Mirror dance)
+- new_poor1 (not enough coins)
+- new_royal1 (Royal road)
+- new_shards1 (mirror breaking)
+- new_streak1 (streak day finished)
 - step_sand
 
 ## Moodist collection
@@ -56,8 +63,11 @@ Pixabay Content License or CC0 (free in games, also commercial; not to be sold o
 
 CC0 1.0, through the `game-sound-effects` package
 
+- arrow-1
+- arrow-2
 - bell-2 (opengameart-sound-effect-10/100-cc0-sfx/100-CC0-SFX_0/bell_02.ogg)
 - bird-5 (opengameart-sound-effect-11/bird-chirping-sounds/birdchirping071414.wav)
+- breath-1
 - breath-2 (opengameart-sound-effect-10/80-cc0-creture-sfx-2/80-CC0-creature-sfx-2/breath_02.ogg)
 - breath-3 (opengameart-sound-effect-10/breathing-tired/breathing tired.wav)
 - bubbles-1 (opengameart-sound-effect-10/40-cc0-water-splash-slime-sfx/water-splash-slime-sfx/loop_bubbles_1.ogg)
@@ -102,6 +112,7 @@ CC0 1.0, through the `game-sound-effects` package
 - roar-4 (opengameart-sound-effect-10/80-cc0-creture-sfx-2/80-CC0-creature-sfx-2/roar_06.ogg)
 - roar-5 (opengameart-sound-effect-10/80-cc0-rpg-sfx/80-CC0-RPG-SFX_0/creature_roar_03.ogg)
 - seagull-2 (opengameart-sound-effect-10/solo-seagull-sound-effects/Seagull Ambient 5.wav)
+- seagull-3
 - seagull-4 (opengameart-sound-effect-10/solo-seagull-sound-effects/Seagull Ambient 7.wav)
 - seagull-5 (opengameart-sound-effect-10/solo-seagull-sound-effects/Seagull Ambient 3.wav)
 - splash-1 (opengameart-sound-effect-12/6-short-water-splashes/ezwa-water_splash/ezwa-water_splash/water_splash-04.flac)
@@ -118,6 +129,7 @@ CC0 1.0, through the `game-sound-effects` package
 - thunder-1 (opengameart-sound-effect-9/100-cc0-sfx-2/sfx_100_v2/sfx100v2_thunder_01.ogg)
 - twig_snap-1 (opengameart-sound-effect-11/fantasy-sound-effects-tinysized-sfx/tinysized/sfx-cc0/wood-twigs-break-01.wav)
 - unlock-1 (opengameart-sound-effect-9/100-cc0-sfx-2/sfx_100_v2/sfx100v2_lock_open_01.ogg)
+- unlock-3
 - whip-1 (opengameart-sound-effect-12/sound-effects-from-monster-rpg-2/Monster RPG 2 Sound Effects - OGG/Monster RPG 2 Sound Effects - OGG/Whip.ogg)
 - whoosh-1 (opengameart-sound-effect-9/100-cc0-sfx-2/sfx_100_v2/sfx100v2_air_01.ogg)
 - whoosh-4 (opengameart-sound-effect-9/100-cc0-sfx-2/sfx_100_v2/sfx100v2_air_02.ogg)
@@ -202,6 +214,8 @@ CC0 1.0
 - impactBell_heavy_004
 - impactGlass_heavy_001
 - impactGlass_heavy_003
+- impactGlass_medium_001
+- impactGlass_medium_003
 - impactMetal_heavy_000
 - impactMetal_heavy_001
 - impactMetal_heavy_002
@@ -254,6 +268,12 @@ CC0 1.0
 - impactWood_medium_003
 - impactWood_medium_004
 
+## Kenney, Interface Sounds
+
+CC0 1.0
+
+- pluck_001
+
 ## Kenney, Casino Audio
 
 CC0 1.0
@@ -305,6 +325,7 @@ CC0 1.0
 - money-coin-spin
 - money-coin-stack
 - money-coins-pour
+- notification-failure-thud
 - notification-success-chime
 - notification-success-ding-ding
 - notification-success-flourish
@@ -315,6 +336,7 @@ CC0 1.0
 - reverse-whoosh-long-strong
 - reverse-whoosh-medium-soft
 - reverse-whoosh-medium-strong
+- reverse-whoosh-short-soft
 - reverse-whoosh-short-strong
 - riser-1s-soft
 - riser-1s-strong
@@ -336,8 +358,10 @@ CC0 1.0
 - sting-bright-short
 - sting-tech-short
 - sting-warm-long
+- sting-warm-short
 - swipe-medium-soft
 - swish-soft
+- tone-ding-high
 - tone-ding-mid
 - tone-step-3
 - transform-deflate

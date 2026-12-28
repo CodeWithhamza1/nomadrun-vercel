@@ -20,6 +20,7 @@ import { coins, powers } from './powerups.js';
 import { tune } from '../data/levels.js';
 import { events } from './events.js';
 import { comboUp, slip } from './rules.js';
+import { found } from './shards.js';
 import { G, p, state } from './state.js';
 import { track } from './track.js';
 import { profile } from '../player/profile.js';
@@ -27,6 +28,7 @@ import { M4, cone, cyl, lathe, merge, part, rock } from '../render/geometry.js';
 import { stdMat } from '../render/shaders.js';
 import { U, stage } from '../render/stage.js';
 import { ui } from '../ui/ui.js';
+import { BEND_GLSL, bend } from '../world/path.js';
 
 export const warden = {
   on: false,
@@ -58,7 +60,9 @@ export const warden = {
         transparent: true,
         depthWrite: true,
         side: THREE.DoubleSide,
+        /* he stands on the same winding, climbing trail as everything else: without this a hill hid him up to the waist */
         uniforms: {
+          ...bend,
           uTime: U.uTime,
           uNoise: U.uNoise,
           uCore: { value: new THREE.Color(j.core) },
@@ -67,7 +71,7 @@ export const warden = {
           uFl: { value: 0 },
           uLoose: { value: j.id === 'ghul' ? 1 : 0.55 }
         },
-        vertexShader: `uniform float uTime,uFl,uLoose; attribute float aGlow; attribute vec3 color; varying vec3 vN,vV,vP; varying float vG,vS; void main(){ vec3 q=position; vS=1.0-color.r; float fr=clamp((1.35-q.y)*0.8,0.0,1.0)*step(aGlow,0.5)*color.r; float a=uTime*4.0; q.x+=(sin(q.y*5.0-a+q.z*3.0)*0.09+sin(q.y*11.0-a*1.7)*0.035)*(0.14+0.11*color.r+fr*1.5)*uLoose; q.z+=cos(q.y*4.3-a*0.9+q.x*3.0)*0.08*(0.14+0.11*color.r+fr*1.4)*uLoose; q+=normal*(sin(q.y*9.0-a*2.0+q.x*8.0)*0.018+uFl*0.05); vP=position; vG=aGlow; vec4 mv=modelViewMatrix*vec4(q,1.0); vN=normalize(normalMatrix*normal); vV=-mv.xyz; gl_Position=projectionMatrix*mv; }`,
+        vertexShader: `${BEND_GLSL} uniform float uTime,uFl,uLoose; attribute float aGlow; attribute vec3 color; varying vec3 vN,vV,vP; varying float vG,vS; void main(){ vec3 q=position; vS=1.0-color.r; float fr=clamp((1.35-q.y)*0.8,0.0,1.0)*step(aGlow,0.5)*color.r; float a=uTime*4.0; q.x+=(sin(q.y*5.0-a+q.z*3.0)*0.09+sin(q.y*11.0-a*1.7)*0.035)*(0.14+0.11*color.r+fr*1.5)*uLoose; q.z+=cos(q.y*4.3-a*0.9+q.x*3.0)*0.08*(0.14+0.11*color.r+fr*1.4)*uLoose; q+=normal*(sin(q.y*9.0-a*2.0+q.x*8.0)*0.018+uFl*0.05); vP=position; vG=aGlow; vec4 mv=modelViewMatrix*vec4(q,1.0); vN=normalize(normalMatrix*normal); vV=-mv.xyz; gl_Position=projectionMatrix*bendView(mv); }`,
         fragmentShader: `uniform sampler2D uNoise; uniform float uTime,uFl; uniform vec3 uCore,uHot,uTip; varying vec3 vN,vV,vP; varying float vG,vS; void main(){
         vec2 uv=vec2(atan(vP.x,vP.z+0.4)*0.32,vP.y*0.24); float n=texture2D(uNoise,uv*1.6+vec2(0.0,-uTime*0.42)).r, m=texture2D(uNoise,uv*3.7+vec2(uTime*0.05,-uTime*0.85)).g; float f=n*0.62+m*0.38, rim=pow(clamp(1.0-abs(dot(normalize(vN),normalize(vV))),0.0,1.0),1.7);
         vec3 N=normalize(vN); if(dot(N,vV)<0.0) N=-N; float lit=0.62+0.62*pow(clamp(dot(N,normalize(vec3(0.35,0.75,0.5)))*0.5+0.5,0.0,1.0),1.6), dt=texture2D(uNoise,uv*9.0+vec2(uTime*0.03,-uTime*0.5)).b;
@@ -122,10 +126,10 @@ export const warden = {
       ...[0, 1, 2].flatMap((i) => both((k) => ball(0.082 * k2, k * 0.088 * k2, y - 0.27 - i * 0.16, d - 0.04 - i * 0.025, 1, 0.82, 0.5))),
       ...Array.from({ length: 6 }, (_, i) => P(cone(0.045, 0.17, 5), M4(0, y + 0.25 - i * 0.2, -d - 0.06, -1.9)))
     ];
-    const horn = (x, y, z, L, bend, r) => {
+    const horn = (x, y, z, L, curl, r) => {
       const pts = Array.from({ length: 6 }, (_, i) => {
           const u = i / 5;
-          return [x + Math.sign(x) * Math.sin(u * bend) * L * 0.55, y + u * L * 0.8, z - Math.sin(u * 2.2) * L * 0.28];
+          return [x + Math.sign(x) * Math.sin(u * curl) * L * 0.55, y + u * L * 0.8, z - Math.sin(u * 2.2) * L * 0.28];
         }),
         c = new THREE.CatmullRomCurve3(pts.map((v) => new THREE.Vector3(...v))),
         g = new THREE.TubeGeometry(c, 18, r, 7),
@@ -384,17 +388,10 @@ export const warden = {
         ax = 0.62;
         hy = 2.68;
       } else if (j.id === 'shiqq') {
-        // one half of a body: one arm, one eye, one trailing flame
-        const half = (pts, seg) =>
-          new THREE.LatheGeometry(
-            pts.map((v) => new THREE.Vector2(v[0], v[1])),
-            seg,
-            0,
-            Math.PI
-          );
+        // two halves of one body, joined by a burning seam that runs from the brow to the belly
         torso = [
           P(
-            half(
+            lathe(
               [
                 [0.03, -1],
                 [0.24, -0.3],
@@ -406,22 +403,25 @@ export const warden = {
                 [0.26, 2.32],
                 [0.13, 2.46]
               ],
-              16
+              30
             ),
-            M4(-0.06, 0, 0, 0, 0, 0, 1.1, 1, 0.85)
+            M4(0, 0, 0, 0, 0, 0, 1.06, 1, 0.78)
           ),
-          P(new THREE.PlaneGeometry(0.55, 3), M4(-0.06, 0.9, 0, 0, Math.PI / 2, 0)),
-          ...[0, 1, 2, 3, 4].map((i) => P(cone(0.05, 0.5, 6), M4(-0.12, 0.8 + i * 0.34, 0.05 - (i % 2) * 0.12, 0, 0, 1.35))),
-          P(new THREE.SphereGeometry(0.24, 14, 10), M4(0.46, 2.08, 0))
+          ...both((k) => ball(0.25, k * 0.47, 2.07, 0)),
+          /* shards standing out of the shoulders and down the back */
+          ...both((k) => P(cone(0.05, 0.42, 6), M4(k * 0.52, 2.3, -0.08, -0.3, 0, k * -0.5))),
+          ...both((k) => P(cone(0.04, 0.32, 6), M4(k * 0.36, 2.36, -0.14, -0.4, 0, k * -0.25)))
         ];
         skull = [
-          P(new THREE.SphereGeometry(0.3, 18, 14, Math.PI / 2, Math.PI), M4(-0.04, 0.05, 0.02, 0, 0, 0, 1, 1.15, 1)),
-          P(new THREE.PlaneGeometry(0.5, 0.62), M4(-0.04, 0.05, 0.02, 0, Math.PI / 2, 0)),
-          P(new THREE.SphereGeometry(0.062, 12, 9), M4(0.1, 0.11, 0.27, 0, 0, -0.3, 1.6, 0.8, 0.5), 1.5),
-          P(new THREE.BoxGeometry(0.17, 0.025, 0.03), M4(0.08, -0.13, 0.27), 1.1),
+          P(new THREE.SphereGeometry(0.29, 20, 15), M4(0, 0.05, 0.02, 0, 0, 0, 0.94, 1.15, 1)),
+          ...eyes(0.1, 0.262, 0.115, 0.05, -0.34),
+          P(new THREE.BoxGeometry(0.24, 0.025, 0.03), M4(0, -0.14, 0.275), 1.1),
+          /* the seam over brow and chin */
+          P(new THREE.BoxGeometry(0.022, 0.2, 0.03), M4(0, 0.27, 0.25, -0.5), 1.35),
           ...tongues([
-            [0.1, 0.3, -0.05, 0.6, 0.11, -0.35, -0.2],
-            [0.2, 0.18, -0.08, 0.5, 0.1, -0.7, -0.2]
+            [0.12, 0.3, -0.06, 0.55, 0.1, -0.35, -0.3],
+            [-0.12, 0.3, -0.06, 0.6, 0.1, 0.35, -0.3],
+            [0, 0.34, -0.1, 0.7, 0.12, 0, -0.4]
           ])
         ];
         arm = [
@@ -983,52 +983,60 @@ export const warden = {
           );
         });
       } else if (j.id === 'shiqq') {
-        // open side shows ribs and a burning heart
+        // ribs on both sides of the seam, and the heart that holds the halves together
         torso.push(
-          ...[0, 1, 2, 3, 4, 5].map((i) =>
-            P(
-              limb(
-                [
-                  [-0.1, 1.95 - i * 0.19, -0.16],
-                  [-0.17, 1.9 - i * 0.19, 0.06],
-                  [-0.06, 1.86 - i * 0.19, 0.3]
-                ],
-                0.028
+          ...flesh(1.86, 0.4, 0.28, 1.02),
+          ...both((k) =>
+            [0, 1, 2, 3].map((i) =>
+              P(
+                limb(
+                  [
+                    [k * 0.05, 1.56 - i * 0.17, 0.315 - i * 0.012],
+                    [k * 0.24, 1.53 - i * 0.17, 0.25],
+                    [k * 0.36, 1.6 - i * 0.17, 0.04]
+                  ],
+                  0.026
+                )
               )
             )
-          ),
-          P(new THREE.IcosahedronGeometry(0.12, 1), M4(-0.1, 1.62, 0.06), 1.2),
-          ball(0.2, 0.2, 1.88, 0.24, 1.05, 0.8, 0.6),
-          ...[0, 1, 2].map((i) => ball(0.09, 0.1, 1.58 - i * 0.17, 0.27 - i * 0.02, 1, 0.8, 0.5)),
-          ...Array.from({ length: 7 }, (_, i) =>
+          ).flat(),
+          ...[0, 1, 2, 3, 4, 5, 6].map((i) =>
             P(
+              new THREE.BoxGeometry(0.03 + (i % 2) * 0.014, 0.2, 0.03),
+              M4((i % 2 ? 1 : -1) * 0.012, 2.12 - i * 0.18, 0.345 - Math.abs(i - 1.5) * 0.012, 0, 0, i % 2 ? 0.16 : -0.16),
+              1.3
+            )
+          ),
+          P(new THREE.IcosahedronGeometry(0.1, 1), M4(0, 1.74, 0.34, 0, 0, 0, 1, 1.25, 0.6), 1.5),
+          ...Array.from({ length: 12 }, (_, i) => {
+            const t = (i / 12) * 6.283;
+            return P(
               limb(
                 [
-                  [0.1 + i * 0.05, 0.6, 0.1],
-                  [0.14 + i * 0.06, 0, 0.2 - i * 0.06],
-                  [0.05 + i * 0.07, -0.6 - (i % 3) * 0.2, 0.05]
+                  [Math.sin(t) * 0.32, 0.6, Math.cos(t) * 0.26],
+                  [Math.sin(t) * 0.42, 0, Math.cos(t) * 0.34],
+                  [Math.sin(t + 0.3) * 0.36, -0.6 - (i % 3) * 0.2, Math.cos(t + 0.3) * 0.28]
                 ],
                 0.045
               )
-            )
-          )
+            );
+          })
         );
         skull.push(
-          horn(0.16, 0.26, -0.04, 0.6, 2, 0.06),
-          P(cone(0.035, 0.15, 6), M4(0.02, 0.04, 0.33, -0.25)),
-          P(cyl(0.024, 0.018, 0.17, 7), M4(0.1, 0.19, 0.28, 0, 0, 1.2)),
-          ...[0, 1, 2, 3].map((i) => P(cone(0.015, 0.07, 5), M4(0.02 + i * 0.045, -0.15, 0.285 - i * 0.012, Math.PI), 1.3)),
-          P(cone(0.05, 0.3, 6), M4(0.3, 0.08, -0.04, 0, 0, -1.2))
+          ...face(0.1, 0.27, 0.115, { teeth: 7, brow: -0.4 }),
+          horn(0.17, 0.24, -0.04, 0.66, 2, 0.062),
+          horn(-0.17, 0.24, -0.04, 0.66, 2, 0.062),
+          ...both((k) => P(cone(0.05, 0.3, 6), M4(k * 0.3, 0.08, -0.04, 0, 0, k * -1.2)))
         );
         wear = [
-          G(new THREE.TorusGeometry(0.26, 0.02, 5, 14, 3.1), M4(-0.05, 1.1, 0, 1.57, 0, -1.57), 0xc9b26a, 0.1),
+          G(new THREE.TorusGeometry(0.37, 0.026, 6, 26), M4(0, 1, 0, 1.57, 0, 0, 1, 0.8, 1), 0xc9b26a, 0.1),
           ...chain(
             [
-              [-0.02, 2.2, 0.3],
-              [0.2, 1.95, 0.42],
-              [0.44, 2.16, 0.2]
+              [-0.42, 2.14, 0.2],
+              [0, 1.92, 0.42],
+              [0.42, 2.14, 0.2]
             ],
-            8,
+            13,
             0.03
           )
         ];
@@ -1248,7 +1256,6 @@ export const warden = {
         if (arm.cuff) mesh(arm.cuff, gold, A).scale.x = k;
         g.add(A);
       }
-      if (j.id === 'shiqq') aL.visible = false;
       g.add(head);
       g.visible = false;
       g.userData = { head, aL, aR, F, orb };
@@ -1360,6 +1367,7 @@ export const warden = {
     this.met = 0;
     this.banished = 0;
     this.heat = 0;
+    this.heard = 0;
     this.clearShots();
     track.duel = false;
     mind.last = mind.prev = 1;
@@ -1399,6 +1407,8 @@ export const warden = {
     this.wait = 1.6;
     this.growl = 2.6;
     this.hits = 0;
+    this.flip = this.cast = this.flash = 0;
+    this.rammed = false;
     this.lastKind = '';
     this.side = Math.random() < 0.5 ? -1 : 1;
     track.duel = true;
@@ -1443,8 +1453,8 @@ export const warden = {
       G.stamina = 100;
       comboUp(2);
       const b = biomeAt(G.run);
-      if (b < SAVE.shards.length) SAVE.shards[b]++;
-      G.relics++;
+      /* seven lands have shards, and one is left behind */
+      if (b < SAVE.shards.length) found(b);
       const pay = PAY.jinn(this.met);
       coins.add(pay);
       persist();
@@ -1738,13 +1748,14 @@ export const warden = {
     const g = this.goal,
       T = this.t;
     let w = 3.4;
-    if (!playing) {
+    if (!playing && this.st !== 'leave') {
       g.set(p.x + 1.6, 1.1, -3.4);
       w = 2;
     } else
       switch (this.st) {
         case 'enter':
-          g.set(this.side * (stage.camera.aspect < 0.8 ? 3.4 : 5.6), SAVE.focus ? 4.8 : 2.6, SAVE.focus ? -19 : -13);
+          /* never further out than this: beyond it stand trees and walls, and they would cut into him */
+          g.set(this.side * (stage.camera.aspect < 0.8 ? 3.4 : 4.1), SAVE.focus ? 4.8 : 2.6, SAVE.focus ? -19 : -13);
           w = 2.6;
           if (T > 1.9) this.set('stalk');
           break;
@@ -1758,7 +1769,7 @@ export const warden = {
           }
           const hover = this.cast > 0;
           g.set(
-            hover ? ex * 0.6 : (this.side * 5.4 + ex * 0.3) * (stage.camera.aspect < 0.8 ? 0.52 : 1),
+            hover ? ex * 0.6 : this.side * (stage.camera.aspect < 0.8 ? 2.8 : 3.9) + ex * 0.15,
             (SAVE.focus ? 2.2 : 0) + (hover ? 3.5 : 2.4 + Math.sin(t * 1.1) * 0.5),
             (SAVE.focus ? -6 : 0) + (hover ? -15 : -13 + Math.sin(t * 0.7) * 1.6)
           );
@@ -1843,7 +1854,7 @@ export const warden = {
           break;
         }
         case 'reel':
-          g.set(this.side * (stage.camera.aspect < 0.8 ? 3.6 : 7), 4, -19);
+          g.set(this.side * (stage.camera.aspect < 0.8 ? 3.6 : 4.4), 4, -19);
           w = 3;
           if (T > 1.7) {
             this.set('stalk');

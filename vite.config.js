@@ -7,10 +7,11 @@ const serviceWorker = () => ({
   name: 'nomadsrun-service-worker',
   apply: 'build',
   generateBundle(_, bundle) {
-    /* recordings are never part of the first visit. An installed game keeps the effects and landscapes; music is saved as it is played */
-    const sounds = Object.keys(bundle).filter((f) => f.endsWith('.mp3'));
+    /* recordings and photographs are not saved on a first visit. An installed game keeps the photographs, effects and landscapes;
+       music is saved as it is played */
+    const media = Object.keys(bundle).filter((f) => /\.(mp3|webp|bin)$/.test(f));
     const files = [
-      ...Object.keys(bundle).filter((f) => f.startsWith('assets/') && !f.endsWith('.map') && !sounds.includes(f)),
+      ...Object.keys(bundle).filter((f) => f.startsWith('assets/') && !f.endsWith('.map') && !media.includes(f)),
       ...readdirSync('public').filter((f) => !f.startsWith('shot-'))
     ].map((f) => '/' + f);
     const page = JSON.stringify(files) + readFileSync('index.html', 'utf8');
@@ -18,7 +19,7 @@ const serviceWorker = () => ({
     const source = readFileSync('src/pwa/sw.js', 'utf8')
       .replace("__VERSION__'", version + "'")
       .replace('= __FILES__', '= ' + JSON.stringify(files))
-      .replace('= __SOUNDS__', '= ' + JSON.stringify(sounds.map((f) => '/' + f)));
+      .replace('= __MEDIA__', '= ' + JSON.stringify(media.map((f) => '/' + f)));
     this.emitFile({ type: 'asset', fileName: 'sw.js', source });
   }
 });

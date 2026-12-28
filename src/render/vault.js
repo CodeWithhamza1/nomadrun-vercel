@@ -883,7 +883,7 @@ export const vault = {
         y = fp.getY(i);
       fu.setXY(i, 0.5 + Math.atan2(-x, -y) / (Math.PI * 2), (Math.hypot(x, y) - ri) / (ro - ri));
     }
-    this.uFill = { uK: { value: 0 }, uT: { value: 0 }, uHot: { value: 0 }, uN: { value: TEX.salt.orm } };
+    this.uFill = { uK: { value: 0 }, uT: { value: 0 }, uHot: { value: 0 }, uN: { value: TEX.grit.orm } };
     const gold = new THREE.Mesh(
       fill,
       new THREE.ShaderMaterial({

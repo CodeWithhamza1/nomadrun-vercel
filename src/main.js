@@ -5,7 +5,7 @@ import { score } from './audio/score.js';
 import { SOUND } from './audio/bank.js';
 import { REDUCED, TOUCH, installed } from './core/device.js';
 import { $, clamp, damp, rand } from './core/helpers.js';
-import { SAVE, persist } from './core/save.js';
+import { COUNT, SAVE, persist } from './core/save.js';
 import { NB, SEA } from './data/biomes.js';
 import { SKINS } from './data/cloaks.js';
 import { HEROES, OUTFITS } from './data/heroes.js';
@@ -21,6 +21,7 @@ import { finds } from './game/finds.js';
 import { forks } from './game/forks.js';
 import { riddle } from './game/riddle.js';
 import { satchel } from './game/satchel.js';
+import { streak } from './game/streak.js';
 import { blade } from './game/khanjar.js';
 import { Nomad } from './game/nomad.js';
 import { buildTrack } from './game/obstacles.js';
@@ -47,7 +48,10 @@ import { pace, perf } from './render/performance.js';
 import { post } from './render/post.js';
 import { U, stage } from './render/stage.js';
 import { weldAll } from './render/weld.js';
-import { TEX, buildTextures, refineTextures } from './render/textures.js';
+import { photos, placeholders } from './render/photos.js';
+import { loadFlora } from './render/flora.js';
+import { loadStones } from './render/stones.js';
+import { TEX, buildTextures } from './render/textures.js';
 import { vault } from './render/vault.js';
 import { app } from './ui/install.js';
 import { reward } from './ui/reward.js';
@@ -65,6 +69,7 @@ import { bendAt } from './world/path.js';
 import { bits } from './world/bits.js';
 import { buildPrints, prints } from './world/prints.js';
 import { buildRivers, river, riverParts } from './world/rivers.js';
+import { purchase } from './ui/purchase.js';
 import { buildMood } from './world/mood.js';
 import { buildLights, updateWorld } from './world/world.js';
 
@@ -77,7 +82,7 @@ export function update(dt) {
   }
   if (G.slow < 1 && state === 'playing') G.slow = Math.min(1, G.slow + dt * 1.1);
   const real = dt;
-  if (state === 'playing') dt *= G.slow * (powers.on('slow') ? 0.58 : 1);
+  if (state === 'playing') dt *= G.slow * (powers.on('slow') ? 0.58 : 1) * powers.calm;
   U.uTime.value += dt;
   let dz = 0;
   if (state === 'menu') {
@@ -262,6 +267,7 @@ export function frame(t) {
     post.show(vault.scene, vault.camera);
     return;
   }
+  photos.update(raw > pace.gap / 720, state !== 'playing');
   for (let i = 0; i < n; i++) update(dt / n);
   post.render();
 }
@@ -279,7 +285,7 @@ function warm() {
      drawn here: each way a surface can face, single and in numbers, with a picture on it and without */
   const g = new THREE.BoxGeometry(0.01, 0.01, 0.01),
     dots = [];
-  for (const map of [null, TEX.salt.map])
+  for (const map of [null, TEX.grit.map])
     for (const side of [THREE.FrontSide, THREE.BackSide, THREE.DoubleSide])
       for (const many of [1, 0]) {
         const mat = new THREE.MeshBasicMaterial({ side, map, colorWrite: false, depthWrite: false }),
@@ -328,7 +334,13 @@ export async function boot() {
   stage.scene = new THREE.Scene();
   stage.scene.fog = new THREE.FogExp2(0xffffff, 0.01);
   stage.camera = new THREE.PerspectiveCamera(60, 1, 0.12, 1000);
+  placeholders();
+  resetRun();
+  /* first what has to be there before anything can be built, then the photographs */
+  const kits = Promise.all([loadStones(), loadFlora()]),
+    pictures = kits.then(() => photos.first([G.order[0]]));
   await buildTextures((k) => (bar.style.transform = `scaleX(${0.7 * k})`));
+  await kits;
   buildLights();
   buildSky();
   buildSilhouettes();
@@ -361,12 +373,14 @@ export async function boot() {
   weldAll(stage.scene);
   stage.nomad = new Nomad();
   post.init();
-  resetRun();
   setBiome(G.order[0], true);
   audio.ambient(G.order[0]);
   syncZone(G.dist);
   track.clear(1e12);
+  const healed = streak.heal();
   ui.init();
+  if (healed) ui.toast(streak.news, 'relic');
+  streak.gifts();
   input.init();
   resize();
   addEventListener('resize', resize);
@@ -379,13 +393,19 @@ export async function boot() {
       profile.save();
       cloud.leave();
       if (state === 'playing') go('paused');
+      profile.park();
       if (audio.ctx) audio.ctx.suspend();
-    } else audio.wake();
+    } else {
+      audio.wake();
+      /* it may be another day by now */
+      if (state === 'menu' && !ui.sheet && !vault.on) ui.menuLine();
+    }
   });
   $('nrsw-canvas').addEventListener('webglcontextlost', (e) => {
     e.preventDefault();
     if (state === 'playing') go('paused');
   });
+  $('nrsw-canvas').addEventListener('webglcontextrestored', () => photos.again());
   /* compile every biome's shaders up front so transitions do not stall */
   update(0.016);
   scenery.forEach((m) => {
@@ -489,12 +509,13 @@ export async function boot() {
   stage.nomad.become(SAVE.hero, SAVE.outfit);
   track.clear(1e12);
   debris.list.forEach((d) => (d.l = 0));
+  /* on a slow line the photographs of the first land arrive while the menu is up */
+  await Promise.race([pictures, new Promise((r) => setTimeout(r, 2500))]);
   await breathe(1);
   setBiome(G.order[0], true);
   update(0.001);
   perf.drawn = true;
   $('nrsw-load').classList.add('nrsw-done');
-  setTimeout(refineTextures, 2500);
   setTimeout(() => audio.stock(), 600);
   /* the reward room is built while the menu is up and nothing is moving fast */
   setTimeout(() => state === 'menu' && vault.prepare(), 5000);
@@ -525,6 +546,9 @@ export async function boot() {
       revive,
       coins,
       HEROES,
+      streak,
+      purchase,
+      COUNT,
       POWERS,
       SKINS,
       OUTFITS,
@@ -575,6 +599,7 @@ export async function boot() {
       reward,
       trove,
       TEX,
+      photos,
       get state() {
         return state;
       },

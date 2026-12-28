@@ -14,6 +14,8 @@ const HIDDEN = 31; // a layer no camera looks at
 const zero = new Float32Array(16),
   _t = new THREE.Matrix4();
 
+/* the shadow of things that move with bones; with one shared by everything, its shader would be changed back and forth all the time */
+const shade = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
 export function fuseRigid(root) {
   const parts = [],
     byMat = new Map();
@@ -91,6 +93,7 @@ export function fuseRigid(root) {
       m.bindMode = 'detached';
       m.frustumCulled = false;
       m.castShadow = shadow;
+      m.customDepthMaterial = shade;
       m.bind(sk, id);
       group.add(m);
       return m;

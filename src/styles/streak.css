@@ -1,0 +1,160 @@
+/* the daily streak: a strip in the card on the menu, and the week on the missions sheet */
+.nrsw-streakhead {
+  display: grid;
+  margin-top: 10px;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 2px 12px;
+}
+.nrsw-streakflame {
+  grid-row: 1/3;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: #3a2413;
+  color: #f8a83c;
+}
+.nrsw-streakflame .nrsw-ic {
+  width: 30px;
+  height: 30px;
+}
+.nrsw-streakflame[data-lit='true'] {
+  background: #f2a23a;
+  color: #3a1c06;
+}
+.nrsw-streakflame[data-lit='true'] .nrsw-ic {
+  fill: #fff1d2;
+}
+.nrsw-streaknum {
+  align-self: end;
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.15;
+}
+.nrsw-streakrest {
+  grid-column: 2/-1;
+  align-self: start;
+  font-size: 13.5px;
+  line-height: 1.3;
+  color: #b9c0c6;
+}
+.nrsw-streakbest {
+  align-self: end;
+  font-size: 13.5px;
+  color: #b9c0c6;
+}
+.nrsw-streakweek {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 5px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.nrsw-streakday {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 5px;
+  border-radius: 12px;
+  padding: 7px 0 8px;
+  background: #1f2730;
+  font-size: 12px;
+  line-height: 1.15;
+  color: #b9c0c6;
+}
+.nrsw-streakday[data-now='true'] {
+  box-shadow: inset 0 0 0 2px #f2b84b;
+  color: #f7f1e5;
+}
+.nrsw-streakday[data-done='true'] {
+  background: #3a2a17;
+  color: #f5cd7c;
+}
+.nrsw-streakday .nrsw-ic {
+  width: 20px;
+  height: 20px;
+}
+.nrsw-streakday b {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.nrsw-streakday .nrsw-coin::before,
+.nrsw-streakday .nrsw-gem::before {
+  display: block;
+  margin: 0 auto 2px;
+}
+.nrsw-streakgifts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 8px;
+}
+.nrsw-streakgift {
+  display: grid;
+  grid-template-columns: 34px 1fr;
+  gap: 1px 10px;
+  align-items: center;
+  border-radius: 12px;
+  padding: 8px 10px;
+  background: #1f2730;
+  font-size: 13px;
+  line-height: 1.2;
+  color: #b9c0c6;
+}
+.nrsw-streakgift canvas {
+  grid-row: 1/3;
+  width: 34px;
+  height: 44px;
+  border-radius: 9px 3px 6px 6px;
+}
+.nrsw-streakgift b {
+  align-self: end;
+  font-size: 14px;
+  font-weight: 600;
+  color: #f7f1e5;
+}
+.nrsw-streakgift span {
+  align-self: start;
+}
+/* the card on the menu */
+.nrsw-streakrow {
+  grid-column: 1/-1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 5px;
+  font-size: 13px;
+  color: #d3d7da;
+}
+.nrsw-streakrow .nrsw-ic {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  color: #f8a83c;
+}
+.nrsw-streakrow .nrsw-ic[data-lit='true'] {
+  fill: #f8a83c;
+}
+.nrsw-streakdots {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+}
+.nrsw-streakdots i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: rgba(247, 241, 229, 0.2);
+}
+.nrsw-streakdots i[data-on='true'] {
+  background: #f8a83c;
+}
+.nrsw-misspay .nrsw-gem {
+  margin-left: 7px;
+}

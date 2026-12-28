@@ -50,6 +50,13 @@ function counts(now, base = {}) {
   return d;
 }
 const filled = (o) => Object.keys(o).length > 0;
+/* leaves the first forty of a set of counters in it and marks the others as not sent */
+function hold(d, sent, base) {
+  for (const k of Object.keys(d || {}).slice(40)) {
+    delete d[k];
+    sent[k] = (base && base[k]) || 0;
+  }
+}
 
 /* only what differs, so a normal sync is a few hundred bytes */
 function difference(now, base) {
@@ -180,6 +187,9 @@ export const cloud = {
     if (!L.pending) {
       const now = snap();
       const change = difference(now, L.base);
+      /* the server takes forty counters of a kind at once: the rest waits for the next change set */
+      hold(change.stats, now.stats, L.base.stats);
+      for (const m in change.maps) hold(change.maps[m], now.maps[m], L.base.maps[m]);
       /* the first change set carries everything done as a guest and uses the guest's own id: it can be claimed once, by one account */
       const op = L.first && isUuid(profile.data.player.id) ? profile.data.player.id : uid();
       if (L.first || filled(change)) {
@@ -275,10 +285,7 @@ export const cloud = {
     this.store();
     persist();
     profile.write();
-    if (stage.nomad) {
-      stage.nomad.dress(SAVE.skin);
-      stage.nomad.become(SAVE.hero, SAVE.outfit);
-    }
+    if (stage.nomad) stage.nomad.wearing(SAVE);
     ui.progress();
   },
 
@@ -302,15 +309,12 @@ export const cloud = {
     this.store();
     const clear = blank();
     for (const k of ['coins', 'shards', ...OWNED, ...WORN, ...BEST]) SAVE[k] = clear[k];
-    for (const k of ['charm', 'tickets', 'quest', 'daily', 'week', 'trove']) SAVE[k] = copy(DEFAULTS[k]);
+    for (const k of ['charm', 'tickets', 'quest', 'daily', 'week', 'streak', 'trove']) SAVE[k] = copy(DEFAULTS[k]);
     profile.data = profile.shape(null);
     trove.load();
     persist();
     profile.write();
-    if (stage.nomad) {
-      stage.nomad.dress(0);
-      stage.nomad.become(0, 0);
-    }
+    if (stage.nomad) stage.nomad.wearing({ skin: 0, hero: 0, outfit: 0 });
     ui.progress();
     ui.sync();
   },

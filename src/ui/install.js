@@ -47,7 +47,7 @@ export const app = {
         });
     this.show();
   },
-  /* An installed game keeps its effects and landscapes on the phone (about 6 MB); each tune joins them when it is first
+  /* An installed game keeps the photographs of its lands, its effects and landscapes on the phone (about 13 MB); each tune joins them when it is first
      played. A visitor in a browser tab stores none of that. Either way what an older version left behind goes. */
   async keep(on) {
     if (!('serviceWorker' in navigator)) return;

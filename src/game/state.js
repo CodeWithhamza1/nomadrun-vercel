@@ -1,6 +1,6 @@
 import { audio } from '../audio/audio.js';
 import { buzz } from '../core/helpers.js';
-import { SAVE, persist } from '../core/save.js';
+import { SAVE } from '../core/save.js';
 import { FOREST, PASS, STEPPE, journey } from '../data/biomes.js';
 import { charm } from './charm.js';
 import { director } from './director.js';
@@ -78,8 +78,13 @@ function first() {
   const q = [FOREST, STEPPE, 0, PASS].filter((b) => b !== last);
   return (last = q[Math.floor(Math.random() * q.length)]);
 }
+/* the way of the next run is settled while this one still goes on, so that its first land can be fetched in good time */
+export let ahead = null;
+const plan = () => (ahead = journey(first(), profile.data.maps.biomes));
 export function resetRun(keep) {
   resetPlayer();
+  const order = keep ? G.order : ahead || plan();
+  if (!keep) plan();
   Object.assign(G, {
     start: G.dist + 16.2,
     run: 0,
@@ -91,7 +96,7 @@ export function resetRun(keep) {
     winded: 0,
     gap: 60,
     /* the run starts in the land shown on the menu */
-    order: keep ? G.order : journey(first(), profile.data.maps.biomes),
+    order,
     coins: 0,
     revives: 0,
     gems: 0,
@@ -120,6 +125,11 @@ export const points = () => Math.floor(Math.max(G.score, Math.min(G.score * (G.b
 export function go(next, data) {
   if (!FLOW[state].includes(next)) return false;
   const from = state;
+  /* given up from the pause menu: what was reached in the last moment still counts */
+  if (from === 'paused' && next !== 'playing') {
+    quests.wait = 0;
+    quests.tick(0);
+  }
   state = next;
   if (from === 'gameover') {
     stage.nomad.pose.fall = 0;
@@ -181,16 +191,11 @@ export function endRun(cause) {
   G.cause = cause;
   G.dead = 0;
   const s = points(),
-    d = Math.floor(G.run);
+    /* what the card shows and what is kept: he still slides a few metres after this */
+    d = (G.end = Math.max(0, Math.floor(G.run)));
   quests.wait = 0;
   quests.tick(0);
   G.newBest = s > SAVE.best;
-  SAVE.best = Math.max(SAVE.best, s);
-  SAVE.bestDist = Math.max(SAVE.bestDist, d);
-  SAVE.bestLevel = Math.max(SAVE.bestLevel, G.level);
-  profile.run.s.score += Math.max(0, s - (profile.run.sc || 0));
-  profile.run.sc = s;
-  persist();
   profile.bank(cause);
   director.end(d);
   /* trips throw the runner forward, solid hits throw them back */

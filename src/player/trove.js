@@ -8,7 +8,7 @@ import { profile, sum } from './profile.js';
    in between loses nothing, and claim() pays everything in one step before the first picture of it is drawn: whatever
    interrupts the show, the rewards are already in the purse.
 
-   list    [name, coins] of every challenge in the chest
+   list    [name, coins, diamonds] of every challenge in the chest
    worth   how full it is; decides which chest it is
    titles  titles reached and not celebrated yet
    seen    experience the player has already been shown, by where it came from
@@ -34,9 +34,15 @@ export const trove = {
   mark(level) {
     for (const t of TITLES) if (t.at > 1 && t.at <= level) profile.data.badges['r_' + t.at] ||= Date.now();
   },
-  put(name, coins, worth) {
-    const t = this.data;
-    t.list = [...t.list, [String(name).slice(0, 80), whole(coins)]].slice(-40);
+  put(name, coins, worth, gems = 0) {
+    const t = this.data,
+      list = [...t.list, [String(name).slice(0, 80), whole(coins), whole(gems)]];
+    /* past forty the oldest share one line; what they pay is never dropped */
+    while (list.length > 40) {
+      const [a, b] = list.splice(0, 2);
+      list.unshift(['Earlier challenges', whole(a[1]) + whole(b[1]), whole(a[2]) + whole(b[2])]);
+    }
+    t.list = list;
     t.worth = whole(t.worth) + worth;
   },
   /* a run has been counted: were titles passed on the way? Kept with the badges, so each is given once on all devices */
@@ -76,7 +82,7 @@ export const trove = {
       now = profile.worth,
       from = this.seen;
     const out = {
-      list: t.list.map(([n, c]) => [String(n), whole(c)]),
+      list: t.list.map(([n, c, g]) => [String(n), whole(c), whole(g)]),
       grade,
       name: CHESTS[grade].name,
       extra: full ? CHESTS[grade].coins : 0,
@@ -89,6 +95,7 @@ export const trove = {
       place: whole(t.place)
     };
     out.coins = out.list.reduce((a, q) => a + q[1], 0) + out.extra;
+    out.gems += out.list.reduce((a, q) => a + q[2], 0);
     out.giftCoins = titles.length * TITLE_GIFT.coins;
     out.giftGems = titles.length * TITLE_GIFT.gems;
     SAVE.coins += out.coins + out.giftCoins;

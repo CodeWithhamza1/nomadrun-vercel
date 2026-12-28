@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { clamp, damp, pick, rand } from '../core/helpers.js';
+import { clamp, damp, pick, rand, seeded } from '../core/helpers.js';
 import { SAVE } from '../core/save.js';
 import { hero } from '../data/heroes.js';
 import { ICON, POWERS } from '../data/powers.js';
@@ -14,7 +14,7 @@ import { twins } from './twins.js';
 import { M4, cone, cyl, lathe, merge, part } from '../render/geometry.js';
 import { patch, stdMat } from '../render/shaders.js';
 import { U, stage } from '../render/stage.js';
-import { canvasOf } from '../render/textures.js';
+import { TEX, canvasOf } from '../render/textures.js';
 
 /* --- meshes: coins, pick-up lantern, carpet, shield, falcon --- */
 export let coinMesh, pick3d, carpet, guardMesh, falcon;
@@ -82,12 +82,14 @@ export function buildGear() {
   for (const q of POWERS) {
     const k = canvasOf(128),
       x = k.getContext('2d');
-    const r = x.createRadialGradient(64, 64, 10, 64, 64, 63),
+    const r = x.createRadialGradient(64, 70, 6, 64, 64, 63),
       hx = '#' + new THREE.Color(q.col).getHexString();
-    r.addColorStop(0, '#fff8e6');
-    r.addColorStop(0.62, hx);
-    r.addColorStop(0.92, hx);
-    r.addColorStop(1, 'rgba(0,0,0,0)');
+    /* light behind glass: white where the flame is, the colour of the power around it */
+    r.addColorStop(0, '#fff6dc');
+    r.addColorStop(0.3, '#ffe2a4');
+    r.addColorStop(0.7, hx);
+    r.addColorStop(0.86, hx + 'cc');
+    r.addColorStop(1, hx + '00');
     x.fillStyle = r;
     x.beginPath();
     x.arc(64, 64, 63, 0, 7);
@@ -132,9 +134,9 @@ export function buildGear() {
             ],
             8
           ),
-          0xe8b04a,
+          0xc8923a,
           null,
-          0.12
+          0.04
         ),
         part(
           lathe(
@@ -148,16 +150,18 @@ export function buildGear() {
             ],
             8
           ),
-          0xe8b04a,
+          0xc8923a,
           null,
-          0.12
+          0.04
         ),
         part(new THREE.TorusGeometry(0.12, 0.025, 6, 16), 0xe8b04a, M4(0, 1.36, 0)),
+        /* pierced collars above and below the glass */
+        ...[0.58, -0.58].map((h) => part(new THREE.TorusGeometry(0.72, 0.035, 5, 8), 0xc98f34, M4(0, h, 0, Math.PI / 2, 0, 0), 0.05)),
         ...Array.from({ length: 8 }, (_, i) => {
           const t = i * 0.7854;
           return [
-            part(cyl(0.022, 0.022, 1.2, 5), 0xf3c869, M4(Math.cos(t) * 0.74, 0, Math.sin(t) * 0.74), 0.2),
-            part(new THREE.OctahedronGeometry(0.055, 0), 0xfff0c0, M4(Math.cos(t) * 0.8, 0.62, Math.sin(t) * 0.8), 1),
+            part(new THREE.BoxGeometry(0.045, 1.2, 0.045), 0xd8a044, M4(Math.cos(t) * 0.73, 0, Math.sin(t) * 0.73, 0, -t), 0.08),
+            part(new THREE.SphereGeometry(0.042, 8, 6), 0xf0c878, M4(Math.cos(t) * 0.79, 0.62, Math.sin(t) * 0.79), 0.2),
             part(cone(0.03, 0.13, 5), 0xf3c869, M4(Math.cos(t) * 0.72, -0.82, Math.sin(t) * 0.72, Math.PI), 0.3)
           ];
         }).flat()
@@ -174,59 +178,134 @@ export function buildGear() {
   pick3d.visible = false;
   stage.scene.add(pick3d);
   /* woven carpet that ripples in the wind */
-  const w = canvasOf(128, 192),
-    y = w.getContext('2d');
-  y.fillStyle = '#8e1f36';
-  y.fillRect(0, 0, 128, 192);
-  y.strokeStyle = '#f0c65a';
-  y.lineWidth = 6;
-  y.strokeRect(9, 9, 110, 174);
-  y.strokeStyle = '#1f6f78';
-  y.lineWidth = 8;
-  y.strokeRect(20, 20, 88, 152);
-  y.fillStyle = '#1f6f78';
-  for (const [cx, cy, s] of [
-    [64, 96, 34],
-    [64, 48, 17],
-    [64, 144, 17]
+  const w = canvasOf(512, 768),
+    y = w.getContext('2d'),
+    knot = seeded(23);
+  y.scale(4, 4);
+  const RED = '#7c1420',
+    TEAL = '#1d5f63',
+    GOLD = '#d2a24a',
+    CREAM = '#ead9b6',
+    INK = '#1a1c38',
+    rect = (x, yy, ww, h, c) => {
+      y.fillStyle = c;
+      y.fillRect(x, yy, ww, h);
+    },
+    /* every edge in a knotted carpet runs in small steps */
+    lozenge = (cx, cy, rx, ry, c, n = 9) => {
+      y.fillStyle = c;
+      for (let i = -n; i <= n; i++) {
+        const q = (1 - Math.abs(i) / (n + 1)) * rx;
+        y.fillRect(cx - q, cy + (i * ry) / n - ry / n / 2, q * 2, ry / n + 0.2);
+      }
+    };
+  rect(0, 0, 128, 192, INK);
+  rect(2, 2, 124, 188, GOLD);
+  rect(4, 4, 120, 184, RED);
+  for (let i = 0; i < 24; i++) for (const x of [9, 119]) lozenge(x, 9 + i * 7.6, 3, 3, i % 2 ? CREAM : GOLD, 3);
+  for (let i = 0; i < 15; i++) for (const q of [9, 183]) lozenge(9 + i * 7.86, q, 3, 3, i % 2 ? CREAM : GOLD, 3);
+  rect(14, 14, 100, 164, GOLD);
+  rect(15.5, 15.5, 97, 161, TEAL);
+  for (let i = 0; i < 18; i++) for (const x of [20.5, 107.5]) lozenge(x, 22 + i * 8.7, 3.4, 3.4, i % 2 ? RED : CREAM, 4);
+  for (let i = 0; i < 10; i++) for (const q of [20.5, 171.5]) lozenge(24.5 + i * 8.8, q, 3.4, 3.4, i % 2 ? RED : CREAM, 4);
+  rect(25.5, 25.5, 77, 141, GOLD);
+  rect(27, 27, 74, 138, RED);
+  /* field: a great medallion, quarter medallions in the corners, small flowers between */
+  for (const [x, q] of [
+    [27, 27],
+    [101, 27],
+    [27, 165],
+    [101, 165]
   ]) {
+    y.save();
     y.beginPath();
-    y.moveTo(cx, cy - s);
-    y.lineTo(cx + s * 0.8, cy);
-    y.lineTo(cx, cy + s);
-    y.lineTo(cx - s * 0.8, cy);
-    y.fill();
-    y.fillStyle = y.fillStyle === '#1f6f78' ? '#f0c65a' : '#1f6f78';
+    y.rect(27, 27, 74, 138);
+    y.clip();
+    lozenge(x, q, 25, 34, GOLD, 12);
+    lozenge(x, q, 22, 30, INK, 12);
+    lozenge(x, q, 14, 19, TEAL, 9);
+    lozenge(x, q, 7, 9, CREAM, 5);
+    y.restore();
   }
-  y.fillStyle = '#f0c65a';
-  for (let i = 0; i < 13; i++) {
-    y.fillRect(4 + i * 10, 0, 4, 8);
-    y.fillRect(4 + i * 10, 184, 4, 8);
+  lozenge(64, 96, 34, 50, GOLD, 18);
+  lozenge(64, 96, 31.5, 46.5, TEAL, 18);
+  lozenge(64, 96, 23, 34, CREAM, 14);
+  lozenge(64, 96, 20.5, 30.5, RED, 14);
+  lozenge(64, 96, 12, 18, GOLD, 9);
+  lozenge(64, 96, 9.5, 14.5, INK, 9);
+  lozenge(64, 96, 4, 6, CREAM, 4);
+  for (let i = 0; i < 26; i++) {
+    const x = 33 + knot() * 62,
+      q = 34 + knot() * 124;
+    if (Math.abs(x - 64) / 37 + Math.abs(q - 96) / 54 < 1) continue;
+    lozenge(x, q, 2.2, 2.2, i % 2 ? GOLD : CREAM, 3);
   }
+  /* rows of knots, uneven dye, a little wear */
+  y.globalAlpha = 0.16;
+  for (let i = 0; i < 9000; i++) {
+    y.fillStyle = knot() > 0.45 ? '#000' : '#fff';
+    y.fillRect(knot() * 128, Math.floor(knot() * 384) / 2, 0.5 + knot() * 2.4, 0.45);
+  }
+  y.globalAlpha = 1;
   const ct = new THREE.CanvasTexture(w);
+  ct.anisotropy = stage.maxAniso;
   ct.colorSpace = THREE.SRGBColorSpace;
   carpet = new THREE.Mesh(
     part(new THREE.PlaneGeometry(1.7, 2.7, 8, 14), 0xffffff, M4(0, 0, 0, -Math.PI / 2)),
-    patch(new THREE.MeshStandardMaterial({ map: ct, vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }), {
-      ao: 0,
-      sway: 'transformed.y+=sin(position.z*2.6-uTime*9.0)*0.07*(0.35+abs(position.z)*0.6)+pow(abs(position.z)*0.6,3.0)*0.09;'
-    })
+    patch(
+      new THREE.MeshStandardMaterial({
+        map: ct,
+        normalMap: TEX.weave.normal,
+        normalScale: new THREE.Vector2(0.7, 0.7),
+        vertexColors: true,
+        roughness: 0.95,
+        side: THREE.DoubleSide
+      }),
+      {
+        ao: 0,
+        sway: 'transformed.y+=sin(position.z*2.6-uTime*9.0)*0.07*(0.35+abs(position.z)*0.6)+pow(abs(position.z)*0.6,3.0)*0.09;'
+      }
+    )
   );
   carpet.frustumCulled = false;
   carpet.castShadow = true;
   carpet.visible = false;
   stage.scene.add(carpet);
+  /* The shield: a bubble as thin as glass. Fifteen great circles, the mirror planes of an icosahedron, are drawn on it in
+     light; where they cross, a spark sits */
+  const G5 = (1 + Math.sqrt(5)) / 2,
+    planes = [];
+  for (const [x, y, z] of [
+    [1, 0, 0],
+    [0, 1, 0],
+    [0, 0, 1]
+  ])
+    planes.push(new THREE.Vector3(x, y, z));
+  for (const s1 of [-1, 1])
+    for (const s2 of [-1, 1])
+      for (const k of [0, 1, 2]) {
+        const v = [0.5, (s1 * G5) / 2, (s2 * (G5 - 1)) / 2];
+        planes.push(new THREE.Vector3(v[k], v[(k + 1) % 3], v[(k + 2) % 3]).normalize());
+      }
   guardMesh = new THREE.Mesh(
-    new THREE.SphereGeometry(1.12, 26, 18),
+    new THREE.IcosahedronGeometry(1.24, 5),
     new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
-      uniforms: { uTime: U.uTime, uA: { value: 0 } },
+      uniforms: { uTime: U.uTime, uA: { value: 0 }, uPl: { value: planes } },
       vertexShader:
         'varying vec3 vN,vP; void main(){ vN=normalize(normalMatrix*normal); vP=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-      fragmentShader:
-        'uniform float uTime,uA; varying vec3 vN,vP; void main(){ float f=pow(clamp(1.0-abs(vN.z),0.0,1.0),2.4); vec2 q=vec2(atan(vP.x,vP.z)*5.0,vP.y*7.0); float g=smoothstep(0.93,1.0,max(abs(sin(q.x+q.y)),abs(sin(q.x-q.y)))); g=max(g,0.8*smoothstep(0.95,1.0,max(abs(sin(q.x)),abs(sin(q.y))))); float sw=smoothstep(0.16,0.0,abs(fract(vP.y*0.45-uTime*0.35)-0.5)); g*=0.7+1.8*sw; f+=sw*0.12; float w=0.5+0.5*sin(vP.y*4.0-uTime*3.0); gl_FragColor=vec4(vec3(1.0,0.74,0.24)*(1.0+g),(f*0.75+g*0.16*w)*uA);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'
+      fragmentShader: `uniform float uTime,uA; uniform vec3 uPl[15]; varying vec3 vN,vP; void main(){ vec3 n=normalize(vP); float e=1.0-abs(normalize(vN).z), a=uTime*0.12; n.xz=mat2(cos(a),-sin(a),sin(a),cos(a))*n.xz;
+        float w=max(fwidth(n.x)+fwidth(n.y)+fwidth(n.z),0.004)*0.55, line=0.0, cross=1.0, near=0.0;
+        for(int i=0;i<15;i++){ float d=abs(dot(n,uPl[i])); line=max(line,smoothstep(w*1.5,w*0.35,d)); float g=smoothstep(0.05,0.0,d); near+=g; }
+        float star=smoothstep(3.6,5.0,near), haze=max(0.0,near-1.0)*0.03, run=smoothstep(0.35,0.0,abs(fract(vP.y*0.28-uTime*0.22)-0.5));
+        float rim=pow(e,3.6)*0.85+smoothstep(0.93,1.0,e)*0.5;
+        float k=line*(0.16+0.34*run+0.3*e)+star*(0.5+0.4*run)+haze+rim*0.55+0.018;
+        gl_FragColor=vec4(mix(vec3(1.0,0.66,0.2),vec3(1.0,0.93,0.72),star)*(0.8+star*1.6+rim*0.5),k*uA);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`
     })
   );
   guardMesh.frustumCulled = false;
@@ -398,6 +477,7 @@ export const gearFx = {
         transparent: true,
         depthWrite: false,
         side: THREE.DoubleSide,
+        forceSinglePass: true,
         blending: THREE.AdditiveBlending,
         uniforms: { uTime: U.uTime, uNoise: U.uNoise, uC: { value: new THREE.Color(col) }, uA: { value: 0 } },
         vertexShader:
@@ -540,7 +620,7 @@ export const gearFx = {
   calm(dt, on, L, show, blink, x, y, t) {
     for (const m of [this.magnet, this.flame, this.gust, this.plates, this.dial, ...this.hands, this.crown, this.knives, this.pillar])
       m.visible = false;
-    const act = on ? POWERS.filter((q) => L[q.k] > 0 && !['shield', 'carpet', 'rush', 'mirage'].includes(q.k)) : [];
+    const act = on ? POWERS.filter((q) => L[q.k] > 0 && !['carpet', 'rush', 'mirage'].includes(q.k)) : [];
     this.discs.forEach((d, i) => {
       const q = act[i];
       if (!show(d, !!q)) return;
@@ -733,8 +813,8 @@ export function updateGear(dt) {
   );
   if (SAVE.focus) u.value = Math.min(u.value, p.shield ? 0.2 : 0.1);
   guardMesh.visible = u.value > 0.02;
-  guardMesh.position.set(p.x, p.y + (p.slide > 0 ? 0.55 : 0.95), 0);
-  guardMesh.scale.set(0.85, p.slide > 0 ? 0.7 : 1, 0.85);
+  guardMesh.position.set(p.x, p.y + (p.slide > 0 ? 0.66 : 0.98), 0);
+  guardMesh.scale.set(1, p.slide > 0 ? 0.72 : 1, 1);
   falcon.visible = !!h.falcon;
   if (h.falcon) {
     const menu = state === 'menu',

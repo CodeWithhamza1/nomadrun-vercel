@@ -55,6 +55,7 @@ export const act = {
     p.lt = 0;
     p.laneAge = 0;
     p.lv += d * (p.y > 0.05 ? 5 : 9) * clamp(flick, 0.7, 1.7);
+    if (powers.on('mirror')) powers.flash(n);
     audio.play('swish', 0, { pan: d * 0.6, vol: 0.75 + 0.35 * flick, rate: 0.88 + 0.14 * flick });
   },
   jump() {
@@ -147,7 +148,7 @@ export function goal(k, n) {
   G.goals++;
   director.good(2);
   profile.add('goals');
-  coins.add(PAY.goal(G.level));
+  coins.add(PAY.goal(G.level) * (hero().tribute || 1));
   G.score += 150 * G.level;
   G.gap = Math.min(100, G.gap + 12);
   G.stamina = Math.min(100, G.stamina + 30);
@@ -442,7 +443,7 @@ export function simulate(dt) {
     if (!G.hitThisLevel) goal('clean', 1);
     G.level = lv;
     setGoal(lv);
-    coins.add(PAY.level);
+    coins.add(hero().tribute ? 4 : PAY.level);
     G.score += 100 * lv;
     G.kick = 0.5;
     audio.play('level', lv);
@@ -547,6 +548,10 @@ export function collide(prev, dt) {
         G.near++;
         director.good();
         goal('near', 1);
+        if (hero().grace) {
+          coins.add(hero().grace);
+          charm.add(hero().grace);
+        }
         ui.toast('Near miss', 'near');
         audio.play('near');
       }
@@ -708,12 +713,12 @@ export function collide(prev, dt) {
     if (m.s > d + 1 || m.dead) continue;
     if (m.c && d - m.s < 1.4 && Math.abs(m.x - p.x) < 1.05 && Math.abs(m.y - (p.y + 0.85)) < 1.2) {
       m.dead = true;
-      const worth = COIN[m.c];
-      coins.add(worth, '', true);
+      /* with double coins on, it is worth two everywhere: in the purse, for goals and for missions */
+      const worth = coins.add(COIN[m.c], '', true);
       goal('coins', worth);
       quests.count('coins', worth);
       quests.mark('coin');
-      charm.add(Math.min(5, worth));
+      charm.add(Math.min(5, COIN[m.c]));
       audio.play('coin', 0, {
         rate: [0, 1, 1.22, 0.8][m.c] + Math.min(0.5, (G.coinRun = d - (G.coinAt || 0) < 9 ? (G.coinRun || 0) + 1 : 0) * 0.035)
       });
@@ -725,10 +730,8 @@ export function collide(prev, dt) {
     if (d - m.s < 1.4 && Math.abs(m.x - p.x) < 1 && Math.abs(m.y - (p.y + 0.85)) < 1.15) {
       m.dead = true;
       G.stamina = Math.min(100, G.stamina + 7);
-      G.motes = (G.motes || 0) + 1;
       comboUp(0.1);
       goal('motes', 1);
-      G.motes = G.motes || 0;
       G.score += 5 * G.combo;
       audio.play('chime', Math.min(14, Math.floor(G.chain * 4)));
       stage.fx.burst(m.x, m.y, -0.2, 5, look.mote, 2.4, 0.045, 0.32, 0);

@@ -176,6 +176,7 @@ select {
   height: 20px;
 }
 .nrsw-btn-main .nrsw-coin {
+  white-space: nowrap;
   color: #7a4a08;
 }
 .nrsw-round {
@@ -242,6 +243,7 @@ select {
   box-shadow: inset 0 0 0 1.5px rgba(255, 236, 180, 0.55);
 }
 .nrsw-gem {
+  white-space: nowrap;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: #a5e6fb;

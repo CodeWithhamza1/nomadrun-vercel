@@ -68,7 +68,8 @@ export const JINN = [
     foe: 0xff6a3a,
     scale: 1.12,
     likes: 'orb',
-    about: 'A lesser jinn of Arabic lore, described as only half formed: half a body, half a face.',
+    about:
+      'A lesser jinn of Arabic lore. The old books call him half formed, half a body and half a face. Here the two halves stand together, held by a burning seam.',
     ref: "Al-Qazwini, 'Aja'ib al-Makhluqat; Bedouin lore"
   },
   {

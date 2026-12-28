@@ -18,7 +18,7 @@ function material() {
     side: THREE.BackSide,
     uniforms: {
       ...bend,
-      uStrata: U.uStrata,
+      uTA5: U.uTA5,
       uStrC: U.uStrC,
       uHazeC: U.uHazeC,
       uFogD: U.uFogD,
@@ -28,8 +28,8 @@ function material() {
       uTime: U.uTime
     },
     vertexShader: `${BEND_GLSL} varying vec3 vP; varying float vD,vN; void main(){ vec4 w=modelMatrix*vec4(position,1.0); vP=vec3(w.x,position.y,position.z*length(modelMatrix[2].xyz)); vN=abs(normal.x); vec4 mv=bendView(viewMatrix*w); vD=-mv.z; gl_Position=projectionMatrix*mv; }`,
-    fragmentShader: `uniform sampler2D uStrata; uniform vec3 uStrC,uHazeC,uGlowA; uniform float uFogD,uLavaA,uWatA,uTime; varying vec3 vP; varying float vD,vN;
-      void main(){ float d=clamp(-vP.y/${DEPTH}.0,0.0,1.0); vec3 t=texture2D(uStrata,vec2((vP.x+vP.z)*0.16,vP.y*0.2)).rgb;
+    fragmentShader: `uniform sampler2D uTA5; uniform vec3 uStrC,uHazeC,uGlowA; uniform float uFogD,uLavaA,uWatA,uTime; varying vec3 vP; varying float vD,vN;
+      void main(){ float d=clamp(-vP.y/${DEPTH}.0,0.0,1.0); vec3 t=texture2D(uTA5,vec2((vP.x+vP.z)*0.16,vP.y*0.2)).rgb;
       vec3 c=dot(t,vec3(0.4,0.4,0.2))*0.72*uStrC*mix(0.62,0.9,vN)*pow(1.0-d,5.0); c+=mix(uHazeC*0.02,vec3(1.6,0.42,0.06),uLavaA*0.8*(1.0-min(uWatA,1.0)))*smoothstep(0.35,1.0,d); if(uWatA>0.0){ float s=sin(vP.x*3.1+uTime*2.0)*0.06+sin((vP.x+vP.z)*5.0-uTime*2.7)*0.04; float w=smoothstep(1.25+s,1.4+s,-vP.y); c=mix(c,mix(vec3(0.03,0.30,0.33),vec3(0.0,0.03,0.06),clamp((-vP.y-1.3)*0.35,0.0,1.0))+uHazeC*0.12*(1.0-smoothstep(1.4,1.75,-vP.y)),w); }
       float f=(1.0-exp(-uFogD*uFogD*vD*vD))*(1.0-d*0.85); gl_FragColor=vec4(mix(c,uHazeC,f),1.0);
       #include <tonemapping_fragment>

@@ -42,7 +42,7 @@ export const reward = {
   },
   /* get the room and its sounds ready while something else is on the screen */
   prepare() {
-    audio.want('vault', ['cSeal', 'cUnlock', 'cOpen', 'cPour', 'cChain', 'cRise', 'cTitle', 'chime', 'coin']);
+    audio.want('vault', ['cSeal', 'cUnlock', 'cOpen', 'cPour', 'cChain', 'cRise', 'cTitle', 'chime', 'coin', 'gem']);
     return vault.prepare();
   },
   /* on the way home from a run */
@@ -220,7 +220,7 @@ export const reward = {
     this.count(this.line('In the chest', '', 'nrsw-coin'), R.coins, id);
     if (R.gems) {
       await this.pause(id, 0.5);
-      audio.play('relic', 0, { rate: 1.25, vol: 0.7 });
+      audio.play('gem', 0, { vol: 0.8 });
       this.line('Diamond', '+' + R.gems, 'nrsw-gem');
     }
     await this.pause(id, 2.7);
@@ -353,7 +353,7 @@ export const reward = {
     this.head('New rank', t.name);
     await this.pause(id, 1.75);
     vault.gift(TITLE_GIFT.gems);
-    audio.play('relic', 0, { rate: 1.25, vol: 0.7 });
+    audio.play('gem', 0, { vol: 0.8 });
     const row = this.line('Gift', '+' + TITLE_GIFT.coins, 'nrsw-coin');
     row.after(el('b', 'nrsw-gem', '+' + TITLE_GIFT.gems));
     await this.pause(id, 1.5);

@@ -55,7 +55,7 @@ export const MISSIONS = [
   M('s500k', 'Score 500,000 in one run', 'run', 'score', 500000, 250)
 ];
 
-/* one a day, the same for everyone on that date; the reward grows with the streak */
+/* one a day, the same for everyone on that date */
 export const DAILY = [
   ['Collect 60 coins today', 'coins', 60],
   ['Run 3,000 m today', 'dist', 3000],
@@ -69,7 +69,7 @@ export const DAILY = [
   ['Slide 40 times today', 'slide', 40],
   ['Land 8 perfect rolls today', 'roll', 8]
 ].map(([text, key, need]) => ({ text, key, need }));
-export const dailyPay = (streak) => 20 + 8 * Math.min(7, Math.max(1, streak));
+export const DAILY_PAY = 36;
 
 export const WEEKLY = [
   ['Run 15 km this week', 'dist', 15000],

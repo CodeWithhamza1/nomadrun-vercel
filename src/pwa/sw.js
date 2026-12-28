@@ -3,12 +3,13 @@
    Files under /assets/ carry a hash in their name and never change, so the saved copy is always right.
 
    What is stored on the phone, and nothing else:
-   - for everybody: the page, its code, fonts and icons (under 2 MB). The pictures in the game are drawn by that code
-   - for an installed game: the recordings of effects, landscapes and weather (about 6 MB), and each tune once it has been played
-   __VERSION__, __FILES__ and __SOUNDS__ are filled in by vite.config.js on every build. */
+   - for everybody: the page, its code, fonts and icons (under 2 MB)
+   - for an installed game: the photographs the lands are made of and the recordings of effects, landscapes and weather (about
+     12 MB together), and each tune once it has been played
+   __VERSION__, __FILES__ and __MEDIA__ are filled in by vite.config.js on every build. */
 const VERSION = 'nomadsrun-__VERSION__';
 const FILES = __FILES__;
-const SOUNDS = __SOUNDS__;
+const MEDIA = __MEDIA__;
 const HEARD = 'nomadsrun-sounds';
 const PAGE = '/';
 const WAIT = 6000;
@@ -42,7 +43,7 @@ self.addEventListener('fetch', (e) => {
   /* sign-in, sync and leaderboard calls are never cached here */
   if (r.method !== 'GET' || u.origin !== location.origin || u.pathname.startsWith('/api/')) return;
   if (r.mode === 'navigate') return e.respondWith(page(e));
-  if (SOUNDS.includes(u.pathname)) return e.respondWith(sound(e, u.pathname));
+  if (MEDIA.includes(u.pathname)) return e.respondWith(media(e, u.pathname));
   if (!FILES.includes(u.pathname) && !u.pathname.startsWith('/assets/')) return;
   e.respondWith(caches.match(u.pathname).then((hit) => hit || fetch(r)));
 });
@@ -58,7 +59,7 @@ async function grab(path) {
   const q = await fetch(path, { cache: 'only-if-cached', mode: 'same-origin' }).catch(() => null);
   return q && q.status === 200 ? q : fetch(path, { cache: 'no-store' });
 }
-async function sound(e, path) {
+async function media(e, path) {
   const hit = await caches.match(path);
   if (hit) return hit;
   /* the store exists only on a phone that has the game installed; the rest of a broken download is not worth keeping */
@@ -66,7 +67,7 @@ async function sound(e, path) {
   const r = await grab(path);
   if (r.status === 200) {
     const copy = r.clone();
-    /* a full phone must not cost the player the sound */
+    /* a full phone must not cost the player the sound or the picture */
     e.waitUntil(
       caches
         .open(HEARD)
@@ -82,7 +83,7 @@ function keep() {
     keeping ||
     (async () => {
       const c = await caches.open(HEARD);
-      for (const f of SOUNDS.filter((s) => !/\/music-/.test(s)))
+      for (const f of MEDIA.filter((s) => !/\/music-/.test(s)))
         if (!(await c.match(f))) {
           const r = await grab(f);
           if (r.status === 200) await c.put(f, r);
@@ -98,11 +99,11 @@ async function tidy() {
   if ((await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).length > 1) return;
   await Promise.all((await older()).map((n) => caches.delete(n)));
 }
-/* recordings that a newer build no longer uses */
+/* recordings and photographs that a newer build no longer uses */
 async function prune() {
   if (!(await caches.has(HEARD))) return;
   const c = await caches.open(HEARD);
-  for (const q of await c.keys()) if (!SOUNDS.includes(new URL(q.url).pathname)) await c.delete(q);
+  for (const q of await c.keys()) if (!MEDIA.includes(new URL(q.url).pathname)) await c.delete(q);
 }
 async function page(e) {
   const c = await caches.open(VERSION);

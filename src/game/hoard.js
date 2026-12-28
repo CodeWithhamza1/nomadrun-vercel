@@ -21,7 +21,7 @@ export const hoard = {
   gem() {
     profile.add('gem_got');
     G.gems = (G.gems || 0) + 1;
-    audio.play('relic', 0, { rate: 1.25 });
+    audio.play('gem');
     ui.toast(`Diamond found\nyou have ${this.gems}`, 'relic');
   },
   pay(n) {
@@ -44,7 +44,7 @@ export const hoard = {
       return;
     }
     profile.add('key_got');
-    audio.play('relic');
+    audio.play('key');
     ui.toast(`Key found\n${this.keys} of ${KEYS_MAX}`, 'relic');
   },
   spend() {
@@ -58,6 +58,7 @@ export const hoard = {
     if (!a || this.has(land)) return false;
     profile.data.maps.powers[a.k] = 1;
     profile.write();
+    audio.play('treasure', 0, { delay: 0.35 });
     const step = COLLECTION.find((c) => c[0] === this.count);
     ui.toast(`${a.name}\n${step ? step[1] : `Treasure ${this.count} of ${ARTEFACTS.length}`}`, 'relic');
     return true;

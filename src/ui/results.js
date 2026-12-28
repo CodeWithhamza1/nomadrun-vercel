@@ -55,7 +55,7 @@ export const resultsUi = {
     $('nrsw-cause').textContent = c[G.cause];
     $('nrsw-newbest').hidden = !G.newBest;
     const r = {
-      'nrsw-r-dist': N(G.run),
+      'nrsw-r-dist': N(G.end),
       'nrsw-r-score': points().toLocaleString('en'),
       'nrsw-r-best': SAVE.best.toLocaleString('en'),
       'nrsw-r-level': G.level,
@@ -71,7 +71,7 @@ export const resultsUi = {
     /* the distance counts itself out */
     if (!REDUCED) {
       const e = $('nrsw-r-dist'),
-        end = Math.floor(G.run),
+        end = G.end,
         t0 = performance.now(),
         tick = (t) => {
           const k = clamp((t - t0) / 900, 0, 1);

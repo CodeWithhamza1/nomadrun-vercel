@@ -8,6 +8,7 @@ import { baseSpeed } from '../data/levels.js';
 import { powerOf } from '../data/powers.js';
 import { PAY, REVIVE } from '../data/economy.js';
 import { events } from './events.js';
+import { forks } from './forks.js';
 import { gearFx } from './gear-effects.js';
 import { hoard } from './hoard.js';
 import { satchel } from './satchel.js';
@@ -33,9 +34,10 @@ export const coins = {
     profile.add('coins', m);
     SAVE.coins += m;
     G.coins += m;
-    if (!why) return;
+    if (!why) return m;
     audio.play('coins');
     ui.toast(why + '  +' + m + ' coins', 'relic');
+    return m;
   },
   spend(n) {
     if (SAVE.coins < n) return false;
@@ -63,6 +65,9 @@ export const revive = {
     director.breath(0.2);
     profile.add('continues');
     quests.mark('continue');
+    /* the crash was a hit like any other */
+    quests.mark('hit');
+    G.hitThisLevel = true;
     /* a clean stretch to land on, a head start on the storm, and a few safe seconds */
     for (let i = track.obs.length - 1; i >= 0; i--) {
       const o = track.obs[i],
@@ -84,13 +89,19 @@ export const revive = {
       y: 0,
       vy: 0,
       vx: 0,
+      lv: 0,
       slide: 0,
+      roll: 0,
       stumble: 0,
       chill: 0,
       haze: 0,
+      mire: 0,
       safe: 3.2,
       fly: 0,
+      air: 0,
       held: false,
+      clean: false,
+      qslide: false,
       buffer: 0
     });
     stage.nomad.tumble = 0;
@@ -101,7 +112,8 @@ export const revive = {
     G.speed = baseSpeed(G.run) * 0.7;
     G.dead = 0;
     G.cause = '';
-    if (warden.on) {
+    /* one that was beaten in the last moment stays beaten */
+    if (warden.on && warden.st !== 'leave') {
       warden.clearShots();
       warden.set('stalk');
       warden.wait = 3.2;
@@ -110,7 +122,7 @@ export const revive = {
     ui.closeSheet();
     go('playing');
     G.slow = 0.2;
-    audio.play('relic');
+    audio.play('revive');
     ui.flash();
     ui.toast('Back on your feet', 'relic');
     stage.fx.burst(p.x, 1, 0, 26, 0xffd27a, 4, 0.1, 1, 0);
@@ -123,6 +135,7 @@ export const powers = {
   full: {},
   guardT: 0,
   last: '',
+  calm: 1, // how fast time runs while the eagle eye is open
   reset() {
     this.live = {};
     this.full = {};
@@ -133,6 +146,9 @@ export const powers = {
     p.twins = 0;
     p.plate = 0;
     this.still = 0;
+    this.calm = 1;
+    this.laid = this.grow = this.burnT = this.beat = 0;
+    this.way = undefined;
     this.midas = false;
     this.leaf = false;
   },
@@ -151,7 +167,7 @@ export const powers = {
     gearFx.cast(k, q.col);
     if (k === 'shield') p.shield = 2;
     if (k === 'carpet') {
-      p.fly = this.live.carpet;
+      p.fly = Math.max(p.fly, this.live.carpet);
       p.slide = 0;
       p.vy = 0;
       for (let i = 0; i < 10; i++)
@@ -163,7 +179,7 @@ export const powers = {
         });
     }
     if (k === 'rush') {
-      p.fly = this.live.rush;
+      p.fly = Math.max(p.fly, this.live.rush);
       p.slide = 0;
       p.vy = 0;
       p.safe = Math.max(p.safe, 0.5);
@@ -175,6 +191,7 @@ export const powers = {
       this.dawnGap = G.gap;
       if (['night', 'rain', 'dust'].includes(events.k)) events.end();
     }
+    if (k === 'royal') this.laid = Math.max(this.laid, G.dist + 16);
     if (k === 'tide') p.mire = 0;
     if (k === 'feather') this.leaf = false;
     if (k === 'chest') this.open();
@@ -214,7 +231,11 @@ export const powers = {
       G.stamina = 100;
       charm.add(charm.need);
     }
-    if (k === 'c_ghosts') p.twins = 3;
+    if (k === 'c_ghosts') {
+      /* also when both have just been spent */
+      if (!this.on('mirage')) this.live.mirage = this.full.mirage = 15;
+      p.twins = 3;
+    }
   },
   /* everything on the road up to `reach` metres ahead that can break, does */
   burn(reach) {
@@ -223,6 +244,48 @@ export const powers = {
         if (['beam', 'twister', 'geyser', 'spore'].includes(o.type)) o.passed = o.gone = true;
         else shatter(o);
       }
+  },
+  /* mirror dance: a flash of light clears the lane she steps into */
+  flash(lane) {
+    const x = (lane - 1) * LANE,
+      reach = Math.max(20, G.speed * 1.2);
+    let n = 0;
+    for (const o of track.obs) {
+      const d = o.s - G.dist;
+      if (o.type === 'pit' || o.solid || o.gone || o.passed || d < 0.5 || d > reach || Math.abs(o.x - x) > o.hw + 0.5) continue;
+      if (['geyser', 'beam', 'spore', 'twister', 'mire'].includes(o.type)) o.passed = o.gone = true;
+      else shatter(o);
+      stage.fx.burst(x, 1.1, -d, 18, pick([0xf2c6ff, 0xffffff, 0xffe08a]), 4, 0.11, 0.7, -1);
+      n++;
+    }
+    for (let i = 0; i < 3; i++) gearFx.ring({ col: 0xf2c6ff, y: 1, z: -2 - i * 5, vz: -40, r: 0.7, vr: 2.4, life: 0.4 });
+    if (n) audio.play('mirrorBreak');
+  },
+  /* royal road: coins where the road is free. Every few metres the lane nearest to the last one that nothing stands in */
+  lay() {
+    while (this.laid < G.dist + Math.max(60, G.speed * 2.6)) {
+      const s = (this.laid += 6),
+        free = [0, 1, 2].filter(
+          (l) =>
+            forks.open(l) &&
+            !track.obs.some((o) => !o.gone && Math.abs(o.s - s) < 7 + (o.hd || 0) && Math.abs(o.x - (l - 1) * LANE) < o.hw + 0.5)
+        );
+      if (!free.length) continue;
+      const was = this.way === undefined ? p.lane : this.way;
+      this.way = free.sort((a, b) => Math.abs(a - was) - Math.abs(b - was))[0];
+      track.motes.push({ s, x: (this.way - 1) * LANE, y: 0.85, c: 1 });
+    }
+  },
+  /* eagle eye: is something about to hit him that he has not dodged yet? */
+  danger() {
+    if (p.safe > 0 || p.fly > 0 || p.dash > 0) return false;
+    for (const o of track.obs) {
+      const d = o.s - (o.hd || 0) - G.dist;
+      if (o.gone || o.passed || d < 0 || d > G.speed * 0.62 + 2 || Math.abs(o.x - p.x) > o.hw + 0.4) continue;
+      if (o.type === 'pit' ? p.y > 0.3 : p.y > 0.9 || p.slide > 0.1) continue;
+      return true;
+    }
+    return false;
   },
   /* a hit was about to land: does a shield take it? */
   absorb() {
@@ -357,6 +420,12 @@ export const powers = {
       audio.play('power');
     }
     this.still = Math.max(0, this.still - dt);
+    if (this.on('royal')) this.lay();
+    else this.way = undefined;
+    /* quick to slow, gentle to let go. `dt` is slowed already, so the way back is measured in the same slow time */
+    const eye = this.on('eagle') && this.danger() ? 0.45 : 1;
+    if (this.calm !== eye)
+      this.calm = Math.abs(this.calm - eye) < 0.01 ? eye : this.calm + (eye - this.calm) * (1 - Math.exp(-(eye < 1 ? 16 : 7) * dt));
     /* war drum: one beat every .8 s breaks the nearest thing standing in the runner's way */
     if (this.on('drum') && (this.beat = (this.beat || 0) - dt) <= 0) {
       this.beat = 0.8;

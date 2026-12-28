@@ -7,13 +7,13 @@ export const TRAINING = [
   { k: 'rich', name: 'Better coins', tip: 'Silver and gold coins appear 12% sooner' },
   { k: 'grit', name: 'More diamonds', tip: 'Diamonds appear 10% more often' }
 ];
-export const TRAIN_COST = [90, 200, 400, 800, 1600];
+export const TRAIN_COST = [450, 1000, 2000, 4000, 8000];
 export const TRAIN_MAX = TRAIN_COST.length;
 
 export const TICKETS = [
-  { k: 'mirage', name: 'Two helpers', tip: 'Each one takes a hit for you', cost: 60 },
-  { k: 'start', name: 'Head start', tip: 'Fly through the first stretch', cost: 45 },
-  { k: 'pact', name: 'Double score', tip: 'You run 20% faster and score twice as much', cost: 110 }
+  { k: 'mirage', name: 'Two helpers', tip: 'Each one takes a hit for you', cost: 300 },
+  { k: 'start', name: 'Head start', tip: 'Fly through the first stretch', cost: 225 },
+  { k: 'pact', name: 'Double score', tip: 'You run 20% faster and score twice as much', cost: 550 }
 ];
 
 /* need = finished missions */

@@ -6,7 +6,8 @@ import { U, stage } from '../render/stage.js';
 
 /* Mirage twins: the runner's own meshes drawn twice more, one draw call for each part, as thin blue light.
    They share every bone and fold with the runner, so they need no animation of their own. */
-const SIDE = [-1.15, 1.15];
+const SIDE = [-1.15, 1.15, -2.25],
+  BACK = [0.55, 0.55, 1.1];
 const off = new THREE.Matrix4();
 const at = new THREE.Matrix4();
 let gap = 0;
@@ -43,7 +44,7 @@ export const twins = {
     stage.nomad.root.updateMatrixWorld(true);
     stage.nomad.root.traverseVisible((o) => {
       if (!o.isMesh || o.isInstancedMesh || !o.geometry.attributes.normal) return;
-      const m = new THREE.InstancedMesh(o.geometry, this.mat, 2);
+      const m = new THREE.InstancedMesh(o.geometry, this.mat, SIDE.length);
       m.frustumCulled = false;
       m.renderOrder = 5;
       this.group.add(m);
@@ -65,7 +66,7 @@ export const twins = {
     for (const { o, m } of this.parts) {
       m.count = count;
       for (let i = 0; i < count; i++) {
-        off.makeTranslation(SIDE[i] * gap, 0, 0.55);
+        off.makeTranslation(SIDE[i] * gap, 0, BACK[i]);
         m.setMatrixAt(i, at.multiplyMatrices(off, o.matrixWorld));
       }
       m.instanceMatrix.needsUpdate = true;

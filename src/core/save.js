@@ -1,5 +1,9 @@
 import { SAVE_KEY } from './constants.js';
 
+/* how long the lists in src/data/heroes.js and src/data/cloaks.js are. Add a hero, an outfit or a cloak there and count it here:
+   whatever is numbered higher is taken for damage and dropped */
+export const COUNT = { heroes: 12, outfits: 9, cloaks: 18 };
+
 export const DEFAULTS = {
   focus: true,
   best: 0,
@@ -66,6 +70,7 @@ export const DEFAULTS = {
   quest: {},
   daily: {},
   week: {},
+  streak: {},
   trove: {}
 };
 /* old, damaged or hand-edited saves must never break the game: keep a stored value only if it is sane */
@@ -73,10 +78,10 @@ export const LIMITS = {
   best: [0, 1e12],
   bestDist: [0, 1e9],
   bestLevel: [1, 1e6],
-  skin: [0, 15],
+  skin: [0, COUNT.cloaks - 1],
   coins: [0, 1e9],
-  hero: [0, 8],
-  outfit: [0, 8],
+  hero: [0, COUNT.heroes - 1],
+  outfit: [0, COUNT.outfits - 1],
   volume: [0, 1],
   musicVol: [0, 1],
   sfxVol: [0, 1],
@@ -114,10 +119,10 @@ export function sane(raw) {
     out[k] = v;
   }
   out.shards = [0, 1, 2, 3, 4, 5, 6].map((i) => Math.max(0, Math.floor(+out.shards[i]) || 0));
-  out.unlocked = [...new Set([0, ...out.unlocked.filter((i) => Number.isInteger(i) && i > 0 && i < 16)])];
+  out.unlocked = [...new Set([0, ...out.unlocked.filter((i) => Number.isInteger(i) && i > 0 && i < COUNT.cloaks)])];
   for (const [k, one, n] of [
-    ['heroes', 'hero', 8],
-    ['outfits', 'outfit', 9]
+    ['heroes', 'hero', COUNT.heroes],
+    ['outfits', 'outfit', COUNT.outfits]
   ]) {
     out[k] = [...new Set([0, ...out[k].filter((i) => Number.isInteger(i) && i > 0 && i < n)])];
     out[one] = Math.round(out[one]);

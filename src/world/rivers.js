@@ -153,6 +153,7 @@ export function buildRivers() {
       transparent: true,
       depthWrite: false,
       side: THREE.DoubleSide,
+      forceSinglePass: true,
       uniforms: Object.assign({ uD: { value: 0 }, uLv: { value: 0 }, uTint: { value: new THREE.Color() } }, U),
       vertexShader: `${BEND_GLSL}${TERRAIN_GLSL} uniform float uD,uLv; varying vec3 vP,vV; varying float vDp;
       void main(){ float x=position.x, ax=abs(x), w=uRiv.y*1.75+min(ax*0.03,3.0);
@@ -182,7 +183,7 @@ export function buildRivers() {
     })
   );
   water.renderOrder = 1;
-  bridge = new THREE.Mesh(bridgeGeometry(), stdMat('bark', { ao: 0 }));
+  bridge = new THREE.Mesh(bridgeGeometry(), stdMat('bark', { ao: 0, mask: false }));
   ford = new THREE.Mesh(fordGeometry(), stdMat('strata', { tint: 0xd8dce0, top: 0x5d6b46, ao: 0 }));
   for (const m of [water, bridge, ford]) {
     m.frustumCulled = false;

@@ -5,7 +5,9 @@ import { biomeAt } from '../data/biomes.js';
 import { G } from '../game/state.js';
 import { M4, boxUV, cliff, cone, cyl, merge, part, rock } from '../render/geometry.js';
 import { stdMat } from '../render/shaders.js';
+import { wearRock } from '../render/photos.js';
 import { stage } from '../render/stage.js';
+import { block, horn } from './models.js';
 import { fallenLog } from './nature.js';
 import { river } from './rivers.js';
 import { terrainAt } from './terrain.js';
@@ -50,7 +52,18 @@ function bones() {
         new THREE.Vector3(k * 6, h * 0.84, z - 0.9),
         new THREE.Vector3(k * (i === 5 ? 3.4 : 1.1), h, z - 1.3)
       ]);
-      a.push(part(new THREE.TubeGeometry(c, 14, 0.36, 7), new THREE.Color(PALE).multiplyScalar(0.86 + (i % 3) * 0.07)));
+      a.push(
+        part(
+          horn(
+            c.points.map((v) => [v.x, v.y, v.z]),
+            (t) => 0.5 - 0.26 * t + 0.05 * Math.sin(t * 11 + i),
+            14,
+            8,
+            0.7
+          ),
+          new THREE.Color(PALE).multiplyScalar(0.86 + (i % 3) * 0.07)
+        )
+      );
     }
     if (i !== 5) a.push(part(rock(0.95, 0.16, 80 + i, 1), PALE, M4(0, h + 0.1, z - 1.2, 0, i, 0, 0.9, 0.8, 1.5)));
   }
@@ -101,7 +114,7 @@ function ruin() {
       const h = [9.5, 9.5, 3.2, 6, 9.5, 1.6, 7.4, 9.5, 2.4][(i + k * 4) % 9],
         x = k * 8,
         z = -i * 4.6;
-      a.push(part(cyl(0.78, 0.9, h, 12, 3), new THREE.Color(STONE).multiplyScalar(0.85 + q() * 0.25), M4(x, h / 2, z), 0, 2));
+      a.push(block(1.55, h, 1.55, new THREE.Color(STONE).multiplyScalar(0.85 + q() * 0.25), M4(x, h / 2, z), i + k * 9));
       a.push(box(2.3, 0.7, 2.3, STONE, M4(x, 0.2, z)));
       if (h > 9) a.push(box(2.2, 0.8, 2.2, STONE, M4(x, h + 0.35, z)));
     }
@@ -246,13 +259,13 @@ function gateway() {
 }
 const KINDS = {
   giant: { make: giant, x: 0, tex: 'bark', lands: [8, 11, 1] },
-  bones: { make: bones, x: 0, tex: null, lands: [0, 2, 3, 5] },
-  tower: { make: tower, x: 17, tex: 'granite', lands: [6, 9, 10, 11, 4] },
-  ruin: { make: ruin, x: 9.6, tex: 'granite', lands: [0, 3, 4, 5, 9] },
+  bones: { make: bones, x: 0, tex: 'rock', base: 0xb8a88c, lands: [0, 2, 3, 5] },
+  tower: { make: tower, x: 17, tex: 'rock', base: STONE, lands: [6, 9, 10, 11, 4] },
+  ruin: { make: ruin, x: 9.6, tex: 'rock', base: STONE, lands: [0, 3, 4, 5, 9] },
   camp: { make: camp, x: 6.6, tex: null, lands: [0, 4, 6, 8, 9, 10, 11] },
   wreck: { make: wreck, x: 17, tex: 'bark', lands: [7, 0, 2] },
-  colossus: { make: colossus, x: 15, tex: 'granite', lands: [0, 1, 3, 4, 5, 6] },
-  gateway: { make: gateway, x: 0, tex: 'granite', lands: [2, 5, 6, 10, 0] }
+  colossus: { make: colossus, x: 15, tex: 'rock', base: STONE, lands: [0, 1, 3, 4, 5, 6] },
+  gateway: { make: gateway, x: 0, tex: 'rock', base: STONE, lands: [2, 5, 6, 10, 0] }
 };
 const TINT = [0xffe0b8, 0x9a94c8, 0xd4e8f8, 0x9a7a70, 0xe6ecc8, 0xd8b8f8, 0xa8b4c4, 0xffffff, 0xe4ecd4, 0xf4ead0, 0xf0ece6, 0xeef4fa];
 
@@ -263,7 +276,15 @@ export const landmarks = {
   build() {
     for (const k in KINDS) {
       const q = KINDS[k],
-        m = new THREE.Mesh(q.make(), stdMat(q.tex, { lift: q.tex === 'granite' ? 2.6 : q.tex ? 1.5 : 1, side: THREE.DoubleSide, ao: 0 }));
+        m = new THREE.Mesh(
+          q.make(),
+          stdMat(q.base ? 'r_granite' : q.tex, {
+            lift: q.tex ? 1.5 : 1,
+            side: THREE.DoubleSide,
+            ao: 0,
+            ...(q.tex === 'bark' ? { mask: false } : {})
+          })
+        );
       m.frustumCulled = false;
       m.castShadow = true;
       m.visible = false;
@@ -298,7 +319,8 @@ export const landmarks = {
     q.on = true;
     q.s = s;
     this.last = q.k;
-    q.m.material.color.setHex(TINT[b]);
+    if (K.base) wearRock(q.m.material, b, K.base);
+    else q.m.material.color.setHex(TINT[b]);
     /* what stands on the left is the same thing turned round, so its good side always faces the trail */
     q.m.rotation.y = K.x ? (q.k === 'ruin' || q.k === 'camp' ? (side < 0 ? Math.PI : 0) : side * (q.k === 'wreck' ? 0.5 : -0.65)) : 0;
     q.m.position.set(x, K.x ? Math.min(terrainAt(x, s), 5) - 0.3 : 0, 0);

@@ -75,12 +75,12 @@ export const post = {
       #endif
       if(uCA>0.001){ vec2 o=d*r*uCA; c.r=mix(c.r,S(vU+o).r,0.8); c.b=mix(c.b,S(vU-o).b,0.8); }
       c+=texture2D(uB,vU).rgb*uBK; c+=texture2D(uR,vU).rgb*uRy;
-      if(uFl>0.002){ vec2 ax=vec2(0.5)-uS; vec3 f=vec3(0.0); f+=uFC*blob(vU,uS+ax*0.55,0.045)*0.2; f+=uFC.brg*blob(vU,uS+ax*1.25,0.09)*0.1; f+=uFC.gbr*blob(vU,uS+ax*1.6,0.03)*0.22; float h=abs(length((vU-uS-ax*2.0)*vec2(uAs,1.0))-0.21); f+=vec3(0.5,0.7,1.0)*smoothstep(0.03,0.0,h)*0.018; f+=uFC*exp(-abs(vU.y-uS.y)*150.0)*exp(-abs(vU.x-uS.x)*uAs*2.6)*0.32; c+=f*uFl; }
+      if(uFl>0.002){ vec2 ax=vec2(0.5)-uS; vec3 f=vec3(0.0); f+=uFC*blob(vU,uS+ax*0.55,0.045)*0.06; f+=uFC*blob(vU,uS+ax*1.25,0.09)*0.025; float h=abs(length((vU-uS-ax*2.0)*vec2(uAs,1.0))-0.21); f+=vec3(0.5,0.7,1.0)*smoothstep(0.03,0.0,h)*0.008; f+=uFC*exp(-abs(vU.y-uS.y)*150.0)*exp(-abs(vU.x-uS.x)*uAs*2.6)*0.1; c+=f*uFl; }
       if(uGr>0.0){ vec3 g=c; float l=dot(g,vec3(0.2126,0.7152,0.0722)); g=mix(vec3(l),g,uSat); g=0.2*pow(max(g,0.0)/0.2,vec3(1.09)); g=g*uGain+uLift*(1.0-smoothstep(0.0,0.5,l)); c=mix(c,g,uGr); }
       c*=1.0-r*(0.62+uV); gl_FragColor=vec4(c,1.0);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
-      if(uGr>0.0){ float g=fract(sin(dot(gl_FragCoord.xy+fract(uTm)*91.7,vec2(12.9898,78.233)))*43758.5453); gl_FragColor.rgb+=(g-0.5)*0.03*uGr; }
+      if(uGr>0.0){ float g=fract(sin(dot(gl_FragCoord.xy+fract(uTm)*91.7,vec2(12.9898,78.233)))*43758.5453); gl_FragColor.rgb+=(g-0.5)*0.012*uGr; }
       }`,
       {
         uT: T(),
@@ -230,9 +230,9 @@ export const post = {
       as = stage.camera.aspect;
     stage.renderer.setRenderTarget(this.rt);
     stage.renderer.render(stage.scene, stage.camera);
-    /* only while there is water about */
+    /* only while there is water about, if only in puddles */
     U.uScrK.value = 0;
-    if (q.reflect > 0.01 && (river.now || U.uWatA.value || U.uWatB.value)) {
+    if (q.reflect > 0.01 && (river.now || U.uWatA.value || U.uWatB.value || U.uWet.value > 0.25)) {
       this.mCopy.uniforms.uT.value = this.rt.texture;
       this.pass(this.mCopy, this.prev);
       U.uScr.value = this.prev.texture;

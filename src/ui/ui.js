@@ -12,6 +12,7 @@ import { motion } from '../input/motion.js';
 import { cloud } from '../player/cloud.js';
 import { CHESTS } from '../data/rewards.js';
 import { trove } from '../player/trove.js';
+import { purchase } from './purchase.js';
 import { reward } from './reward.js';
 import { profile } from '../player/profile.js';
 import { fit } from '../render/camera.js';
@@ -108,6 +109,7 @@ export const ui = {
       });
     back.init();
     reward.init();
+    purchase.init();
     this.initProfile();
     this.initAccount();
     this.initRanks();
@@ -184,6 +186,7 @@ export const ui = {
     back.sync();
   },
   closeSheet(swap) {
+    purchase.shut();
     stage.viewBack = -1;
     document.body.dataset.sheet = '';
     if (!this.sheet) return;

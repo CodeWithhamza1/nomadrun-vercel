@@ -2,12 +2,12 @@
    player's level; every level adds to the points of every later run, and points are what the leaderboard ranks by. */
 
 /* experience. The same sums stand in supabase/migrations/20261226000003_levels.sql: change both */
-export const XP = { metre: 0.1, goal: 15, jinn: 60, near: 2, badge: 80, daily: 60, weekly: 250 };
+export const XP = { metre: 0.1, goal: 15, jinn: 60, near: 2, badge: 80, daily: 60, weekly: 250, streak: 40 };
 export const levelOfXp = (x) => 1 + Math.floor(Math.sqrt(Math.max(0, x) / 60));
 export const xpOfLevel = (n) => 60 * (n - 1) * (n - 1);
 
 /* how much a finished challenge adds to the chest */
-export const WORTH = { mission: 1, badge: 1, daily: 2, weekly: 4 };
+export const WORTH = { mission: 1, badge: 1, daily: 2, weekly: 4, streak: 2 };
 /* from this much on it is this chest; `coins` and `gems` lie in it on top of what the challenges pay */
 export const CHESTS = [
   { at: 0, name: 'Cedar chest', coins: 0, gems: 0 },

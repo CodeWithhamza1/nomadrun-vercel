@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { TOUCH } from '../core/device.js';
 import { clamp, lerp, seeded, smooth } from '../core/helpers.js';
 import { stage } from './stage.js';
 import { TABLE, bake, fbm, tnoise } from './surfaces.js';
@@ -14,16 +13,6 @@ export function canvasOf(w, h = w) {
 export const TEX = {};
 /* name, size, depth of relief */
 export const TEX_JOBS = [
-  ['salt', 512, 3.2],
-  ['moss', 512, 3.4],
-  ['ice', 512, 2.6],
-  ['basalt', 512, 4],
-  ['marsh', 512, 3.4],
-  ['geode', 512, 3],
-  ['slate', 512, 3.6],
-  ['meadow', 512, 3],
-  ['litter', 512, 3.4],
-  ['snow', 512, 2.4],
   ['granite', 512, 4],
   ['strata', 512, 3],
   ['bark', 512, 3.2],
@@ -32,7 +21,6 @@ export const TEX_JOBS = [
   ['fur', 256, 2.4],
   ['leather', 256, 1.6]
 ];
-const GROUND = 11; // the first of these lie underfoot and get a finer version on computers
 function put(name, size, data) {
   const old = TEX[name],
     t = data.map((d, i) => {
@@ -116,16 +104,6 @@ export function bakeMore(jobs) {
   const list = jobs.filter(([name]) => !TEX[name]);
   return list.length ? crew(1, list, ([name, size], data) => put(name, size, data)) : Promise.resolve();
 }
-/* computers with cores to spare redraw the ground at twice the detail while the menu is up, one texture at a time */
-export function refineTextures() {
-  if (TOUCH || cores < 6) return;
-  crew(
-    1,
-    TEX_JOBS.slice(0, GROUND).map(([n, s, b]) => [n, s * 2, b]),
-    ([name, size], data) => put(name, size, data)
-  );
-}
-
 /* tileable RGB cloud noise shared by wet patches, cloud shadows, mist and lava flow */
 export function noiseTexture() {
   const S = 256,
@@ -563,13 +541,81 @@ export function silhouette(kind, layer) {
   t.wrapS = THREE.RepeatWrapping;
   return t;
 }
-export function cloakTexture(k) {
-  const c = canvasOf(512, 1024),
-    g = c.getContext('2d'),
-    r = seeded(11);
-  g.scale(4, 4);
-  g.fillStyle = k.base;
-  g.fillRect(0, 0, 128, 256);
+/* The courier's own cloak: indigo wool, block-printed with eight-pointed stars, a border of lozenges between cream stripes */
+function courierCloth(g, k, r) {
+  const B = k.band,
+    L = k.line,
+    G = '#c08a3c',
+    /* printed by hand: no two prints are quite alike, and the edge of every shape is a little rough */
+    rough = (pts, fill, j = 0.16) => {
+      g.fillStyle = fill;
+      g.beginPath();
+      for (const [x, y] of pts) g.lineTo(x + (r() - 0.5) * j, y + (r() - 0.5) * j);
+      g.fill();
+    },
+    star = (x, y, q, inner, fill, n = 8, turn = 0) =>
+      rough(
+        Array.from({ length: n * 2 }, (_, i) => {
+          const a = (i / n) * Math.PI + turn,
+            d = i % 2 ? q * inner : q;
+          return [x + Math.cos(a) * d, y + Math.sin(a) * d];
+        }),
+        fill
+      ),
+    dia = (x, y, w, h, fill) =>
+      rough(
+        [
+          [x, y - h],
+          [x + w, y],
+          [x, y + h],
+          [x - w, y]
+        ],
+        fill
+      ),
+    band = (y, h, fill) => {
+      g.fillStyle = fill;
+      g.beginPath();
+      g.moveTo(0, y);
+      for (let x = 0; x <= 128; x += 4) g.lineTo(x, y + (r() - 0.5) * 0.35);
+      for (let x = 128; x >= 0; x -= 4) g.lineTo(x, y + h + (r() - 0.5) * 0.35);
+      g.fill();
+    };
+  const D = 25.6;
+  for (let row = 0; row * 19.6 < 196; row++)
+    for (let c = -1; c < 6; c++) {
+      const x = c * D + (row % 2 ? D / 2 : 0) + D / 2,
+        y = row * 19.6 + 10;
+      if (y > 194) continue;
+      const q = 8.1 + (r() - 0.5) * 0.5,
+        a = r() * 0.12;
+      star(x, y, q, 0.5, row % 2 ? B : '#dcc49c', 8, a);
+      star(x, y, q * 0.74, 0.52, L, 8, a);
+      star(x, y, q * 0.34, 0.6, row % 2 ? k.base : B, 8, a);
+      for (const [ox, oy] of [
+        [D / 2, 0],
+        [D / 4, 9.8],
+        [-D / 4, 9.8]
+      ])
+        dia(x + ox, y + oy, 1, 1.2, row % 3 ? G : B);
+    }
+  /* the border */
+  band(200, 56, k.base);
+  band(200.5, 2.3, B);
+  band(204, 1, L);
+  band(206.6, 1.7, B);
+  for (let i = 0; i < 8; i++) {
+    dia(i * 16 + 8, 220.5, 7, 9.6, B);
+    dia(i * 16 + 8, 220.5, 4.1, 5.7, '#d8c5a2');
+    dia(i * 16 + 8, 220.5, 1.6, 2.3, L);
+    dia(i * 16, 213.4, 2, 2.8, L);
+    dia(i * 16, 227.6, 2, 2.8, L);
+  }
+  band(233, 1.7, B);
+  band(236.4, 1, L);
+  band(239, 2.6, B);
+  band(244.6, 3.4, B);
+}
+function embroideredCloth(g, k, r) {
   g.fillStyle = k.band;
   g.fillRect(0, 196, 128, 5);
   g.fillRect(0, 240, 128, 9);
@@ -751,6 +797,17 @@ export function cloakTexture(k) {
       g.fill();
     }
   }
+}
+/* q: 1 = as it is worn, less = a small picture of it */
+export function cloakPicture(k, q = 1) {
+  const c = canvasOf(Math.round(512 * q), Math.round(1024 * q)),
+    g = c.getContext('2d'),
+    r = seeded(11);
+  g.scale(4 * q, 4 * q);
+  g.fillStyle = k.base;
+  g.fillRect(0, 0, 128, 256);
+  if (k.pat === 'courier') courierCloth(g, k, r);
+  else embroideredCloth(g, k, r);
   /* woven folds and light, then a knotted fringe cut out of the last strip */
   for (let i = 0; i < 7; i++) {
     const x = i * 18.3 + 4,
@@ -764,14 +821,17 @@ export function cloakTexture(k) {
   g.globalCompositeOperation = 'destination-out';
   for (let i = 0; i < 22; i++) g.fillRect(i * 5.9 + 3.6, 250 - (i % 2), 2.3, 8);
   g.globalCompositeOperation = 'source-over';
-  /* threads, a little uneven in dye */
-  g.globalAlpha = 0.09;
-  for (let i = 0; i < 5200; i++) {
+  /* threads, a little uneven in dye; faded along the folds */
+  g.globalAlpha = 0.13;
+  for (let i = 0; i < 9000 * q; i++) {
     g.fillStyle = r() > 0.5 ? '#000' : '#fff';
     if (i & 1) g.fillRect(r() * 128, r() * 250, 0.5, 3 + r() * 5);
     else g.fillRect(r() * 128, r() * 250, 2 + r() * 6, 0.5);
   }
-  const t = new THREE.CanvasTexture(c);
+  return c;
+}
+export function cloakTexture(k) {
+  const t = new THREE.CanvasTexture(cloakPicture(k));
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }

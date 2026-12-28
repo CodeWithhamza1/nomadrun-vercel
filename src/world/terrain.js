@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { TOUCH } from '../core/device.js';
 import { BAND, BIOME_LEN } from '../core/constants.js';
 import { clamp, lerp, smooth } from '../core/helpers.js';
 import { BIOMES, biomeAt } from '../data/biomes.js';
 import { G } from '../game/state.js';
 import { AIR, BEND_GLSL, CINE_GLSL, TERRAIN_GLSL, THREE_PROJECT, WATER_GLSL } from '../render/shaders.js';
 import { U, stage } from '../render/stage.js';
+import { LAND } from '../render/photos.js';
 import { TEX, fbm, noiseTexture } from '../render/textures.js';
 import { river } from './rivers.js';
 import { ROWS } from './scenery.js';
@@ -41,7 +41,12 @@ export function groundAt(b, x, s) {
   let n = _tn(x * k[1] + 7, s * k[1] + 7) * 0.68 + _tn(x * k[1] * 2.9, s * k[1] * 2.9) * 0.32;
   n = lerp(n, 1 - Math.abs(2 * n - 1), k[3]);
   const berm = smooth((ax - 4.3) / 0.9) * (1 - smooth((ax - 5.4) / 2.6)) * (0.18 + 0.35 * _tn(x * 0.7, s * 0.7));
-  return berm + m * (k[0] * n + o[0] + o[1] * (Math.min(ax, 60) - 4.7)) + range(x, s, ax, BIOMES[b].m);
+  let j = 0;
+  if (o[2]) {
+    const a = 1 - Math.abs(2 * _tn(x * 0.36 + 19, s * 0.21 + 19) - 1);
+    j = o[2] * (a * a - 0.3);
+  }
+  return berm + m * (k[0] * n + o[0] + j + o[1] * (Math.min(ax, 60) - 4.7)) + range(x, s, ax, BIOMES[b].m);
 }
 function range(x, s, ax, M) {
   if (!M || ax <= M[1]) return 0;
@@ -82,47 +87,36 @@ export function puddle(x, s) {
     v = s / 8,
     big = sharp(fbm(f(u * 0.0625), f(-v * 0.0625), 4, 5, 201));
   if (big < 0.45) return 0;
-  return smooth((sharp(fbm(f(u * 0.31 + 0.37), f(-(v * 0.31 + 0.37)), 5, 5, 211)) - 0.665) / 0.035) * smooth((big - 0.42) / 0.18);
+  return smooth((sharp(fbm(f(u * 0.3125 + 0.37), f(-(v * 0.3125 + 0.37)), 5, 5, 211)) - 0.7) / 0.04) * smooth((big - 0.42) / 0.18);
 }
 export let groundMesh,
   groundMats = [],
   silMeshes = [],
   scenery = [];
-export const GROUND_TEX = ['salt', 'moss', 'ice', 'basalt', 'marsh', 'geode', 'slate', 'slate', 'litter', 'meadow', 'granite', 'snow'];
 export function setGround(slot, b) {
-  const t = TEX[GROUND_TEX[b]],
-    s = BIOMES[b],
+  const s = BIOMES[b],
     B = slot === 'B';
-  if (B) {
-    U.uMapB.value = t.map;
-    U.uNrmB.value = t.normal;
-    U.uOrmB.value = t.orm;
-  } else
-    for (const m of groundMats) {
-      m.map = t.map;
-      m.normalMap = t.normal;
-      m.roughnessMap = t.orm;
-    }
-  U['uMean' + slot].value.copy(t.mean);
+  LAND[b].slice(0, 3).forEach((n, i) => {
+    U['uT' + slot + (i * 2 + 1)].value = TEX[n].map;
+    U['uT' + slot + (i * 2 + 2)].value = TEX[n].normal;
+  });
   U['uK' + slot].value.set(...s.k);
-  U['uO' + slot].value.set(...s.o);
+  U['uO' + slot].value.set(s.o[0], s.o[1], s.o[2] || 0);
   U['uM' + slot].value.set(...(s.m || [0, 30, 80, 0.012]));
   U['uSnow' + slot].value = s.snowline || 1e4;
-  U['uDirt' + slot].value = s.dirt || 0;
+  U['uCrag' + slot].value = s.crag || 0;
   U['uGlow' + slot].value.set(s.glow);
   U['uLava' + slot].value = s.lava;
   U['uWat' + slot].value = s.water || 0;
-  (B ? U.uPathB : U.uPath).value.set(s.path).multiplyScalar(s.lit || 1);
-  (B ? U.uStrCB : U.uStrC).value.set(s.strata);
-  (B ? U.uDustB : U.uDustC).value.set(s.dust);
-  (B ? U.uVergeB : U.uVerge).value.set(s.verge || 0xffffff);
+  /* how the photographs are tinted in this land */
+  (B ? U.uPathB : U.uPath).value.set(...(s.tint ? s.tint[0] : [1, 1, 1]));
+  (B ? U.uStrCB : U.uStrC).value.set(...(s.tint ? s.tint[2] : [1, 1, 1]));
+  (B ? U.uVergeB : U.uVerge).value.set(...(s.tint ? s.tint[1] : [1, 1, 1]));
   (B ? U.uRipB : U.uRip).value.set(...s.rip);
 }
 export function buildGround() {
   U.uNoise.value = noiseTexture();
-  U.uStrata.value = TEX.strata.map;
   U.uGrit.value = TEX.grit.map;
-  U.uGritN.value = TEX.grit.normal;
   const xs = [],
     N = 32;
   for (let i = -N; i <= N; i++) {
@@ -148,14 +142,13 @@ export function buildGround() {
   g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(P.length), 3));
   g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array((P.length / 3) * 2), 2));
   g.setIndex(idx);
-  const t = TEX.salt;
   /* four builds of the ground shader: plain, weaving two biomes near a border, and both again with holes cut out.
      Cutting costs speed on phones, so it is only used while a hole is in view */
   groundMats = [0, 1, 2, 3].map((i) => {
     const blend = i & 1,
       holes = i > 1;
-    const gm = new THREE.MeshStandardMaterial({ map: t.map, normalMap: t.normal, roughnessMap: t.orm, roughness: 1, metalness: 0 });
-    gm.defines = Object.assign(gm.defines || {}, TOUCH ? {} : { FINE: 1 }, blend ? { BLEND: 1 } : {}, holes ? { HOLES: 1 } : {});
+    const gm = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
+    gm.defines = Object.assign(gm.defines || {}, blend ? { BLEND: 1 } : {}, holes ? { HOLES: 1 } : {});
     gm.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, U);
       s.vertexShader = s.vertexShader
@@ -182,7 +175,12 @@ export function buildGround() {
         .replace(
           '#include <common>',
           `#include <common>
-      uniform float uCalm; uniform sampler2D uMapB,uNrmB,uOrmB; uniform vec3 uPathB,uStrCB,uDustB; uniform vec2 uRipB; uniform float uTime,uIce,uLavaA,uLavaB,uWatA,uWatB,uSnowA,uSnowB,uDirtA,uDirtB; uniform vec3 uGlowA,uGlowB,uPath,uStrC,uVerge,uVergeB; uniform sampler2D uNoise,uStrata,uGrit,uGritN; uniform float uWet,uWind,uDet; uniform vec2 uRip; uniform vec3 uDustC,uSplash,uMeanA,uMeanB; varying vec2 vG; varying vec2 vT; varying float vSl,vBm; ${CINE_GLSL}${WATER_GLSL}
+uniform sampler2D uTA1,uTA2,uTA3,uTA4,uTA5,uTA6;
+#ifdef BLEND
+uniform sampler2D uTB1,uTB2,uTB3,uTB4,uTB5,uTB6;
+#endif
+uniform float uCragA,uCragB,uCalm,uTime,uIce,uLavaA,uLavaB,uWatA,uWatB,uSnowA,uSnowB,uWet,uWind,uDet; uniform vec2 uRip,uRipB; uniform vec3 uPath,uPathB,uStrC,uStrCB,uVerge,uVergeB,uGlowA,uGlowB,uSplash; uniform sampler2D uNoise;
+varying vec2 vG; varying vec2 vT; varying float vSl,vBm; ${CINE_GLSL}${WATER_GLSL}
 #ifdef HOLES
 uniform vec4 uPits[4];
 #endif
@@ -191,88 +189,99 @@ uniform vec4 uPits[4];
 #else
 #define MIX2(a,b) (a)
 #endif
+/* one kind of ground: the photograph, and in patches the same one turned and larger, so that nothing seems to repeat.
+   x, y of q: slope, z: roughness, w: glow */
+void ground(sampler2D m,sampler2D n,vec2 g,vec2 dx,vec2 dy,float k,float w,vec3 tint,inout vec3 C,inout vec4 Q){
+  vec3 c=vec3(0.0); vec4 q=vec4(0.0);
+  if(k<0.99){ c=textureGrad(m,g*1.5,dx*1.5,dy*1.5).rgb*(1.0-k); q=(textureGrad(n,g*1.5,dx*1.5,dy*1.5)*vec4(2.0,2.0,1.0,1.0)-vec4(1.0,1.0,0.0,0.0))*(1.0-k); }
+  if(k>0.01){ vec2 h=g.yx*1.25+vec2(0.37,0.11); c+=textureGrad(m,h,dx.yx*1.25,dy.yx*1.25).rgb*k; q+=(textureGrad(n,h,dx.yx*1.25,dy.yx*1.25)*vec4(2.0,2.0,1.0,1.0)-vec4(1.0,1.0,0.0,0.0)).yxzw*k; }
+  C+=c*tint*w; Q+=q*w;
+}
 `
         )
         .replace('#include <opaque_fragment>', AIR)
         .replace('#include <fog_fragment>', '')
+        /* dry earth has no gloss against the light; wet earth and ice do */
+        .replace(
+          '#include <lights_fragment_end>',
+          '#include <lights_fragment_end>\nreflectedLight.directSpecular*=mix(1.0,0.32,uIce); reflectedLight.directDiffuse*=1.0-uIce*0.6*(1.0-clamp(gq.z*1.3,0.0,1.0));'
+        )
+        .replace(
+          '#include <lights_physical_fragment>',
+          '#include <lights_physical_fragment>\nmaterial.specularF90=mix(0.1,0.32,clamp(wet+(1.0-gq.z)*uIce,0.0,1.0));'
+        )
         .replace(
           '#include <map_fragment>',
           `
         #ifdef HOLES
-        { float rag=(texture2D(uGrit,vG*0.5).g-0.5)*0.35; for(int i=0;i<4;i++){ vec4 q=uPits[i]; float ds=abs(mod(vG.y*8.0-q.x+256.0,512.0)-256.0); if(ds<q.y+rag*0.6&&abs(vT.x-q.z)<q.w+rag) discard; } }
+        { float rag=(texture2D(uNoise,vG*0.6875).g-0.5)*0.5; for(int i=0;i<4;i++){ vec4 q=uPits[i]; float ds=abs(mod(vG.y*8.0-q.x+256.0,512.0)-256.0); if(ds<q.y+rag*0.6&&abs(vT.x-q.z)<q.w+rag) discard; } }
         #endif
-        vec3 nz=texture2D(uNoise,vG*0.0625).rgb;
-        vec2 gu=vG;
-        float reach=uDet*smoothstep(28.0,12.0,length(vViewPosition));
+        vec3 nz=texture2D(uNoise,vG*0.0625).rgb, nf=texture2D(uNoise,vG*0.6875).rgb;
+        float far=length(vViewPosition);
+        vec2 gx=dFdx(vG), gy=dFdy(vG);
         #ifdef BLEND
         /* the new land arrives in patches that grow and join up, not as a line */
-        float mx=vBm; if(mx>0.0&&mx<1.0){ float pn=texture2D(uNoise,vG*0.21).r*0.6+nz.g*0.4; mx=smoothstep(-0.14,0.14,mx*1.28-0.14-pn); }
+        float mx=vBm; if(mx>0.0&&mx<1.0){ float pn=texture2D(uNoise,vG*0.1875).r*0.5+nz.g*0.3+nf.b*0.2; mx=smoothstep(-0.1,0.1,mx*1.2-0.1-pn); }
         #endif
-        vec3 orm=MIX2(texture2D(roughnessMap,gu).rgb,texture2D(uOrmB,gu).rgb);
-        vec3 gc=MIX2(texture2D(map,gu).rgb,texture2D(uMapB,gu).rgb);
-        vec3 pathC=MIX2(uPath,uPathB), strC=MIX2(uStrC,uStrCB), dustC=MIX2(uDustC,uDustB); vec2 rip=MIX2(uRip,uRipB); float lavaK=MIX2(uLavaA,uLavaB), watK=MIX2(uWatA,uWatB);
-        float mac=MIX2(texture2D(roughnessMap,vG*0.125).g,texture2D(uOrmB,vG*0.125).g);
-        gc*=0.72+0.42*mac;
-        /* close up, the ground is painted a second time at a quarter of the size, so it stays sharp at his feet */
-        if(reach>0.003){ vec2 fu=gu.yx*3.7+0.31, fx=dFdx(vG).yx*3.7, fy=dFdy(vG).yx*3.7;
-          vec3 fine=MIX2(textureGrad(map,fu,fx,fy).rgb/uMeanA,textureGrad(uMapB,fu,fx,fy).rgb/uMeanB);
-          fine=(fine-1.0)*1.35+1.0; gc*=mix(vec3(1.0),clamp(fine,0.3,2.1),reach*0.8); }
-        /* steep faces show bedded rock instead of ground cover */
-        float cliff=smoothstep(0.86,0.6,vSl+(nz.b-0.5)*0.22);
-        vec2 sx=dFdx(vG), sy=dFdy(vG); vec2 su=vec2(vG.y*1.0+vG.x*0.3,vT.y*0.11), sux=dFdx(su), suy=dFdy(su); if(cliff>0.004){ vec3 st=textureGrad(uStrata,su,sux,suy).rgb; gc=mix(gc,st*strC*1.25,cliff*0.85); }
-        float near=uDet*smoothstep(60.0,8.0,length(vViewPosition)), rp=0.0, rq=0.0, gh=0.5; vec2 rn=vec2(0.0);
-        if(uDet>0.01){
-          /* three grain scales so the land holds up from the horizon to the runner's feet */
-          float g1=0.5; if(near>0.003) g1=textureGrad(uGrit,gu*1.75,sx*1.75,sy*1.75).g; gh=mix(0.5,g1,near); gc*=mix(1.0,0.42+1.16*gh,uDet);
-          #ifdef FINE
-          float g2=texture2D(uGrit,vec2(vG.y,-vG.x)*0.875+0.21).g, g3=texture2D(uGrit,vG*0.25+0.4).g; gc*=(0.55+0.9*g2)*(0.7+0.6*g3);
-          /* sand grains, needles, frost: the scale of a shoe, only where a shoe could be seen */
-          if(reach>0.003){ float g4=textureGrad(uGrit,gu.yx*5.3+0.13,sx.yx*5.3,sy.yx*5.3).g; gc*=mix(1.0,0.4+1.2*g4,reach*0.8); gh=mix(gh,g4,reach*0.35); }
-          /* no field is one colour: warmer here, cooler there, bleached on the high spots */
-          gc*=mix(vec3(1.09,1.0,0.88),vec3(0.9,1.0,1.1),smoothstep(0.3,0.7,nz.g))*mix(0.86,1.12,smoothstep(0.25,0.75,nz.b));
-          #endif
-          /* wind-combed ripples and drifts on the open ground */
-          float off=smoothstep(4.2,6.5,abs(vT.x)+(nz.g-0.5)*2.5)*(1.0-cliff); float ph=(vG.y*8.0*0.55+vT.x*0.85+(nz.r-0.5)*13.0+(nz.b-0.5)*5.0)*2.6; float cr=0.5+0.5*sin(ph); cr*=cr;
-          rp=off*rip.x*near; gc*=1.0+(cr-0.42)*rip.y*2.0*rp; rq=cos(ph)*rp*rip.y; rn=vec2(0.85,1.0)*rq;
-          /* loose dust gathers along the edges of the path and in the hollows */
-          float dr=smoothstep(0.45,0.75,nz.b+(1.0-gh)*0.25)*smoothstep(2.2,4.6,abs(vT.x))*(1.0-smoothstep(5.0,8.0,abs(vT.x))); gc=mix(gc,dustC*(0.55+0.5*gh),dr*0.55*uDet);
-          /* gravel patches */
-          float gv=smoothstep(0.62,0.74,nz.g)*(1.0-cliff)*smoothstep(1.0,3.6,abs(vT.x)); gc=mix(gc,strC*(0.35+1.1*g1),gv*0.6*near);
+        float lavaK=MIX2(uLavaA,uLavaB), watK=MIX2(uWatA,uWatB); vec2 rip=MIX2(uRip,uRipB);
+        float ax=abs(vT.x)+(nz.b-0.5)*1.5+(nf.g-0.5)*1.7, pm=1.0-smoothstep(3.7,4.7,ax);
+        /* steep faces show bare rock instead of ground cover */
+        float cliff=smoothstep(0.84,0.62,vSl-MIX2(uCragA,uCragB)+(nz.b-0.5)*0.24+(nf.r-0.5)*0.16);
+        float turned=smoothstep(0.4,0.6,texture2D(uNoise,vG*0.140625+0.3).b);
+        vec3 gc=vec3(0.0); vec4 gq=vec4(0.0);
+        float wP=pm*(1.0-cliff), wV=(1.0-pm)*(1.0-cliff);
+        /* a face far away is seen whole, one close by in detail */
+        float big=step(70.0,far); vec2 ru=vec2(vG.y+vG.x*0.3,vT.y*0.125)*mix(1.0,0.21875,big), rx=dFdx(vec2(vG.y+vG.x*0.3,vT.y*0.125)), ry=dFdy(vec2(vG.y+vG.x*0.3,vT.y*0.125)); rx*=mix(1.0,0.21875,big); ry*=mix(1.0,0.21875,big);
+        #ifdef BLEND
+        float wa=1.0-mx;
+        if(mx>0.004){
+          if(wP>0.004) ground(uTB1,uTB2,vG,gx,gy,turned,wP*mx,uPathB,gc,gq);
+          if(wV>0.004) ground(uTB3,uTB4,vG,gx,gy,turned,wV*mx,uVergeB,gc,gq);
+          if(cliff>0.004) ground(uTB5,uTB6,ru,rx,ry,0.0,cliff*mx,uStrCB,gc,gq);
         }
-        float ax=abs(vT.x)+(mac-0.6)*1.1+(nz.b-0.5)*1.3, pm=1.0-smoothstep(3.75,4.5,ax);
+        #else
+        float wa=1.0;
+        #endif
+        if(wa>0.004){
+          if(wP>0.004) ground(uTA1,uTA2,vG,gx,gy,turned,wP*wa,uPath,gc,gq);
+          if(wV>0.004) ground(uTA3,uTA4,vG,gx,gy,turned,wV*wa,uVerge,gc,gq);
+          if(cliff>0.004) ground(uTA5,uTA6,ru,rx,ry,0.0,cliff*wa,uStrC,gc,gq);
+        }
+        gq.xy*=1.0+0.9*cliff;
+        /* no field is one colour: warmer here, cooler there, bleached on the high spots */
+        gc*=mix(vec3(1.07,1.0,0.9),vec3(0.93,1.0,1.07),smoothstep(0.3,0.7,nz.g))*mix(0.78,1.16,smoothstep(0.2,0.8,nz.b*0.7+nf.b*0.3));
+        /* wind-combed ripples on open sand and snow */
+        float near=smoothstep(60.0,8.0,far), off=wV*rip.x*near; if(off>0.01){ float ph=(vG.y*8.0*0.55+vT.x*0.85+(nz.r-0.5)*13.0+(nz.b-0.5)*5.0)*2.6, cr=0.5+0.5*sin(ph); gc*=1.0+(cr*cr-0.42)*rip.y*0.8*off; gq.xy+=vec2(0.85,1.0)*cos(ph)*rip.y*off*0.7; }
         /* snow lies on the heights, wherever it is not too steep to hold */
-        float sl=MIX2(uSnowA,uSnowB), sno=(1.0-pm*0.55)*smoothstep(sl-5.0,sl+5.0,vT.y+(nz.g-0.5)*16.0+(nz.b-0.5)*7.0)*smoothstep(0.42,0.72,vSl+(nz.r-0.5)*0.3); gc=mix(gc,vec3(0.86,0.92,1.0)*(0.8+0.25*gh),sno);
+        float sl=MIX2(uSnowA,uSnowB), sno=(1.0-pm*0.55)*smoothstep(sl-5.0,sl+5.0,vT.y+(nz.g-0.5)*16.0+(nz.b-0.5)*7.0)*smoothstep(0.42,0.72,vSl+(nz.r-0.5)*0.3+(nf.r-0.5)*0.25); gc=mix(gc,vec3(0.80,0.85,0.92)*(0.88+0.2*nf.g),sno); gq.z=mix(gq.z,0.8,sno);
         /* slow cloud shadows sweep over the land */
-        float cs=smoothstep(0.38,0.66,texture2D(uNoise,vG*0.03125+vec2(uTime*0.004,uTime*0.009)).g); gc*=mix(0.55,1.08,cs);
-        float worn=0.5+0.5*cos(vT.x*2.5133);
-        float dk=MIX2(uDirtA,uDirtB)*pm; gc=mix(gc,vec3(dot(gc,vec3(0.3,0.5,0.2)))*0.8+0.07*(0.6+0.8*gh),dk);
-        gc*=mix(MIX2(uVerge,uVergeB),pathC*(0.86+0.2*worn),pm);
-        gc*=1.0-0.2*smoothstep(0.3,0.0,abs(abs(vT.x)-1.25+(nz.g-0.5)*0.3))*pm;
-        gc*=1.0-0.3*smoothstep(0.7,0.0,abs(ax-4.1));
+        float cs=smoothstep(0.38,0.66,texture2D(uNoise,vG*0.03125+vec2(uTime*0.004,uTime*0.009)).g); gc*=mix(0.6,1.06,cs);
+        /* feet have packed the three lanes a little darker; the trail lies a hand deeper than the land beside it */
+        gc*=1.0-0.1*(0.5+0.5*cos(vT.x*2.5133))*wP; gc*=1.0-0.22*smoothstep(0.8,0.0,abs(ax-4.2));
         /* damp ground, and in its hollows standing water */
         float wet=uWet*smoothstep(0.5,0.68,nz.r)*smoothstep(0.93,0.985,vSl)*mix(1.0,0.75,pm);
-        float pool=smoothstep(0.665,0.7,texture2D(uNoise,vG*0.31+0.37).g+(0.5-gh)*0.08)*smoothstep(0.42,0.6,nz.r)*smoothstep(0.2,0.5,uWet)*smoothstep(0.95,0.99,vSl);
-        gc*=1.0-0.55*wet; gc*=1.0-0.35*pool; wet=max(wet,pool*0.96); diffuseColor.rgb*=gc;`
+        float pool=smoothstep(0.7,0.755,texture2D(uNoise,vG*0.3125+0.37).g+(nf.r-0.5)*0.16+(nf.b-0.5)*0.06)*smoothstep(0.42,0.6,nz.r)*smoothstep(0.2,0.5,uWet)*smoothstep(0.95,0.99,vSl);
+        wet=max(wet,uWet*0.8*smoothstep(0.62,0.72,texture2D(uNoise,vG*0.3125+0.37).g)*smoothstep(0.36,0.5,nz.r)*smoothstep(0.93,0.985,vSl)); gc*=1.0-0.5*wet; gc*=1.0-0.6*pool; diffuseColor.rgb*=gc;`
         )
-        .replace(
-          '#include <roughnessmap_fragment>',
-          'float roughnessFactor=mix(mix(orm.g,min(1.0,orm.g+0.18),pm),0.7,wet); roughnessFactor=max(roughnessFactor,0.58);'
-        )
+        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=max(mix(clamp(gq.z,0.0,1.0),0.72,wet),mix(0.66,0.4,uIce));')
         .replace(
           '#include <normal_fragment_maps>',
-          'vec3 mapN=MIX2(texture2D(normalMap,gu).xyz,texture2D(uNrmB,gu).xyz)*2.0-1.0; float nd=smoothstep(26.0,5.0,length(vViewPosition)); \nif(near>0.003) mapN.xy+=(textureGrad(uGritN,gu*1.75,sx*1.75,sy*1.75).xy*2.0-1.0)*1.15*max(nd,near*0.5); mapN.xy+=rn*1.5;\nif(reach>0.003){ vec2 fu=gu.yx*3.7+0.31, fx=sx.yx*3.7, fy=sy.yx*3.7; mapN.xy+=(MIX2(textureGrad(normalMap,fu,fx,fy).yx,textureGrad(uNrmB,fu,fx,fy).yx)*2.0-1.0)*1.3*reach;\n#ifdef FINE\n mapN.xy+=(textureGrad(uGritN,gu.yx*5.3+0.13,sx.yx*5.3,sy.yx*5.3).yx*2.0-1.0)*1.1*reach;\n#endif\n}\nmapN.xy*=mix(1.0,0.72,pm)*(1.0-0.95*wet);\n{ /* rings spreading from his last splash */\n  vec2 sd=vec2(vT.x-uSplash.x,mod(vG.y*8.0-uSplash.y+256.0,512.0)-256.0); float sr=length(sd); mapN.xy+=pool*sd/max(sr,0.05)*sin(sr*17.0-uSplash.z*15.0)*exp(-sr*0.9-uSplash.z*2.0)*step(sr,uSplash.z*3.2+0.3)*0.4; } mapN.xy+=wet*0.05*vec2(sin(vG.y*90.0+uTime*3.0+nz.g*9.0),sin(vG.x*80.0-uTime*2.4+nz.b*8.0))*uWind; normal=normalize(tbn*mapN);'
+          `vec3 mapN=vec3(gq.xy*mix(1.25,0.7,uIce)*(0.35+0.65*smoothstep(90.0,12.0,far))*(1.0-0.95*pool),1.0);
+{ /* rings spreading from his last splash */
+  vec2 sd=vec2(vT.x-uSplash.x,mod(vG.y*8.0-uSplash.y+256.0,512.0)-256.0); float sr=length(sd); mapN.xy+=pool*sd/max(sr,0.05)*sin(sr*17.0-uSplash.z*15.0)*exp(-sr*0.9-uSplash.z*2.0)*step(sr,uSplash.z*3.2+0.3)*0.4; } if(pool>0.01) mapN.xy+=pool*0.05*uWind*(texture2D(uNoise,vG*3.0+vec2(uTime*0.05,uTime*0.07)).rg+texture2D(uNoise,vG.yx*5.0-vec2(uTime*0.06,0.0)).gb-1.0);
+normal=normalize(normal+(viewMatrix*vec4(mapN.x,0.0,-mapN.y,0.0)).xyz);`
         )
         .replace(
           '#include <emissivemap_fragment>',
           `
         float pulse=0.75+0.25*sin(uTime*1.6+vG.y*3.0+vG.x*2.0);
-        totalEmissiveRadiance+=MIX2(uGlowA,uGlowB)*orm.r*uCalm*pulse*1.5*mix(1.0,0.55,pm);
+        totalEmissiveRadiance+=MIX2(uGlowA,uGlowB)*uCalm*(gq.w*pulse*2.2+diffuseColor.rgb*wV*0.9*smoothstep(0.42,0.75,nf.b*0.6+nz.r*0.4));
         float lv=lavaK*smoothstep(-0.75,-1.25,vT.y);
-        if(lv>0.0){ float fl=texture2D(roughnessMap,vG*0.6875+vec2(uTime*0.02,uTime*0.05)).g; vec3 lc=mix(vec3(0.9,0.09,0.0),vec3(2.6,0.9,0.12),smoothstep(0.72,0.95,fl)); float wt=min(watK,1.0), open=clamp(watK-1.0,0.0,1.0); if(wt>0.0){ vec2 wv=(texture2D(uNoise,vG*0.6875+vec2(uTime*0.03,-uTime*0.02)).rg+texture2D(uNoise,vG.yx*1.3125-vec2(uTime*0.025,uTime*0.03)).gb-1.0)*0.16; vec3 vd=normalize(vViewPosition), wn=normalize((viewMatrix*vec4(wv.x,1.0,wv.y,0.0)).xyz); vec3 wr=inverseTransformDirection(reflect(-vd,wn),viewMatrix); wr.y=abs(wr.y); float wf=0.05+0.95*pow(1.0-saturate(dot(wn,vd)),4.0); vec3 wc=mix(vec3(0.02,0.11,0.10),vec3(0.10,0.24,0.16),smoothstep(-1.5,-0.9,vT.y))+mirror(-vViewPosition,reflect(-vd,wn))*wf; if(open>0.0){ float n1=texture2D(uNoise,vG*0.42+vec2(uTime*0.012,-uTime*0.021)).r, n2=texture2D(uNoise,vG.yx*1.05-vec2(uTime*0.03,uTime*0.018)).g, n3=texture2D(uNoise,vG*2.3+vec2(-uTime*0.05,uTime*0.06)).b; float shal=smoothstep(-4.2,-1.3,vT.y); vec3 sc=mix(vec3(0.004,0.075,0.16),vec3(0.03,0.40,0.42),clamp(shal*0.95+(n1-0.5)*0.35,0.0,1.0))+mix(envSky(wr),uTopC*1.1,0.65)*(0.03+0.42*wf); float lap=0.5+0.5*sin(uTime*1.4+vT.y*9.0+n2*7.0); float foam=smoothstep(-1.75-0.35*lap,-1.25,vT.y)*smoothstep(0.30,0.62,n3+0.25*lap)+smoothstep(0.76,0.86,n1*0.55+n2*0.45)*smoothstep(0.5,0.75,n3)*0.8*smoothstep(75.0,20.0,length(vViewPosition)); sc=mix(sc,vec3(0.86,0.97,1.0)*(0.55+0.45*uCalm),clamp(foam,0.0,1.0)); wc=mix(wc,sc,open); roughnessFactor=mix(roughnessFactor,1.0,open*lv); metalnessFactor=mix(metalnessFactor,1.0,open*lv*0.9); } lc=mix(lc,wc,wt); } totalEmissiveRadiance=mix(totalEmissiveRadiance,lc,lv); diffuseColor.rgb*=1.0-lv; }
+        if(lv>0.0){ float l1=texture2D(uNoise,vG*0.6875+vec2(uTime*0.012,uTime*0.03)).r, l2=texture2D(uNoise,vG.yx*1.625+l1*0.35-vec2(uTime*0.02,0.0)).g, crust=smoothstep(0.42,0.58,l2*0.6+l1*0.4); vec3 lc=mix(mix(vec3(3.4,1.25,0.2),vec3(1.5,0.22,0.02),smoothstep(0.25,0.45,l2)),vec3(0.03,0.018,0.016)*(0.5+l2),crust); float wt=min(watK,1.0), open=clamp(watK-1.0,0.0,1.0); if(wt>0.0){ vec2 wv=(texture2D(uNoise,vG*0.6875+vec2(uTime*0.03,-uTime*0.02)).rg+texture2D(uNoise,vG.yx*1.3125-vec2(uTime*0.025,uTime*0.03)).gb-1.0)*0.16; vec3 vd=normalize(vViewPosition), wn=normalize((viewMatrix*vec4(wv.x,1.0,wv.y,0.0)).xyz); vec3 wr=inverseTransformDirection(reflect(-vd,wn),viewMatrix); wr.y=abs(wr.y); float wf=0.05+0.95*pow(1.0-saturate(dot(wn,vd)),4.0); vec3 wc=mix(vec3(0.02,0.11,0.10),vec3(0.10,0.24,0.16),smoothstep(-1.5,-0.9,vT.y))+mirror(-vViewPosition,reflect(-vd,wn))*wf; if(open>0.0){ float n1=texture2D(uNoise,vG*0.42+vec2(uTime*0.012,-uTime*0.021)).r, n2=texture2D(uNoise,vG.yx*1.05-vec2(uTime*0.03,uTime*0.018)).g, n3=texture2D(uNoise,vG*2.3+vec2(-uTime*0.05,uTime*0.06)).b; float shal=smoothstep(-4.2,-1.3,vT.y); vec3 sc=mix(vec3(0.003,0.045,0.085),vec3(0.02,0.24,0.25),clamp(shal*0.95+(n1-0.5)*0.35,0.0,1.0))+mix(envSky(wr),uTopC*1.1,0.65)*(0.03+0.42*wf); float lap=0.5+0.5*sin(uTime*1.4+vT.y*9.0+n2*7.0); float foam=smoothstep(-1.75-0.35*lap,-1.25,vT.y)*smoothstep(0.30,0.62,n3+0.25*lap)+smoothstep(0.76,0.86,n1*0.55+n2*0.45)*smoothstep(0.5,0.75,n3)*0.8*smoothstep(75.0,20.0,length(vViewPosition)); sc=mix(sc,vec3(0.86,0.97,1.0)*(0.55+0.45*uCalm),clamp(foam,0.0,1.0)); wc=mix(wc,sc,open); roughnessFactor=mix(roughnessFactor,1.0,open*lv); metalnessFactor=mix(metalnessFactor,1.0,open*lv*0.9); } lc=mix(lc,wc,wt); } totalEmissiveRadiance=mix(totalEmissiveRadiance,lc,lv); diffuseColor.rgb*=1.0-lv; }
         float fr=pow(1.0-saturate(dot(normal,normalize(vViewPosition))),4.0);
         vec3 rw=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix); rw.y=abs(rw.y);
-        float mir=max(wet,(1.0-orm.g)*(0.12+uIce*0.7)); mir*=1.0-0.85*lv*clamp(watK-1.0,0.0,1.0); vec3 seen=envSky(rw);
-        if(pool>0.02&&uDet>0.5) seen=mix(seen,mirror(-vViewPosition,reflect(-normalize(vViewPosition),normal)),pool);
+        float mir=max(max(pool,wet*0.16),(1.0-clamp(gq.z,0.0,1.0))*(0.06+uIce*0.55)*mix(1.0,0.6,smoothstep(8.0,40.0,far))); mir*=1.0-0.85*lv*clamp(watK-1.0,0.0,1.0); vec3 seen=envSky(rw);
+        if(pool>0.02) seen=mix(seen,mirror(-vViewPosition,reflect(-normalize(vViewPosition),normal))*0.72,pool);
         totalEmissiveRadiance+=seen*(0.04+0.96*fr+0.1*pool)*mir*uRefK;`
         );
     };

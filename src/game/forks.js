@@ -15,6 +15,7 @@ import { G, p } from './state.js';
 import { profile } from '../player/profile.js';
 import { M4, boxUV, cliff, cone, cyl, merge, part, rock } from '../render/geometry.js';
 import { stdMat } from '../render/shaders.js';
+import { wearRock } from '../render/photos.js';
 import { stage } from '../render/stage.js';
 import { landmarks } from '../world/landmarks.js';
 import { ui } from '../ui/ui.js';
@@ -54,7 +55,10 @@ const LEN = 5.2, // one block of the ridge
 function ridge(b) {
   const q = seeded(b * 97 + 3),
     a = [
-      part(cliff(1.9, 1.75, LEN * 1.12, 900 + b * 9, { sx: 3, sy: 5, sz: 8, taper: 0.42 }), new THREE.Color(STONE[b]).multiplyScalar(0.95)),
+      part(
+        cliff(1.9, 1.75, LEN * 1.12, 900 + b * 9, { sx: 3, sy: 5, sz: 8, taper: 0.42, fine: true }),
+        new THREE.Color(STONE[b]).multiplyScalar(0.95)
+      ),
       part(cliff(1.35, 2.5, LEN * 0.4, 903 + b * 9, { sx: 3, sy: 5, sz: 4, taper: 0.4 }), STONE[b], M4(0.1, 0, LEN * 0.22, 0, 0.2))
     ];
   for (let i = 0; i < 7; i++)
@@ -132,18 +136,20 @@ export const forks = {
   last: '',
   storming: false,
   build() {
-    stoneMat = stdMat('granite', { lift: 1.5 });
+    stoneMat = stdMat('r_granite');
     goldMat = stdMat(null, { rough: 0.7, side: THREE.DoubleSide });
     water = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 1, 1, 24).rotateX(-Math.PI / 2), stdMat(null, { rough: 0.08, metal: 0.35, ao: 0 }));
     water.geometry = part(water.geometry, 0x1c4a58, null, 0.04);
     water.visible = water.frustumCulled = false;
     stage.scene.add(water);
-    this.post = wrap([post()], stdMat('bark', { lift: 1.5 }))();
+    this.post = wrap([post()], stdMat('bark', { lift: 1.5, mask: false }))();
     this.safe = new THREE.Mesh(cloth(0xf2ead6), goldMat);
     this.risk = new THREE.Mesh(cloth(0xb3202c), goldMat);
     this.post.add(this.safe, this.risk);
     this.post.visible = false;
     give(this.gate());
+    /* never seen: it only stays in the scene so that the shader for single stone things is built at the start */
+    wrap([leaf()], stoneMat)().visible = false;
   },
   gate() {
     return take('vaultgate', () => {
@@ -154,6 +160,7 @@ export const forks = {
   },
   /* one mesh per land, made the first time a fork stands there; never more than two are kept drawn */
   ridge(b) {
+    wearRock(stoneMat, b, STONE[b]);
     if (!ridges[b]) {
       const m = new THREE.InstancedMesh(ridge(b), stoneMat, MAX);
       m.castShadow = m.receiveShadow = true;
@@ -360,7 +367,7 @@ export const forks = {
       if (q.kind === 'vault' && p.lane === q.risk) {
         if (hoard.spend()) {
           q.paid = true;
-          audio.play('press', 0, { vol: 1, rate: 0.8 });
+          audio.play('vaultOpen');
           ui.toast('The key turns\n' + hoard.keys + ' left', 'relic');
         } else {
           hoard.locked();
@@ -381,7 +388,7 @@ export const forks = {
         audio.play('splash');
         stage.fx.burst(p.x, 0.3, -0.6, 34, 0xe8f8ff, 6, 0.2, 0.9, -9);
         if (dry) {
-          if (p.shield && !(p.fly > 0) && !powers.on('tide')) powers.absorb();
+          if (p.shield && !(p.fly > 0) && !powers.on('tide') && !powers.on('veil')) powers.absorb();
           G.score += 400;
           ui.toast('Through the torrent', 'relic');
         } else {

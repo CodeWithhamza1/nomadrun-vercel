@@ -120,8 +120,7 @@ export const satchel = {
     this.recent = [];
     powers.combo(c.k);
     G.score += fresh ? 1500 : 400;
-    audio.play('horn', 0, { vol: 0.6, rate: 1.5 });
-    audio.play('relic');
+    audio.play('fuse');
     stage.flash = Math.max(stage.flash, 0.5);
     ui.toast((fresh ? 'New combo: ' : '') + c.name + '\n' + c.tip, 'relic');
   },

@@ -3,6 +3,7 @@ import { $ } from '../core/helpers.js';
 import { audio } from '../audio/audio.js';
 import { profile } from '../player/profile.js';
 import { SAVE } from '../core/save.js';
+import { purchase } from './purchase.js';
 import { reward } from './reward.js';
 import { ui } from './ui.js';
 
@@ -75,6 +76,7 @@ export const back = {
   /* one press of Back */
   step() {
     if (this.open) this.shut();
+    else if (purchase.shut()) return;
     else if (reward.back()) return;
     else if (ui.sheet) ui.closeSheet();
     else if (state === 'playing') go('paused');

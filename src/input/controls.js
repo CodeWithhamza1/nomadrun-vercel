@@ -1,4 +1,5 @@
 import { vault } from '../render/vault.js';
+import { purchase } from '../ui/purchase.js';
 import { reward } from '../ui/reward.js';
 import { audio } from '../audio/audio.js';
 import { SAVE } from '../core/save.js';
@@ -89,6 +90,7 @@ export const input = {
         else act.sprint(true);
       }
       if (k === 'p') {
+        if (purchase.shut()) return;
         if (ui.sheet) ui.closeSheet();
         else if (!go('paused')) state === 'paused' && go('playing');
       }

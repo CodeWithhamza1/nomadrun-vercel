@@ -158,7 +158,7 @@ export const profileUi = {
         ['Near misses', N(s.near)],
         ['Obstacles smashed', N(s.smash)],
         ['Daggers thrown', N(s.khanjar)],
-        ['Power-ups used', N(s.power)],
+        ['Power-ups found', N(s.power)],
         ['Relics found', N(s.relics)],
         ['Level goals', N(s.goals)]
       ]);

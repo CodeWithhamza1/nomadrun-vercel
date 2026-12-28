@@ -10,7 +10,7 @@ import { TRAINING } from '../data/souk.js';
 import { TITLES, WORTH, XP, bonusOf, levelOfXp, titleOf, xpOfLevel } from '../data/rewards.js';
 import { warden } from '../game/jinn.js';
 import { quests } from '../game/quests.js';
-import { G, points } from '../game/state.js';
+import { G, points, state } from '../game/state.js';
 import { HIT } from '../game/track.js';
 import { countryCode } from '../data/countries.js';
 import { cloud } from './cloud.js';
@@ -22,6 +22,7 @@ import { biome } from '../world/look.js';
    identity, totals, badges, the last runs, and an outbox of finished runs the server has not confirmed yet.
    This file only knows the device. player/cloud.js keeps it in step with the server. */
 export const PROFILE_KEY = 'nomads-run.profile.v1';
+const OPEN_KEY = 'nomads-run.open.v1';
 export const STAT0 = () => ({
   runs: 0,
   time: 0,
@@ -111,6 +112,25 @@ export const clean = (t, n) =>
     .trim()
     .slice(0, n);
 export const sum = (o) => Object.values(o).reduce((a, v) => a + v, 0);
+/* one line of the list of runs */
+const entry = (q) =>
+  q && typeof q === 'object' && okId(q.id)
+    ? {
+        id: q.id,
+        at: num(q.at),
+        dist: num(q.dist),
+        score: num(q.score),
+        level: num(q.level, 1),
+        coins: num(q.coins),
+        time: num(q.time),
+        hero: num(q.hero) % HEROES.length,
+        biome: num(q.biome) % NB,
+        difficulty: num(q.difficulty) % 3,
+        jinn: num(q.jinn),
+        continues: num(q.continues),
+        cause: clean(q.cause, 12)
+      }
+    : null;
 export const profile = {
   data: null,
   run: null,
@@ -141,27 +161,9 @@ export const profile = {
     /* finished missions and titles that were celebrated are kept next to the badges */
     for (const id of [...BADGES.map((b) => b[0]), ...MISSIONS.map((m) => m.id), ...TITLES.map((t) => 'r_' + t.at)])
       if (r.badges && num(r.badges[id])) out.badges[id] = num(r.badges[id]);
-    const run = (q) =>
-      q && typeof q === 'object' && okId(q.id)
-        ? {
-            id: q.id,
-            at: num(q.at),
-            dist: num(q.dist),
-            score: num(q.score),
-            level: num(q.level, 1),
-            coins: num(q.coins),
-            time: num(q.time),
-            hero: num(q.hero) % HEROES.length,
-            biome: num(q.biome) % NB,
-            difficulty: num(q.difficulty) % 3,
-            jinn: num(q.jinn),
-            continues: num(q.continues),
-            cause: clean(q.cause, 12)
-          }
-        : null;
     for (const k of ['runs', 'outbox'])
       out[k] = (Array.isArray(r[k]) ? r[k] : [])
-        .map(run)
+        .map(entry)
         .filter(Boolean)
         .slice(0, k === 'runs' ? 30 : 200);
     return out;
@@ -175,7 +177,12 @@ export const profile = {
     }
     this.data = this.shape(raw);
     trove.load();
+    /* a hero he has run with is his, even if an older version forgot to keep him */
+    HEROES.forEach((_, i) => {
+      if (this.data.maps.heroes[i] > 0 && !SAVE.heroes.includes(i)) SAVE.heroes.push(i);
+    });
     if (!raw) this.save();
+    this.reopen();
     this.begin();
   },
   save() {
@@ -190,8 +197,45 @@ export const profile = {
       /* private mode */
     }
   },
+  /* The page can be closed in the middle of a run, and a phone does it without asking. What has not been counted yet is set
+     aside whenever the page is hidden, and counted at the next start if he never came back to it */
+  park() {
+    const R = this.run;
+    if (!R || cloud.stale || (state !== 'playing' && state !== 'paused') || (!R.counted && R.total < 2)) return;
+    try {
+      localStorage.setItem(OPEN_KEY, JSON.stringify({ run: R, e: this.line('quit') }));
+    } catch (e) {
+      /* private mode */
+    }
+  },
+  unpark() {
+    try {
+      localStorage.removeItem(OPEN_KEY);
+    } catch (e) {
+      /* private mode */
+    }
+  },
+  reopen() {
+    let raw = null;
+    try {
+      raw = JSON.parse(localStorage.getItem(OPEN_KEY));
+    } catch (e) {
+      /* unreadable */
+    }
+    this.unpark();
+    const e = raw && raw.run && entry(raw.e);
+    if (!e) return;
+    const R = { counted: !!raw.run.counted, sc: num(raw.run.sc), s: STAT0(), m: {} };
+    for (const k in R.s) R.s[k] = num(raw.run.s && raw.run.s[k]);
+    for (const m in MAPS) {
+      R.m[m] = {};
+      for (const k of MAPS[m]()) R.m[m][k] = num(raw.run.m && raw.run.m[m] && raw.run.m[m][k]);
+    }
+    this.settle(R, e);
+  },
   /* one run: counted as it happens, banked when it ends, corrected if the player continues */
   begin() {
+    this.unpark();
     this.run = {
       id: uid(),
       at: Date.now(),
@@ -213,25 +257,13 @@ export const profile = {
     const q = this.run.m[m];
     q[k] = (q[k] || 0) + n;
   },
-  bank(cause) {
-    const R = this.run,
-      D = this.data;
-    if (!R || (!R.counted && R.total < 2 && cause === 'quit')) return this.begin();
-    const before = this.rank.n;
-    if (!R.counted) {
-      R.counted = true;
-      R.s.runs++;
-      this.tally('heroes', SAVE.hero);
-    }
-    this.tally('ends', cause);
-    for (const k in R.s) D.stats[k] += R.s[k];
-    for (const m in R.m) for (const k in R.m[m]) if (k in D.maps[m]) D.maps[m][k] += R.m[m][k];
-    R.s = STAT0();
-    for (const m in R.m) R.m[m] = {};
-    const e = {
+  /* the run as the list shows it, up to this moment */
+  line(cause) {
+    const R = this.run;
+    return {
       id: R.id,
       at: R.at,
-      dist: Math.floor(G.run),
+      dist: Math.max(0, Math.floor(G.run)),
       score: points(),
       level: G.level,
       coins: G.coins,
@@ -243,6 +275,34 @@ export const profile = {
       continues: G.revives || 0,
       cause
     };
+  },
+  bank(cause) {
+    const R = this.run;
+    if (!R || (!R.counted && R.total < 2 && cause === 'quit')) return this.begin();
+    this.unpark();
+    this.settle(R, this.line(cause));
+    cloud.soon(1200);
+  },
+  /* however a run ends, by a fall, from the pause menu or by closing the game, it counts the same: totals, bests, badges */
+  settle(R, e) {
+    const D = this.data,
+      before = this.rank.n,
+      tally = (m, k) => (R.m[m][k] = (R.m[m][k] || 0) + 1);
+    if (!R.counted) {
+      R.counted = true;
+      R.s.runs++;
+      tally('heroes', e.hero);
+    }
+    tally('ends', e.cause);
+    R.s.score += Math.max(0, e.score - (R.sc || 0));
+    R.sc = Math.max(R.sc || 0, e.score);
+    SAVE.best = Math.max(SAVE.best, e.score);
+    SAVE.bestDist = Math.max(SAVE.bestDist, e.dist);
+    SAVE.bestLevel = Math.max(SAVE.bestLevel, e.level);
+    for (const k in R.s) D.stats[k] += R.s[k];
+    for (const m in R.m) for (const k in R.m[m]) if (k in D.maps[m]) D.maps[m][k] += R.m[m][k];
+    R.s = STAT0();
+    for (const m in R.m) R.m[m] = {};
     for (const k of ['runs', 'outbox']) {
       D[k] = [e, ...D[k].filter((q) => q.id !== e.id)].slice(0, k === 'runs' ? 30 : 200);
     }
@@ -250,7 +310,6 @@ export const profile = {
     trove.rise(before, this.rank.n);
     this.save();
     persist();
-    cloud.soon(1200);
   },
   award() {
     for (const [id, name, , pay, f] of BADGES)
@@ -327,10 +386,7 @@ export const profile = {
       for (const k of ['best', 'bestDist', 'bestLevel', 'coins', 'shards', 'unlocked', 'skin', 'heroes', 'hero', 'outfits', 'outfit'])
         SAVE[k] = c[k];
       persist();
-      if (stage.nomad) {
-        stage.nomad.dress(SAVE.skin);
-        stage.nomad.become(SAVE.hero, SAVE.outfit);
-      }
+      if (stage.nomad) stage.nomad.wearing(SAVE);
     }
     this.data = next;
     trove.data.seen = this.worth;

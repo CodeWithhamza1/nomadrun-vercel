@@ -6,6 +6,7 @@ import { G, state } from '../game/state.js';
 import { M4, cyl, lathe, merge, part } from '../render/geometry.js';
 import { U, stage } from '../render/stage.js';
 import { _e, _m, _q, _s, _v } from './scenery.js';
+import { BEND_GLSL, bend } from './path.js';
 import { zone } from './terrain.js';
 
 export let flock, jellies;
@@ -13,15 +14,17 @@ let covey,
   bird = { s: -1e9, t: -1, next: 120 };
 /* wildlife: a flapping flock over open country, drifting lantern jellies in the forest */
 export function buildLife() {
-  const mk = (geo, n, frag, vert) => {
+  /* near: among the trees or up from the roadside, so it has to follow the winding trail like they do */
+  const mk = (geo, n, frag, vert, near) => {
     const m = new THREE.InstancedMesh(
       geo,
       new THREE.ShaderMaterial({
         transparent: true,
         depthWrite: false,
         side: THREE.DoubleSide,
-        uniforms: { uTime: U.uTime, uC: { value: new THREE.Color() }, uHazeC: U.uHazeC, uFogD: U.uFogD, uA: { value: 0 } },
-        vertexShader: `uniform float uTime; varying float vD; varying vec3 vP; varying vec3 vN; void main(){ vP=position; vN=normalize(normalMatrix*mat3(instanceMatrix)*normal); vec3 q=position; float ph=instanceMatrix[3].x*1.7+instanceMatrix[3].z; ${vert} vec4 mv=modelViewMatrix*instanceMatrix*vec4(q,1.0); vD=-mv.z; gl_Position=projectionMatrix*mv; }`,
+        forceSinglePass: true,
+        uniforms: { ...bend, uTime: U.uTime, uC: { value: new THREE.Color() }, uHazeC: U.uHazeC, uFogD: U.uFogD, uA: { value: 0 } },
+        vertexShader: `${BEND_GLSL} uniform float uTime; varying float vD; varying vec3 vP; varying vec3 vN; void main(){ vP=position; vN=normalize(normalMatrix*mat3(instanceMatrix)*normal); vec3 q=position; float ph=instanceMatrix[3].x*1.7+instanceMatrix[3].z; ${vert} vec4 mv=modelViewMatrix*instanceMatrix*vec4(q,1.0); vD=-mv.z; gl_Position=projectionMatrix*${near ? 'bendView(mv)' : 'mv'}; }`,
         fragmentShader: `uniform vec3 uC,uHazeC; uniform float uFogD,uA,uTime; varying float vD; varying vec3 vP,vN; void main(){ float f=1.0-exp(-uFogD*uFogD*vD*vD*0.45); ${frag}
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -47,7 +50,7 @@ export function buildLife() {
     y: rand(-1, 1),
     z: Math.ceil(i / 2) * 2.4 + rand(-0.6, 0.6)
   }));
-  covey = mk(g.clone(), 12, 'gl_FragColor=vec4(mix(uC,uHazeC,f),uA);', 'q.y+=abs(q.x)*sin(uTime*(17.0+fract(ph)*5.0)+ph)*0.8;');
+  covey = mk(g.clone(), 12, 'gl_FragColor=vec4(mix(uC,uHazeC,f),uA);', 'q.y+=abs(q.x)*sin(uTime*(17.0+fract(ph)*5.0)+ph)*0.8;', true);
   covey.visible = false;
   const dome = part(
       lathe(
@@ -72,14 +75,15 @@ export function buildLife() {
     merge([dome, ...arms]),
     9,
     'float e=pow(clamp(1.0-abs(vN.z),0.0,1.0),1.6); gl_FragColor=vec4(uC*(0.35+e*1.7),(0.25+e*0.7)*uA*(1.0-f)*(vP.y<-0.1?0.55:1.0));',
-    'float pu=sin(uTime*1.7+ph); if(q.y<0.0){ q.x+=sin(uTime*1.3+q.y*2.2+ph)*0.16*-q.y; q.z+=cos(uTime*1.1+q.y*1.9+ph)*0.13*-q.y; } else q.xz*=1.0+pu*0.09;'
+    'float pu=sin(uTime*1.7+ph); if(q.y<0.0){ q.x+=sin(uTime*1.3+q.y*2.2+ph)*0.16*-q.y; q.z+=cos(uTime*1.1+q.y*1.9+ph)*0.13*-q.y; } else q.xz*=1.0+pu*0.09;',
+    true
   );
   jellies.material.blending = THREE.AdditiveBlending;
   jellies.userData.p = Array.from({ length: 9 }, () => ({
-    x: rand(5.5, 17) * (Math.random() < 0.5 ? -1 : 1),
-    y: rand(4.5, 11),
+    x: rand(6, 17) * (Math.random() < 0.5 ? -1 : 1),
+    y: rand(6, 13),
     s: rand(0, 170),
-    k: rand(0.8, 1.9)
+    k: rand(1.5, 3.4)
   }));
 }
 /* partridges in the grass: nobody sees them until he is almost upon them */

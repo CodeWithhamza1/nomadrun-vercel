@@ -98,9 +98,9 @@ export function natureLayers(b) {
       /* old cedars: no branch below thirteen metres, a trunk no one could reach round, crowns that meet over the trail */
       deodar: tree(conifer(1, 44, 9.6, { base: 0.3, tiers: 12, thick: 1.12 }), 45, 24),
       pine: tree(conifer(2, 27, 5.2, { base: 0.38, lift: 0.2, light: 0x557f3e, dark: 0x1c3a1c, tiers: 9, thick: 1.15 }), 27.6, 13.4),
-      chinar: tree(broadleaf(3, 27, 10.4, { thick: 1.5, n: 46, fork: 0.5, mix: [0x86a83e, 0x9bb04a, 0xc79a3a] }), 30, 27),
-      lone: tree(broadleaf(4, 16, 9.8, { fork: 0.46, thick: 1.5, n: 44, leaf: 0.72, dark: 0x3c4a1e, light: 0x93a04a }), 18, 25),
-      birch: tree(broadleaf(5, 17, 4, { fork: 0.34, thick: 0.6, n: 28, bark: 0xe4e0d6, dark: 0x7a6a1e, light: 0xe0b83a }), 19.5, 11),
+      chinar: tree(broadleaf(3, 27, 10.4, { thick: 1.5, n: 46, fork: 0.5, mix: [0x86a83e, 0x9bb04a, 0xc79a3a] }), 31, 34),
+      lone: tree(broadleaf(4, 16, 9.8, { fork: 0.46, thick: 1.5, n: 44, leaf: 0.72, dark: 0x3c4a1e, light: 0x93a04a }), 18.6, 30),
+      birch: tree(broadleaf(5, 17, 4, { fork: 0.34, thick: 0.6, n: 28, bark: 0xe4e0d6, dark: 0x7a6a1e, light: 0xe0b83a }), 20, 13.4),
       juniper: tree(conifer(6, 8, 2.5, { base: 0.05, tiers: 8, light: 0x5d7a55, dark: 0x22382a }), 8.3, 6.6),
       snowpine: tree(conifer(7, 34, 7.6, { snow: 0.85, light: 0x4a6f58, dark: 0x17342c, base: 0.2, tiers: 12, thick: 1.1 }), 34.8, 19)
     };
@@ -129,7 +129,7 @@ export function natureLayers(b) {
       },
       { geo: bush(8, 1.5, { n: 9 }), flora: true, step: 2, x: [6.2, 20], k: [0.7, 1.8], reach: 80, sway: '0.05' },
       {
-        geo: clump(9, 1, 0.62, 'fern', 0x2c4a1e, [0x6fa044, 0x8ab854, 0x5c8c3a], { n: 9, spread: 0.3 }),
+        geo: clump(9, 1, 0.62, 'fern', 0x1c3014, [0x5a8038, 0x6f9444, 0x4a6e30], { n: 9, spread: 0.3 }),
         flora: true,
         step: 0.42,
         x: [4.9, 18],
@@ -139,7 +139,7 @@ export function natureLayers(b) {
         sway: '0.16'
       },
       {
-        geo: clump(10, 0.52, 0.85, 'grass', 0x3c5424, [0x84a850, 0x9cba60, 0x729846], { n: 4, spread: 1.1 }),
+        geo: clump(10, 0.52, 0.85, 'grass', 0x28381a, [0x6a8440, 0x7c944c, 0x5a7636], { n: 4, spread: 1.1 }),
         flora: true,
         step: 0.16,
         x: [4.4, 16],
@@ -149,7 +149,7 @@ export function natureLayers(b) {
         sway: '0.35'
       },
       {
-        geo: clump(15, 0.34, 0.6, 'grass', 0x46602a, [0x8ab054, 0x9cba60], { n: 3, spread: 0.9 }),
+        geo: clump(15, 0.34, 0.6, 'grass', 0x303f1e, [0x6c843e, 0x7c924a], { n: 3, spread: 0.9 }),
         flora: true,
         step: 0.34,
         x: [3.35, 4.9],
@@ -160,7 +160,8 @@ export function natureLayers(b) {
       { geo: boulders(12, s), tex: 'granite', top: 0x55702f, step: 7, x: [7, 26], k: [0.8, 3.4], reach: 150, cast: true, low: 0.35 },
       {
         geo: merge(fallenLog(13, 15, 0.95, 0x6b5240, 0x5f7d34)),
-        tex: 'bark',
+        tex: 'b_cedar',
+        base: 0x6b5240,
         step: 24,
         x: [14, 26],
         k: [0.7, 1.2],
@@ -168,14 +169,14 @@ export function natureLayers(b) {
         cast: true,
         low: -0.4
       },
-      { geo: pebbles(14, 0x8a8478), tex: 'granite', step: 2.2, x: [3.9, 9], pw: 1.5, k: [0.7, 1.7], reach: 56 }
+      { geo: pebbles(14, 0x8a8478), tex: 'r_moss', base: 0x9a948a, step: 2.2, x: [3.9, 9], pw: 1.5, k: [0.7, 1.7], reach: 56 }
     ];
   if (b === STEPPE)
     return [
       T(kit.lone, { step: 17, r: 5, tall: 16, x: [10, 84], pw: 1.2, k: [0.75, 1.35], reach: 235 }),
       T(kit.birch, { step: 9, r: 3, tall: 20, x: [9, 62], pw: 1.2, k: [0.7, 1.25], reach: 210 }),
       {
-        geo: clump(20, 0.95, 1.15, 'grass', 0x808238, [0xe6d67c, 0xc4c860, 0xf0dc90, 0xa8b850, 0xd8cc70], { n: 5, spread: 1.7 }),
+        geo: clump(20, 0.95, 1.15, 'reed', 0x6a5c2c, [0xc8ae66, 0xa89c50, 0xd8c07c, 0x8f9446, 0xb8a458], { n: 5, spread: 1.7 }),
         flora: true,
         step: 0.05,
         x: [4.7, 30],
@@ -185,7 +186,7 @@ export function natureLayers(b) {
         sway: '0.34'
       },
       {
-        geo: clump(21, 0.42, 0.6, 'grass', 0x6a6a2e, [0xc8c068, 0xa8b45c]),
+        geo: clump(21, 0.42, 0.6, 'grass', 0x59522a, [0xa89a54, 0x8c924c]),
         flora: true,
         step: 0.3,
         x: [3.6, 6.4],
@@ -213,7 +214,7 @@ export function natureLayers(b) {
         sway: '0.06'
       },
       {
-        geo: clump(26, 0.34, 0.6, 'grass', 0x848a40, [0xccc870, 0xb4c05c], { n: 3, spread: 0.9 }),
+        geo: clump(26, 0.34, 0.6, 'grass', 0x5f5a2e, [0xa8a058, 0x92984c], { n: 3, spread: 0.9 }),
         flora: true,
         step: 0.34,
         x: [3.35, 4.9],
@@ -271,7 +272,7 @@ export function natureLayers(b) {
         reach: 40,
         sway: '0.3'
       },
-      { geo: cairn(), tex: 'slate', step: 61, x: [6.4, 7.6], k: [0.9, 1.2], reach: 150, cast: true, low: 0.1 },
+      { geo: cairn(), tex: 'r_cliff', base: 0xa89f96, step: 61, x: [6.4, 7.6], k: [0.9, 1.2], reach: 150, cast: true, low: 0.1 },
       { geo: pebbles(35, 0x9a948c), tex: 'granite', step: 1.1, x: [3.9, 11], pw: 1.4, k: [0.8, 2.1], reach: 60 }
     ];
   return [
@@ -326,7 +327,7 @@ export function natureLayers(b) {
       reach: 46,
       sway: '0.3'
     },
-    { geo: pebbles(45, 0xdfe8f0), tex: 'snow', step: 2.4, x: [3.9, 9], pw: 1.5, k: [0.8, 2], reach: 56 }
+    { geo: pebbles(45, 0xdfe8f0), tex: 'v_snow', base: 0xe8eef4, step: 2.4, x: [3.9, 9], pw: 1.5, k: [0.8, 2], reach: 56 }
   ];
 }
 function cairn() {
@@ -357,8 +358,8 @@ function cairn() {
 export const layerMat = (b, l, far) =>
   l.flora
     ? floraMat({ sway: l.sway, stiff: l.stiff, far })
-    : stdMat(l.tex, {
-        lift: l.tex === 'granite' ? 3.1 : l.tex === 'snow' ? 1.05 : 1.35,
+    : stdMat(l.tex === 'granite' ? { [FOREST]: 'r_moss', [STEPPE]: 'r_granite', [PASS]: 'r_cliff', [SNOWS]: 'r_granite' }[b] : l.tex, {
+        base: l.base || (l.tex === 'granite' ? STONE[b] : 0xffffff),
         far,
         top: l.top || 0,
         ao: l.reach > 100 ? undefined : 0

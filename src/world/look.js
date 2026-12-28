@@ -44,11 +44,13 @@ export function readLook(b) {
   o.stars = s.p[1];
   o.aurora = s.p[2];
   o.clouds = s.p[0];
+  o.air = new THREE.Vector4(0, 0, 0, 0).setComponent(s.air || 0, 1);
   return o;
 }
 export function mixLook(a, b, t) {
   for (const c of COLS) (look[c] || (look[c] = new THREE.Color())).lerpColors(a[c], b[c], t);
   for (const n of [...NUMS, 'stars', 'aurora', 'clouds']) look[n] = lerp(a[n], b[n], t);
+  (look.air || (look.air = new THREE.Vector4())).lerpVectors(a.air, b.air, t);
   (look.dir || (look.dir = new THREE.Vector3())).lerpVectors(a.dir, b.dir, t).normalize();
 }
 export const LOOKS = BIOMES.map((_, b) => readLook(b));

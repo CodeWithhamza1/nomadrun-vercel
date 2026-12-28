@@ -83,6 +83,7 @@ export function cardMesh(n, kind) {
       transparent: true,
       depthWrite: false,
       side: THREE.DoubleSide,
+      forceSinglePass: true,
       blending: THREE.AdditiveBlending,
       uniforms: {
         uTime: U.uTime,
@@ -141,6 +142,7 @@ export function buildStorm() {
       transparent: true,
       depthWrite: false,
       side: THREE.DoubleSide,
+      forceSinglePass: true,
       uniforms: { uNoise: U.uNoise, uTime: U.uTime, uC: { value: new THREE.Color() }, uFlash: { value: 0 } },
       vertexShader: 'varying vec2 vU; void main(){ vU=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
       fragmentShader: `uniform sampler2D uNoise; uniform float uTime,uFlash; uniform vec3 uC; varying vec2 vU;

@@ -4,13 +4,14 @@ import { clamp, lerp, rand, seeded } from '../core/helpers.js';
 import { perf } from '../render/performance.js';
 import { SAVE } from '../core/save.js';
 import { BIOMES, NB, SEA, natural } from '../data/biomes.js';
-import { G, state } from '../game/state.js';
+import { G, ahead, state } from '../game/state.js';
 import { M4, merge, part, rock } from '../render/geometry.js';
-import { floraDepth, shots } from '../render/flora.js';
+import { floraDepth, floraMat, shots, verge } from '../render/flora.js';
 import { layerMat, natureArch, natureLayers } from './nature.js';
 import { look } from './look.js';
 import { river } from './rivers.js';
 import { depthMat, stdMat } from '../render/shaders.js';
+import { photos } from '../render/photos.js';
 import { stage } from '../render/stage.js';
 import { weld } from '../render/weld.js';
 import { archGeometry, coverGeometry, mushroom, sceneryGeometries } from './models.js';
@@ -66,7 +67,10 @@ export function pool(b, v, geo, mat, step, cast, spec) {
   };
   if (cast) {
     m.castShadow = true;
-    m.customDepthMaterial = spec && spec.flora ? floraDepth({ far: spec.far0 }) : depthMat({ far: spec ? spec.far0 : FAR[v] });
+    m.customDepthMaterial =
+      (spec && spec.flora) || mat.userData.flora
+        ? floraDepth({ far: spec ? spec.far0 : FAR[v] })
+        : depthMat({ far: spec ? spec.far0 : FAR[v] });
     m.onBeforeShadow = () => {
       m.count = m.userData.near;
     };
@@ -85,21 +89,23 @@ export function pool(b, v, geo, mat, step, cast, spec) {
   stage.scene.add(m);
   scenery.push(m);
 }
+/* lands whose verge is plants rather than crystals or coral */
+const GREEN = [0, 1, 3, 4, 6];
 export function buildScenery() {
   const F = (v) => ({ far: FAR[v] });
   PROP_MATS = [
-    (b) => stdMat('strata', Object.assign({ top: 0xf0d9b4 }, b)),
-    (b) => stdMat('bark', Object.assign({ glow: 0x2ff0c0, glowK: 1.1, vglow: 1 }, b)),
-    (b) => stdMat('ice', Object.assign({ ice: 1, rough: 0.5, top: 0xf4faff }, b)),
-    (b) => stdMat('basalt', Object.assign({ top: 0x5b4a48, glowK: 1.4, glow: 0xff5a12 }, b)),
-    (b) => stdMat('strata', Object.assign({ tint: 0xe8efd0, top: 0x7d9a4c }, b)),
-    (b) => stdMat('ice', Object.assign({ ice: 1, rough: 0.4, tint: 0xc58aff }, b)),
-    (b) => stdMat('slate', Object.assign({ tint: 0xffffff, top: 0x707c88, glow: 0x4aa8ff, glowK: 1.1 }, b)),
-    (b) => stdMat(null, Object.assign({ rough: 0.85, glowK: 0.9 }, b)),
-    (b) => stdMat('bark', b),
-    (b) => stdMat('bark', b),
-    (b) => stdMat('granite', Object.assign({ lift: 2 }, b)),
-    (b) => stdMat('granite', Object.assign({ lift: 2, top: 0xf4f8fc }, b))
+    (b) => stdMat('r_sand', Object.assign({ base: 0xdcaa80 }, b)),
+    (b) => stdMat('b_cedar', Object.assign({ base: 0x9a80a8, glow: 0x2ff0c0, glowK: 1.1, vglow: 1 }, b)),
+    (b) => stdMat('r_ice', Object.assign({ ice: 1, tint: 0x86acd8, top: 0xe4ecf4 }, b)),
+    (b) => stdMat('r_basalt', Object.assign({ base: 0xb8a8a4, glowK: 1.4, glow: 0xff5a12 }, b)),
+    (b) => stdMat('r_ruin', Object.assign({ base: 0xd2c8a4, top: 0x4d5a2c }, b)),
+    (b) => stdMat('r_ice', Object.assign({ ice: 1, tint: 0x6f78e0 }, b)),
+    (b) => stdMat('r_basalt', Object.assign({ base: 0x78828c, glow: 0x4aa8ff, glowK: 0.8 }, b)),
+    (b) => stdMat('r_sand', Object.assign({ base: 0xd8bc92, glowK: 0.9 }, b)),
+    (b) => stdMat('b_cedar', Object.assign({ base: 0x7a5c44 }, b)),
+    (b) => stdMat('b_pine', Object.assign({ base: 0x9a7c58 }, b)),
+    (b) => stdMat('r_cliff', Object.assign({ base: 0xbab4ac }, b)),
+    (b) => stdMat('r_granite', Object.assign({ base: 0xb8c4d0, top: 0xf4f8fc }, b))
   ];
   for (let b = 0; b < NB; b++) {
     if (natural(b)) {
@@ -111,7 +117,37 @@ export function buildScenery() {
       continue;
     }
     pool(b, 8, archGeometry(b), PROP_MATS[b](Object.assign({ side: THREE.DoubleSide, ao: 0 }, F(8))), 230, true);
-    sceneryGeometries(b).forEach((geo, v) => pool(b, v, geo, PROP_MATS[b](F(v)), v === 0 ? 9 : 6.5, v < 2));
+    sceneryGeometries(b).forEach((geo, v) => {
+      /* the palms of the oasis are plants, everything else here is stone, ice or fungus */
+      const leafy = b === 4 && v === 0;
+      const mat = leafy
+        ? floraMat({ far: FAR[v], stiff: true, sway: '0.05' })
+        : v === 1 && b === 2
+          ? stdMat('r_cliff', { base: 0xe6c6a0, top: 0xeef4fa, ...F(v) })
+          : v === 1 && b === 5
+            ? stdMat('r_cliff', { base: 0xdcee8f, top: 0xcfc4e0, ...F(v) })
+            : v === 2 && b === 1
+              ? stdMat(null, { rough: 0.6, glowK: 0.8, ao: 0, ...F(v) })
+              : PROP_MATS[b](F(v));
+      pool(
+        b,
+        v,
+        geo,
+        mat,
+        v === 0
+          ? 9
+          : v === 1 && (b === 2 || b === 5)
+            ? 4
+            : v === 2 && b === 1
+              ? 2.2
+              : v === 1 && b === 0
+                ? 14
+                : v === 1 && b === 4
+                  ? 4.4
+                  : 6.5,
+        v < 2
+      );
+    });
     const q = seeded(b * 71 + 3),
       col = [0xc98d62, 0x6d6080, 0x9fc6e4, 0x4e4240, 0xc9bf9a, 0xb48af0, 0x9aa6b2, 0xf0dcb8][b],
       a = [];
@@ -129,26 +165,31 @@ export function buildScenery() {
         )
       );
     }
-    pool(b, 6, merge(a), PROP_MATS[b](Object.assign({ ao: 0 }, F(6))), 1.6);
+    /* loose stones are stone, also where the great shapes are ice */
+    const rubble = (o) =>
+      b === 2 ? stdMat('r_cliff', { base: 0xe6c6a0, ...o }) : b === 5 ? stdMat('r_cliff', { base: 0xe0e694, ...o }) : PROP_MATS[b](o);
+    pool(b, 6, merge(a), rubble({ ao: 0, ...F(6) }), 1.6);
     pool(
       b,
       7,
-      coverGeometry(b),
-      stdMat(
-        null,
-        Object.assign(
-          {
-            rough: 0.9,
-            ao: 0,
-            side: THREE.DoubleSide,
-            sway:
-              'transformed.xz+=vec2(sin(uTime*2.1+instanceMatrix[3].z*0.7+instanceMatrix[3].x),cos(uTime*1.6+instanceMatrix[3].z))*position.y*position.y*' +
-              (b === 2 ? '0.0' : '0.22') +
-              ';'
-          },
-          F(7)
-        )
-      ),
+      GREEN.includes(b) ? verge(b) : coverGeometry(b),
+      GREEN.includes(b)
+        ? floraMat({ far: FAR[7], sway: '0.3' })
+        : stdMat(
+            null,
+            Object.assign(
+              {
+                rough: 0.9,
+                ao: 0,
+                side: THREE.DoubleSide,
+                sway:
+                  'transformed.xz+=vec2(sin(uTime*2.1+instanceMatrix[3].z*0.7+instanceMatrix[3].x),cos(uTime*1.6+instanceMatrix[3].z))*position.y*position.y*' +
+                  (b === 2 ? '0.0' : '0.22') +
+                  ';'
+              },
+              F(7)
+            )
+          ),
       1.25
     );
     /* kerb stones that frame the path */
@@ -166,7 +207,15 @@ export function buildScenery() {
             1,
             true
           );
-    pool(b, 9, geo, PROP_MATS[b](F(9)), 1.6);
+    pool(
+      b,
+      9,
+      geo,
+      b === 2 || b === 5
+        ? stdMat('r_cliff', { base: b === 2 ? 0xe6c6a0 : 0xdcee8f, top: b === 2 ? 0xdfe8f2 : 0, ...F(9) })
+        : PROP_MATS[b](F(9)),
+      1.6
+    );
   }
 }
 export const _m = new THREE.Matrix4(),
@@ -226,10 +275,10 @@ export function placeProp(m, i, s) {
     k = rand(0.8, 1.35) * HUGE[d.b];
     x = side * (lava ? rand(7.4, 10) + HUGE[d.b] : rand(8, 13) + HUGE[d.b] * rand(1.6, 9));
   } else {
-    x = side * (lava ? rand(6, 7) : rand(6.6, 17));
+    x = side * (lava ? rand(6, 7) : d.b === 1 && d.v === 2 ? 5 + 7 * Math.random() ** 2 : rand(6.6, 17));
     k = rand(0.7, 1.7);
   }
-  let low = d.v > 5 ? 0 : 0.25,
+  let low = d.v > 5 ? 0 : d.v === 1 && (d.b === 2 || d.b === 5) ? 1.25 * k : 0.25,
     turn = rand(6.28);
   if (d.b === SEA && d.v < 3) {
     /* stacks stand well out, moorings line the edge, coral keeps to the shallows */
@@ -284,12 +333,24 @@ export function reseed(dist, keep) {
 const awake = new Set();
 function lands(dist) {
   awake.clear();
-  const ahead = 330 + G.speed * 5;
-  for (let s = dist - 60; s < dist + ahead + 60; s += 60) {
-    const z = zoneAt(Math.min(s, dist + ahead));
+  const reach = 330 + G.speed * 5;
+  for (let s = dist - 60; s < dist + reach + 60; s += 60) {
+    const z = zoneAt(Math.min(s, dist + reach));
     awake.add(z[0]);
     awake.add(z[1]);
   }
+  /* once he is down, the first land of the next journey can start loading */
+  const next = state === 'gameover' && ahead ? [...awake, ahead[0]] : [...awake],
+    key = next.join();
+  if (key !== wanted) {
+    wanted = key;
+    photos.want(next);
+  }
+}
+let wanted = '';
+/* one matrix from place i to place j. A view of the list for each plant would be hundreds of small objects in every picture */
+function move(from, i, to, j) {
+  for (let a = i * 16, b = j * 16, end = a + 16; a < end;) to[b++] = from[a++];
 }
 export function updateScenery(dist) {
   const back = state === 'menu' || stage.camT < 0.98 ? 42 : 11,
@@ -343,11 +404,11 @@ export function updateScenery(dist) {
         if (!ring && (z > edge || z < -behind || state !== 'playing')) d.on[i] = +(i < lim);
         if (!d.on[i] || !d.live[i] || z < -behind || z > d.reach + step || z < cast === !!ring) continue;
         if (z > swap) {
-          L.instanceMatrix.array.set(d.M.subarray(i * 16, i * 16 + 16), e * 16);
+          move(d.M, i, L.instanceMatrix.array, e);
           e++;
           continue;
         }
-        A.set(d.M.subarray(i * 16, i * 16 + 16), c * 16);
+        move(d.M, i, A, c);
         c++;
       }
       if (!ring) d.near = c;

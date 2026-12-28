@@ -9,7 +9,7 @@ import { powers } from './powerups.js';
 import { G, p, state } from './state.js';
 import { track } from './track.js';
 import { profile } from '../player/profile.js';
-import { M4, cyl, merge, part } from '../render/geometry.js';
+import { M4, cone, cyl, merge, part } from '../render/geometry.js';
 import { stdMat } from '../render/shaders.js';
 import { stage } from '../render/stage.js';
 import { _v } from '../world/scenery.js';
@@ -65,17 +65,25 @@ export const blade = {
         part(new THREE.SphereGeometry(0.05, 10, 8), 0xffc64a, M4(-0.29, 0, 0), 0.5),
         part(new THREE.BoxGeometry(0.04, 0.2, 0.06), 0xffc64a, M4(-0.02, 0, 0), 0.5)
       ]),
+      /* Alee's arrow, pointing down the road */
+      shaft = merge([
+        part(cyl(0.014, 0.014, 0.95, 6), 0x8a5a30, M4(0, 0, 0, Math.PI / 2)),
+        part(cone(0.045, 0.16, 6), 0xf2f6ff, M4(0, 0, -0.55, -Math.PI / 2), 0.5),
+        ...[0, 1, 2].map((i) => part(new THREE.BoxGeometry(0.1, 0.004, 0.2), 0xe8c25a, M4(0, 0, 0.38, 0, 0, (i * Math.PI) / 3), 0.4))
+      ]),
       m = stdMat(null, { rough: 0.2, metal: 0.6, glowK: 1, ao: 0, side: THREE.DoubleSide });
     for (let i = 0; i < 4; i++) {
       const o = new THREE.Group(),
         k = new THREE.Mesh(geo, m),
         h = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.7), OBMAT.soft(0xffd98a, 0.55, true));
-      k.frustumCulled = h.frustumCulled = false;
+      const a = new THREE.Mesh(shaft, m);
+      k.frustumCulled = h.frustumCulled = a.frustumCulled = false;
       k.scale.setScalar(1.5);
-      o.add(k, h);
+      a.scale.setScalar(1.35);
+      o.add(k, a, h);
       o.visible = false;
       stage.scene.add(o);
-      this.list.push({ o, k, on: false, p: new THREE.Vector3() });
+      this.list.push({ o, k, a, on: false, p: new THREE.Vector3() });
     }
   },
   reset() {
@@ -90,6 +98,7 @@ export const blade = {
   },
   target() {
     if (this.fighting()) return { jinn: true };
+    const reach = hero().bow ? 66 : 34;
     let best = null;
     for (const o of track.obs) {
       const d = o.s - G.dist;
@@ -97,7 +106,7 @@ export const blade = {
         o.passed ||
         o.gone ||
         d < 3 ||
-        d > 34 ||
+        d > reach ||
         o.hw > 2 ||
         !['low', 'over', 'block', 'slider', 'tumble', 'shard'].includes(o.type) ||
         Math.abs(o.x - p.x) > 1.1
@@ -115,12 +124,15 @@ export const blade = {
     const T = this.target();
     this.max = this.cool = (T && T.ob ? 5 : 0.85) * (hero().haste || 1) * (powers.still > 0 ? 0.12 : powers.on('fire') ? 0.4 : 1);
     b.on = true;
-    b.t = 0;
+    b.t = b.told = 0;
     b.T = T;
     b.p.set(p.x + 0.3, p.y + 1.35, -0.3);
+    b.more = hero().bow ? 1 : 0;
+    b.a.visible = !!b.more;
+    b.k.visible = !b.more;
     b.o.visible = true;
     this.swing = 1;
-    audio.play('toss', 0, { pan: 0.15 });
+    audio.play(b.more ? 'arrow' : 'toss', 0, { pan: 0.15 });
     buzz(12);
     /* a jinn that is not busy casting may slip aside, more often on Hard */
     if (T && T.jinn) b.miss = warden.st === 'stalk' && !(warden.cast > 0) && Math.random() < [0, 0, 0.1, 0.26][SAVE.jinn];
@@ -163,6 +175,7 @@ export const blade = {
       b.p.z += dz * st;
       b.o.position.copy(b.p);
       b.k.rotation.set(Math.PI / 2, 0, b.t * -34);
+      b.a.rotation.set(Math.atan2(dy, Math.hypot(dx, dz)), Math.atan2(-dx, -dz), 0, 'YXZ');
       if (Math.random() < dt * 90)
         stage.fx.add(
           b.p.x,
@@ -186,6 +199,15 @@ export const blade = {
           shatter(b.T.ob);
           G.score += 30 * G.combo;
           stage.shake = Math.max(stage.shake, 0.3);
+          /* an arrow goes on to the next thing in the lane */
+          if (b.more && b.more--) {
+            const next = this.target();
+            if (next && next.ob) {
+              b.T = next;
+              b.t = 0;
+              continue;
+            }
+          }
         } else if (!(b.t > 0.5)) continue;
         b.on = false;
         b.told = 0;

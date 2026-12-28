@@ -10,7 +10,7 @@ export const BIOME_FADE = 9;
 // seconds for one biome's music to melt into the next
 export const DASH_TIME = 1.8,
   DASH_COOLDOWN = 12;
-export const RELIC_COST = 3;
+export const RELIC_COST = 15;
 export const SAVE_KEY = 'nomads-run.v1';
 /* How biomes meet: the border is a place on the road, not a moment in time. Ground, terrain and scenery interleave
    over BAND metres either side of it; sky, light, fog, weather and music drift across a longer stretch. */

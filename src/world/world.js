@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { REDUCED } from '../core/device.js';
-import { clamp, damp, lerp, rand } from '../core/helpers.js';
+import { clamp, damp, lerp, rand, smooth } from '../core/helpers.js';
 import { SAVE } from '../core/save.js';
 import { perf } from '../render/performance.js';
 import { U, stage } from '../render/stage.js';
@@ -66,6 +66,8 @@ export function updateWorld(dt, dist, dz, fogMul, stormK) {
   s.uSun.value.copy(U.uSunC.value);
   s.uDir.value.copy(look.dir);
   s.uCloud.value.copy(look.cloud);
+  s.uK.value.copy(look.air);
+  s.uMoon.value = smooth(clamp((look.stars - 0.35) * 4, 0, 1));
   s.uP.value.set(
     look.clouds,
     look.stars,

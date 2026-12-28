@@ -3,96 +3,260 @@ import { lerp, rand, seeded } from '../core/helpers.js';
 import { SEA, natural } from '../data/biomes.js';
 import { natureObstacle, naturePillar } from './nature.js';
 import { seaArch, seaCover, seaObstacle, seaPillar, seaScenery } from './sea.js';
-import { M4, boxUV, cone, cyl, lathe, merge, part, rock } from '../render/geometry.js';
+import { palmTree } from '../render/flora.js';
+import { M4, boxUV, cliff, cone, cyl, lathe, merge, part, rock, vn3 } from '../render/geometry.js';
 
+/* a shape of rings: ring(t, a) gives [x, y, z] for t along it and a round it; light(t, a) how bright it is there.
+   rows and seg are how finely it is cut, u and v how often the picture repeats */
+export function spun(rows, seg, ring, u = 3, v = 2, light = null) {
+  const pos = [],
+    uv = [],
+    idx = [],
+    sh = [];
+  for (let r = 0; r <= rows; r++)
+    for (let i = 0; i <= seg; i++) {
+      const a = (i / seg) * 6.28318530718;
+      pos.push(...ring(r / rows, i === seg ? 0 : a));
+      uv.push((i / seg) * u, (r / rows) * v);
+      sh.push(light ? light(r / rows, i === seg ? 0 : a) : 1);
+    }
+  for (let r = 0; r < rows; r++)
+    for (let i = 0; i < seg; i++) {
+      const p = r * (seg + 1) + i,
+        q = p + seg + 1;
+      idx.push(p, p + 1, q, q, p + 1, q + 1);
+    }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  /* close the seam in the shading */
+  const n = g.attributes.normal;
+  for (let r = 0; r <= rows; r++) {
+    const p = r * (seg + 1),
+      q = p + seg,
+      x = n.getX(p) + n.getX(q),
+      y = n.getY(p) + n.getY(q),
+      z = n.getZ(p) + n.getZ(q),
+      l = Math.hypot(x, y, z) || 1;
+    n.setXYZ(p, x / l, y / l, z / l);
+    n.setXYZ(q, x / l, y / l, z / l);
+  }
+  const o = g.toNonIndexed();
+  o.userData.shade = Float32Array.from(idx, (k) => sh[k]);
+  return o;
+}
+/* A great fungus: a stem that grips the ground with roots and spreads into ribs under a wide, uneven cap. Its underside of
+   fine gills glows, strongest towards the stem, and spots of light sit in it */
 export function mushroom(h, r, capCol, stemCol, seed = 1) {
   /* small ones never fill more than a few pixels */
-  const round = h < 1 ? 8 : h < 3 ? 12 : 16;
+  const round = h < 1 ? 8 : h < 3 ? 14 : 30,
+    fine = h > 3,
+    q = seeded(seed * 31 + 1),
+    p1 = q() * 6,
+    p2 = q() * 6,
+    wave = (a) =>
+      1 + (0.055 * Math.sin(a * 2 + p1) + 0.04 * Math.sin(a * 3 + p2) + (fine ? 0.025 * Math.sin(a * 7 + p1) : 0)) * (h < 1 ? 0.5 : 1),
+    hang = (a) => 0.02 * h * Math.sin(a * 3 + p1) + 0.014 * h * Math.sin(a * 5 + p2),
+    lean = (t) => 0.05 * h * Math.sin(t * 2.6 + p1);
   const a = [
     part(
-      lathe(
-        [
-          [r * 0.34, -1],
-          [r * 0.27, 0],
-          [r * 0.16, h * 0.4],
-          [r * 0.14, h * 0.8],
-          [r * 0.2, h]
-        ],
-        h < 1 ? 6 : 10
+      spun(
+        h < 1 ? 3 : fine ? 9 : 6,
+        h < 1 ? 5 : fine ? 14 : 9,
+        (t, w) => {
+          const y = lerp(-0.35, h * 0.9, t),
+            root = Math.pow(1 - t, 5) * 0.5 * (1 + 0.55 * Math.cos(w * 5 + p1)),
+            neck = Math.pow(t, 7) * 0.62,
+            k = r * (0.115 + root * 0.42 + neck * 0.4) * (1 + 0.1 * Math.cos(w * 6 + t * 5 + p2) + 0.05 * Math.cos(w * 11 - t * 7));
+          return [Math.cos(w) * k + lean(t), y, -Math.sin(w) * k];
+        },
+        2,
+        h < 1 ? 1 : h * 0.5,
+        (t) => 0.55 + 0.45 * Math.min(1, t * 2)
       ),
-      stemCol,
-      null,
-      0,
-      2
+      stemCol
     )
   ];
+  /* the cap: low dome, rolled rim, a hollow where the stem meets it */
   a.push(
     part(
-      lathe(
-        [
-          [r * 0.16, h * 0.9],
-          [r * 0.6, h * 0.9],
-          [r, h * 0.84],
-          [r * 1.03, h * 0.9],
-          [r * 0.88, h * 1.02],
-          [r * 0.5, h * 1.13],
-          [0.001, h * 1.17]
-        ],
-        round
+      spun(
+        h < 1 ? 3 : 6,
+        round,
+        (t, w) => {
+          const d = r * Math.sin(Math.min(1, t * 1.02) * 1.5708) * (t > 0.86 ? wave(w) : lerp(1, wave(w), t)),
+            y =
+              h * (0.9 + 0.17 * Math.pow(Math.max(0, Math.cos(t * 1.5708)), 0.8)) - (t > 0.8 ? (t - 0.8) * h * 0.34 : 0) + hang(w) * t * t;
+          return [Math.cos(w) * d + lean(1), y, Math.sin(w) * d];
+        },
+        5,
+        2.4,
+        (t, w) => 0.72 + 0.4 * (1 - t) + 0.12 * Math.sin(w * 9 + t * 8)
       ),
-      capCol,
-      null,
-      0,
-      2
+      capCol
     )
   );
-  a.push(
-    part(
-      lathe(
-        [
-          [r * 0.18, h * 0.885],
-          [r * 0.95, h * 0.835]
-        ],
-        round
-      ),
-      0x2ff0c0,
-      null,
-      0.55
-    )
-  ); // luminous gills
-  const q = seeded(seed * 31 + 1);
-  for (let i = 0; i < 7; i++) {
+  const glow = spun(
+      h < 1 ? 1 : 3,
+      round,
+      (t, w) => {
+        const d = r * lerp(0.985 * wave(w), 0.13, t),
+          y = h * (0.9 - 0.068) + hang(w) * (1 - t) ** 2 + h * 0.05 * Math.sin(t * 2.6);
+        return [Math.cos(w) * d + lean(1), y, Math.sin(w) * d];
+      },
+      9,
+      1,
+      (t) => 0.5 + 0.5 * t
+    ),
+    gills = part(glow, 0x4a86e0, null, 0.2);
+  /* brighter near the stem */
+  const G = gills.attributes.aGlow,
+    P = gills.attributes.position;
+  for (let i = 0; i < G.count; i++) G.setX(i, 0.16 + 0.75 * Math.pow(1 - Math.min(1, Math.hypot(P.getX(i) - lean(1), P.getZ(i)) / r), 1.1));
+  a.push(gills);
+  for (let i = 0; i < (h < 1 ? 0 : fine ? 16 : 6); i++) {
     const t = q() * 6.28,
-      d = r * (0.25 + q() * 0.55),
-      y = h * (1.15 - 0.13 * (d / r) * (d / r) * 1.6);
+      d = 0.3 + q() * 0.62;
     a.push(
       part(
-        new THREE.IcosahedronGeometry(r * (0.05 + q() * 0.07), h < 3 ? 0 : 1),
+        new THREE.IcosahedronGeometry(r * (0.012 + q() * 0.02), 0),
         0x7dffe0,
-        M4(Math.cos(t) * d, y, Math.sin(t) * d, 0, 0, 0, 1, 0.5, 1),
-        1.1
+        M4(Math.cos(t) * r * d + lean(1), h * (0.826 + 0.03 * (1 - d)), Math.sin(t) * r * d),
+        1.6
       )
     );
   }
   return a;
 }
-export function iceSpire(h, r, x, z, tilt, ry) {
-  return part(
-    merge([
-      cyl(r * 0.72, r, h * 0.7, 5).toNonIndexed(),
-      cone(r * 0.72, h * 0.45, 5)
-        .applyMatrix4(M4(0, h * 0.575, 0))
-        .toNonIndexed()
-    ]),
-    0xffffff,
-    M4(x, h * 0.3, z, tilt, ry, tilt * 0.6),
-    0,
-    1.5,
-    true
+/* a crystal: a six-sided prism, no two faces alike, that breaks into an uneven point */
+export function crystal(h, r, x, z, tilt, ry, seed = 1, col = 0xffffff) {
+  const q = seeded(seed * 97 + Math.round(h * 31)),
+    n = 6,
+    R = Array.from({ length: n }, () => 0.78 + q() * 0.44),
+    A = Array.from({ length: n }, (_, i) => ((i + (q() - 0.5) * 0.5) / n) * 6.283),
+    S = Array.from({ length: n }, () => h * (0.56 + q() * 0.26)),
+    tip = [(q() - 0.5) * r * 0.9, h, (q() - 0.5) * r * 0.9],
+    at = (i, k, y) => [Math.cos(A[i % n]) * R[i % n] * r * k, y, Math.sin(A[i % n]) * R[i % n] * r * k],
+    pos = [],
+    sh = [];
+  for (let i = 0; i < n; i++) {
+    const a0 = at(i, 0.9, -h * 0.12),
+      b0 = at(i + 1, 0.9, -h * 0.12),
+      a1 = at(i, 1, S[i % n]),
+      b1 = at(i + 1, 1, S[(i + 1) % n]),
+      side = 0.55 + q() * 0.7,
+      top = 0.75 + q() * 0.75;
+    pos.push(...a0, ...a1, ...b0, ...b0, ...a1, ...b1, ...a1, ...tip, ...b1);
+    /* clear at the top, clouded where it grows out of the rock */
+    sh.push(side * 0.45, side, side * 0.45, side * 0.45, side, side, top, top * 1.15, top);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((pos.length / 3) * 2), 2));
+  g.computeVertexNormals();
+  boxUV(g, 0.34);
+  g.userData = { smooth: true, shade: Float32Array.from(sh) };
+  return part(g, col, M4(x, -0.1, z, tilt, ry, tilt * 0.6));
+}
+export const iceSpire = (h, r, x, z, tilt, ry) =>
+  crystal(h * 1.12, r * 0.86, x, z, tilt, ry, 1 + Math.abs(Math.round(x * 13 + z * 7 + ry * 5)));
+/* basalt: six-sided columns packed side by side, each cracked across and broken off at its own height */
+export function hexColumns(list, col = 0xffffff) {
+  return list.map(([x, z, h, r], k) => {
+    const q = seeded(k * 53 + 11 + Math.round(h * 17)),
+      n = 6,
+      J = Array.from({ length: n }, () => 0.9 + q() * 0.2),
+      face = Array.from({ length: n }, () => 0.62 + q() * 0.55),
+      tx = (q() - 0.5) * 0.35,
+      tz = (q() - 0.5) * 0.35,
+      cut = h * (0.3 + q() * 0.4),
+      rows = [
+        [-0.5, 1.03, 0, 0],
+        [cut, 1, 0, 0],
+        [cut + 0.04, 0.95 + q() * 0.08, (q() - 0.5) * 0.09, (q() - 0.5) * 0.09],
+        [h, 0.96, 0, 0]
+      ],
+      pos = [],
+      sh = [],
+      at = (row, i) => {
+        const a = ((i % n) / n) * 6.283 + x * 3,
+          [y, w, ox, oz] = rows[row],
+          X = Math.cos(a) * r * J[i % n] * w + ox,
+          Z = Math.sin(a) * r * J[i % n] * w + oz;
+        return [X, row === 3 ? y + X * tx + Z * tz : y, Z];
+      };
+    for (let i = 0; i < n; i++) {
+      for (let j = 0; j < 3; j++) {
+        const f = face[i] * (j === 1 ? 0.5 : 1);
+        pos.push(...at(j, i), ...at(j + 1, i), ...at(j, i + 1), ...at(j, i + 1), ...at(j + 1, i), ...at(j + 1, i + 1));
+        const lo = f * (j ? 1 : 0.55);
+        sh.push(lo, f, lo, lo, f, f);
+      }
+      pos.push(...at(3, i), 0, h, 0, ...at(3, i + 1));
+      sh.push(1.15, 1.25, 1.15);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((pos.length / 3) * 2), 2));
+    g.computeVertexNormals();
+    boxUV(g, 0.32);
+    /* the picture stands on its side, so that its long cracks run up the column */
+    const t = g.attributes.uv;
+    for (let i = 0; i < t.count; i++) t.setXY(i, t.getY(i), t.getX(i) + k * 0.37);
+    g.userData = { smooth: true, shade: Float32Array.from(sh) };
+    return part(g, col, M4(x, 0, z));
+  });
+}
+/* a bone, a root, a horn: a tube along points that grows thinner; r(t) is its radius */
+export function horn(pts, r, rows = 10, seg = 7, flat = 0.75) {
+  const c = new THREE.CatmullRomCurve3(pts.map((v) => new THREE.Vector3(...v))),
+    f = c.computeFrenetFrames(rows, false);
+  return spun(
+    rows,
+    seg,
+    (t, a) => {
+      const i = Math.round(t * rows),
+        o = c.getPoint(t),
+        k = r(t),
+        x = Math.cos(a) * k,
+        y = Math.sin(a) * k * flat,
+        N = f.normals[i],
+        B = f.binormals[i];
+      return [o.x + N.x * x + B.x * y, o.y + N.y * x + B.y * y, o.z + N.z * x + B.z * y];
+    },
+    1.4,
+    c.getLength() * 0.5
   );
 }
-export function hexColumns(list, col = 0xffffff) {
-  return list.map(([x, z, h, r]) => part(cyl(r, r, h + 1, 6), col, M4(x, h / 2 - 0.5, z, 0, x * 3), 0, 1.3, true));
+/* the ribs of something very large, half sunk in the ground: pairs that meet at a spine */
+export function ribs(n, R, gap, col, seed = 1) {
+  const q = seeded(seed * 29 + 5),
+    a = [];
+  for (let i = 0; i < n; i++) {
+    const k = R * (1 - 0.32 * Math.pow(Math.abs(i / (n - 1) - 0.35) * 1.5, 2)),
+      z = (i - (n - 1) / 2) * gap,
+      dz = (q() - 0.5) * gap * 0.3;
+    for (const s of [-1, 1]) {
+      /* here and there one is broken off */
+      const end = q() < 0.18 ? 0.55 : 1,
+        P = [];
+      for (let j = 0; j <= 6; j++) {
+        const t = (j / 6) * end * 1.9;
+        P.push([s * Math.sin(t) * k * (1 + 0.1 * Math.sin(t * 2)), Math.cos(t) * k * 0.92, z + dz * t]);
+      }
+      a.push(
+        part(
+          horn(P, (t) => k * 0.075 * (1.12 - 0.62 * t * end) * (1 + 0.1 * Math.sin(t * 9)), 9, 6, 0.62),
+          col
+        )
+      );
+    }
+    /* a knuckle of the spine */
+    a.push(part(rock(k * 0.13, 0.12, 400 + i, 0), col, M4(0, k * 0.95, z, 0, 0, 0, 1, 0.9, 1.25)));
+  }
+  return a;
 }
 /* fluted column drum and palm, used by the oasis */
 export const fluted = (r, h, col, m, seg = 20) => {
@@ -182,63 +346,92 @@ export function palm(h, lean, seed) {
     );
   return a;
 }
+/* a dressed stone: its corners knocked off, its faces never quite true */
+export function block(w, h, d, col, m, seed = 1) {
+  const g = new THREE.BoxGeometry(w, h, d, 2, Math.max(1, Math.round(h * 1.6)), 2).toNonIndexed(),
+    p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    let x = p.getX(i),
+      y = p.getY(i),
+      z = p.getZ(i);
+    const ex = Math.abs(x) > w * 0.49,
+      ey = Math.abs(y) > h * 0.49,
+      ez = Math.abs(z) > d * 0.49,
+      n = vn3(x * 3.1 + seed * 7, y * 2.3 + seed, z * 3.1);
+    /* edges and corners are worn */
+    if (ex + ey + ez > 1) {
+      const k = 1 - (0.02 + 0.09 * n * n) * (ex + ey + ez - 1);
+      x *= ex ? k : 1;
+      z *= ez ? k : 1;
+      y *= ey ? 1 - (1 - k) * 0.5 : 1;
+    } else {
+      x += ex ? (n - 0.5) * 0.05 : 0;
+      z += ez ? (n - 0.5) * 0.05 : 0;
+    }
+    p.setXYZ(i, x, y, z);
+  }
+  g.computeVertexNormals();
+  boxUV(g, 0.42);
+  g.userData.smooth = true;
+  return part(g, col, m);
+}
+/* a crag that came through the snow, and what broke off it */
+const boulderHeap = (seed, col) =>
+  merge([
+    part(cliff(2.6, 2.7, 2.2, seed, { taper: 0.5 }), col, M4(0, 0, 0)),
+    part(rock(1.25, 0.24, seed + 1, 1), col, M4(1.7, 0.2, 0.7, 0, 0, 0, 1.2, 0.85, 1)),
+    part(rock(0.8, 0.24, seed + 2, 0), col, M4(-1.5, 0.1, 0.9)),
+    part(rock(0.45, 0.24, seed + 3, 0), col, M4(0.5, 0.05, 1.7)),
+    part(rock(0.3, 0.24, seed + 4, 0), col, M4(-0.6, 0.02, 1.9))
+  ]);
 /* roadside scenery: three variants per biome */
 export function sceneryGeometries(b) {
   if (b === SEA) return seaScenery();
   const q = seeded(b * 17 + 3);
   if (b === 4)
     return [
-      merge(palm(5.6, 1.1, 5)),
+      palmTree(5, 5.8, 1.3),
+      /* what is left of a colonnade */
       merge([
-        fluted(0.62, 3.6, 0xd9cfae, M4(0, 1.5, 0)),
-        part(boxUV(new THREE.BoxGeometry(1.7, 0.4, 1.7)), 0xcfc4a0, M4(0, -0.05, 0), 0, 1, true),
-        part(boxUV(new THREE.BoxGeometry(1.5, 0.34, 1.5)), 0xe2d9ba, M4(0.04, 3.4, 0, 0.06, 0.2, 0.05), 0, 1, true),
-        fluted(0.6, 1.7, 0xc9bf9a, M4(1.5, 0.25, 0.7, Math.PI / 2, 0, 0.5))
+        block(1.02, 3.5, 1.02, 0xd9cfae, M4(0, 1.55, 0), 3),
+        block(1.42, 0.3, 1.42, 0xcfc4a0, M4(0, 0.02, 0), 4),
+        block(1.34, 0.26, 1.34, 0xe2d9ba, M4(0.02, 3.4, 0, 0.02, 0.05, 0.02), 5),
+        block(1.56, 0.24, 1.56, 0xd2c8a4, M4(0.04, 3.66, 0, 0.03, 0.08, 0.03), 6),
+        block(0.96, 1.5, 0.98, 0xc9bf9a, M4(1.75, 0.3, 0.6, Math.PI / 2 - 0.12, 0.2, 0.5), 7),
+        part(rock(0.42, 0.24, 411, 0), 0xc4b98f, M4(-1.1, 0.1, 0.7)),
+        part(rock(0.3, 0.24, 412, 0), 0xb0a884, M4(-0.8, 0.05, -0.9))
       ]),
       merge([
-        ...Array.from({ length: 12 }, () => {
-          const h = 1 + q() * 1.6,
-            x = q() * 1.6 - 0.8,
-            z = q() * 1.6 - 0.8;
-          return [
-            part(cyl(0.018, 0.03, h, 5), 0x5f8a3e, M4(x, h / 2, z, q() * 0.2 - 0.1, 0, q() * 0.2 - 0.1)),
-            part(cyl(0.055, 0.055, 0.3, 7), 0x7a4a26, M4(x, h, z))
-          ];
-        }).flat(),
-        ...Array.from({ length: 8 }, (_, i) =>
-          part(
-            cone(0.13, 0.5, 4),
-            0xff9ab8,
-            M4(1.2 + Math.cos(i * 0.785) * 0.2, 0.2, Math.sin(i * 0.785) * 0.2, Math.sin(i * 0.785) * 0.9, 0, -Math.cos(i * 0.785) * 0.9),
-            0.15
-          )
-        )
+        block(1.05, 1.35, 1.05, 0xcfc4a0, M4(0, 0.4, 0, 0.06, 0.3, 0.05), 8),
+        block(1.3, 0.24, 1.3, 0xd9cfae, M4(0, -0.02, 0, 0, 0.3, 0), 9),
+        part(rock(0.5, 0.24, 413, 0), 0xb8ae8a, M4(1.1, 0.12, 0.4)),
+        part(rock(0.34, 0.24, 414, 0), 0xc4b98f, M4(-1, 0.05, 0.3)),
+        part(rock(0.24, 0.24, 415, 0), 0xc4b98f, M4(0.8, 0.05, -0.8))
       ])
     ];
-  if (b === 5)
+  if (b === 5) {
+    const R = 0x4a3f5c;
     return [
       merge([
-        iceSpire(7.5, 0.9, 0, 0, 0.12, 0),
-        iceSpire(5, 0.75, 1.3, 0.3, -0.38, 1),
-        iceSpire(4.2, 0.65, -1.2, 0.3, 0.42, 2),
-        iceSpire(2.4, 0.5, 0.5, 1.2, 0.3, 3),
-        part(rock(1.5, 0.2, 61), 0x5a4a78, M4(0, -0.2, 0))
+        crystal(8, 0.95, 0, 0, 0.1, 0, 1),
+        crystal(5.6, 0.8, 1.35, 0.3, -0.36, 1, 2, 0xe6d8ff),
+        crystal(4.6, 0.7, -1.2, 0.3, 0.4, 2, 3),
+        crystal(3.2, 0.5, 0.6, 1.2, 0.34, 3, 4, 0xf0c8ff),
+        crystal(2.4, 0.42, -0.6, 1.3, 0.62, 1, 5),
+        crystal(2, 0.36, 1.9, 0.9, -0.7, 4, 6, 0xf0c8ff),
+        part(rock(1.6, 0.24, 61, 1), R, M4(0, -0.1, 0, 0, 0, 0, 1.3, 0.8, 1.2)),
+        part(rock(1, 0.24, 62, 0), R, M4(1.6, 0, 0.9))
       ]),
+      boulderHeap(63, 0xa8a0b4),
       merge([
-        part(rock(1.7, 0.18, 62, 2), 0x5a4a78, M4(0, 0.5, 0)),
-        ...Array.from({ length: 9 }, () =>
-          part(
-            cone(0.16, 0.9 + q() * 0.7, 6),
-            0xffd9ff,
-            M4(q() * 1.4 - 0.7, 1.5, q() * 1.4 - 0.7, q() * 1 - 0.5, 0, q() * 1 - 0.5),
-            0.55,
-            1,
-            true
-          )
-        )
-      ]),
-      merge([iceSpire(2.8, 0.42, 0, 0, 0.25, 0), iceSpire(2, 0.35, 0.6, 0.1, -0.5, 1), iceSpire(1.6, 0.3, -0.5, 0.2, 0.55, 2)])
+        crystal(2.8, 0.4, 0, 0, 0.25, 0, 30),
+        crystal(2, 0.33, 0.6, 0.1, -0.5, 1, 31, 0xf0c8ff),
+        crystal(1.6, 0.28, -0.5, 0.2, 0.55, 2, 32, 0xc8e8ff),
+        crystal(1.1, 0.2, 0.1, 0.6, 0.8, 3, 33, 0xf0c8ff),
+        part(rock(0.6, 0.24, 65, 0), R, M4(0.2, 0, 0, 0, 0, 0, 1.3, 0.6, 1.2))
+      ])
     ];
+  }
   if (b === 6)
     return [
       merge([
@@ -280,52 +473,48 @@ export function sceneryGeometries(b) {
     ];
   if (b === 0)
     return [
+      /* sandstone worn by the wind: hard caps on soft necks */
       merge([
-        part(rock(1.5, 0.16, 2, 2), 0xe8c39c, M4(0, 0.3, 0, 0, 0, 0, 1, 1.1, 1), 0, 1, true),
-        part(rock(1, 0.16, 3, 2), 0xdca77c, M4(0.1, 2, 0, 0, 0, 0, 0.95, 1.3, 0.95), 0, 1, true),
-        part(rock(1.7, 0.14, 4, 2), 0xf0cfa8, M4(0.25, 3.7, 0.1, 0, 0, 0.1, 1, 0.5, 1), 0, 1, true),
-        part(rock(0.8, 0.2, 5), 0xc98f68, M4(0.5, 4.6, 0, 0, 0, 0, 1, 0.6, 1), 0, 1, true)
+        part(rock(1.62, 0.12, 1, 1), 0xe0b088, M4(0, 0.35, 0, 0, 0, 0, 1.05, 0.95, 1.05)),
+        part(rock(1.06, 0.12, 3, 1), 0xd8a478, M4(0.08, 1.95, 0, 0, 1, 0, 1, 1.15, 1)),
+        part(rock(1.95, 0.12, 0, 2), 0xe6ba92, M4(0.22, 3.62, 0.08, 0.02, 0, 0.05, 1.05, 0.46, 1)),
+        part(rock(0.95, 0.12, 2, 1), 0xd4a076, M4(0.42, 4.55, 0, 0, 2, 0, 1.15, 0.42, 1)),
+        part(rock(0.5, 0.24, 7, 0), 0xc8946c, M4(1.9, 0, 1))
       ]),
+      /* dark teeth of older rock */
       merge(
-        Array.from({ length: 8 }, (_, i) =>
-          part(
-            cone(0.22 + q() * 0.25, 1 + q() * 1.9, 5),
-            0xfffaf0,
-            M4(q() * 2 - 1, 0.5, q() * 2 - 1, q() * 0.8 - 0.4, q() * 3, q() * 0.8 - 0.4),
-            0,
-            1,
-            true
-          )
-        )
+        Array.from({ length: 6 }, (_, i) => {
+          const h = i ? 1 + q() * 1.9 : 3.6;
+          return part(
+            cliff(0.5 + h * 0.13, h, 0.5 + h * 0.12, 60 + i, { taper: 0.66 }),
+            0x8a6248,
+            M4(i ? q() * 2.4 - 1.2 : 0, 0, i ? q() * 2 - 1 : 0, (q() - 0.5) * 0.3, q() * 3, (q() - 0.5) * 0.3)
+          );
+        })
       ),
-      merge(
-        Array.from({ length: 5 }, (_, i) =>
-          part(
-            new THREE.TorusGeometry(1.5 - Math.abs(i - 1.6) * 0.22, 0.1, 5, 12, Math.PI * 0.92),
-            0xf4ead8,
-            M4(0, -0.1, i * 0.75 - 1.5, 0, 0, 0.12),
-            0,
-            1
-          )
-        ).concat([part(cyl(0.13, 0.1, 3.8, 6), 0xf4ead8, M4(-0.1, 1.4, 0, Math.PI / 2 + 0.05), 0)])
-      )
+      merge(ribs(6, 1.75, 0.66, 0xf6e2c6, 3).map((g) => g.applyMatrix4(M4(0, -0.15, 0, 0.05, 0, 0.1))))
     ];
   if (b === 1)
     return [
-      merge(mushroom(6.5, 3, 0x7a3f9c, 0xb9a9c4, 1)),
+      merge(mushroom(6.8, 3.5, 0x6a4a8c, 0x6e6478, 1)),
       merge([
-        ...mushroom(2.4, 1.1, 0x2f7f8a, 0xa8b8bb, 2),
-        ...mushroom(1.5, 0.75, 0x9c4f8f, 0xa8b8bb, 3).map((g) => g.applyMatrix4(M4(1.3, 0, 0.5, 0, 0, -0.12))),
-        ...mushroom(1.1, 0.6, 0x2f7f8a, 0xa8b8bb, 4).map((g) => g.applyMatrix4(M4(-1, 0, 0.8, 0, 0, 0.15)))
+        ...mushroom(2.5, 1.35, 0x7a4f9c, 0x8a8094, 2),
+        ...mushroom(1.6, 0.95, 0x86589c, 0x8a8094, 3).map((g) => g.applyMatrix4(M4(1.4, 0, 0.5, 0, 0, -0.12))),
+        ...mushroom(1.2, 0.7, 0x5c4a94, 0x8a8094, 4).map((g) => g.applyMatrix4(M4(-1, 0, 0.8, 0, 0, 0.15))),
+        part(rock(0.75, 0.24, 66, 0), 0x4c5a40, M4(-0.8, 0.05, -0.5, 0, 0, 0, 1.3, 0.7, 1))
       ]),
+      /* a colony of small ones, lit from inside */
       merge(
-        Array.from({ length: 7 }, (_, i) => {
-          const h = 1.2 + q() * 1.8,
-            x = q() * 1.6 - 0.8,
-            z = q() * 1.6 - 0.8;
+        Array.from({ length: 11 }, (_, i) => {
+          const h = 0.45 + q() * 0.75,
+            x = q() * 2 - 1,
+            z = q() * 1.8 - 0.9,
+            r = 0.12 + q() * 0.13,
+            c = i % 3 ? 0xa06ad8 : 0x7a5ad0;
           return [
-            part(cyl(0.03, 0.07, h, 5), 0x4a6a72, M4(x, h / 2, z)),
-            part(new THREE.IcosahedronGeometry(0.13, 1), 0x7dffe0, M4(x, h, z), 1.5)
+            part(cyl(0.014, 0.028, h, 4), 0xb8b0c4, M4(x, h / 2, z, 0, 0, (q() - 0.5) * 0.16), 0.05),
+            part(new THREE.SphereGeometry(r, 9, 5, 0, 6.3, 0, 1.5), c, M4(x, h - r * 0.25, z, 0, 0, 0, 1, 0.75, 1), 0.5),
+            part(new THREE.CircleGeometry(r * 0.95, 9).rotateX(Math.PI / 2), 0xd8b8ff, M4(x, h - r * 0.2, z), 1.5)
           ];
         }).flat()
       )
@@ -336,25 +525,26 @@ export function sceneryGeometries(b) {
         iceSpire(6.5, 1, 0, 0, 0.08, 0),
         iceSpire(4.2, 0.75, 1.2, 0.4, -0.25, 1),
         iceSpire(3.2, 0.65, -1.1, 0.3, 0.3, 2),
-        iceSpire(2, 0.5, 0.3, 1.2, 0.2, 3)
+        iceSpire(2, 0.5, 0.3, 1.2, 0.2, 3),
+        part(rock(1.5, 0.24, 67, 0), 0x5a6474, M4(0, -0.1, 0, 0, 0, 0, 1.3, 0.7, 1.1))
       ]),
-      merge([
-        part(rock(1.5, 0.2, 6), 0xffffff, M4(0, 0.4, 0, 0, 0, 0, 1.2, 0.9, 1), 0, 1, true),
-        part(rock(0.8, 0.2, 7), 0xffffff, M4(1.5, 0.2, 0.5), 0, 1, true)
-      ]),
+      boulderHeap(6, 0xb8bcc4),
       merge([iceSpire(2.6, 0.5, 0, 0, 0.2, 0), iceSpire(1.8, 0.4, 0.7, 0.1, -0.4, 1), iceSpire(1.5, 0.35, -0.6, 0.2, 0.45, 2)])
     ];
   const br = (x, y, z, h, rx, rz) => part(cyl(0.04, 0.1, h, 5), 0x6b5a58, M4(x, y, z, rx, 0, rz));
   return [
     merge(
-      hexColumns([
-        [0, 0, 5.2, 0.75],
-        [1.2, 0.3, 3.9, 0.7],
-        [-1.15, 0.4, 4.4, 0.7],
-        [0.5, 1.1, 2.6, 0.7],
-        [-0.6, 1.25, 1.8, 0.7],
-        [1.7, 1.3, 1.3, 0.65]
-      ])
+      hexColumns(
+        Array.from({ length: 13 }, (_, i) => {
+          /* packed like a honeycomb, highest in the middle */
+          const row = Math.floor(i / 5),
+            x = (i % 5) - 2 + (row % 2) * 0.5,
+            z = row * 0.87 - 0.6,
+            d = Math.abs(x) * 0.62 + row * 0.5;
+          return [x * 0.98, z * 0.98, Math.max(0.7, 5.6 - d * 1.35 + (q() - 0.5) * 1.5), 0.56];
+        }),
+        0xffffff
+      ).concat([part(rock(0.6, 0.24, 68, 0), 0x9a8c88, M4(-1.9, 0.1, 1.5)), part(rock(0.42, 0.24, 69, 0), 0x9a8c88, M4(1.6, 0.05, 1.7))])
     ),
     merge([
       part(cyl(0.12, 0.26, 3.4, 6), 0x6b5a58, M4(0, 1.4, 0, 0, 0, 0.06)),

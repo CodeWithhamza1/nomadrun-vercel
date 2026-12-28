@@ -18,6 +18,11 @@ export const ICON = {
   gust: 'M7 24h29a6 6 0 1 0-6-6h-5a11 11 0 1 1 11 11H7zM7 34h35a8 8 0 1 1-8 8h5a3 3 0 1 0 3-3H7z',
   veil: 'M30 30c-9-3-12-13-5-18 2-2 5-1 5 2 0-3 3-4 5-2 7 5 4 15-5 18zM30 30c-3 9-13 12-18 5-2-2-1-5 2-5-3 0-4-3-2-5 5-7 15-4 18 5zM30 30c9-3 18 4 15 12-1 3-4 3-6 1 1 3-1 5-4 5-8 0-11-10-5-18zM31 29c-2-9 5-17 13-14 3 1 3 4 1 6 3-1 5 1 5 4 0 8-10 11-19 4z',
   drum: 'M10 22c0-5 9-9 20-9s20 4 20 9v16c0 5-9 9-20 9s-20-4-20-9zM10 22c0 5 9 9 20 9s20-4 20-9M16 29l6 16M30 31v16M44 29l-6 16',
+  mirror:
+    'M30 7a16 16 0 1 0 0 32a16 16 0 1 0 0-32zM30 12a11 11 0 1 1 0 22a11 11 0 1 1 0-22zM27 39h6v14h-6zM24 17l3-2-7 12-2-2zM33 15l3 2-10 14-3-2z',
+  royal: 'M10 43V20l11 9 9-17 9 17 11-9v23zM10 46h40v6H10z',
+  eagle:
+    'M30 15C17 15 9 25 6 31c3 6 11 16 24 16s21-10 24-16c-3-6-11-16-24-16zM30 21a10 10 0 1 1 0 20a10 10 0 1 1 0-20zM30 26a5 5 0 1 0 0 10a5 5 0 1 0 0-10z',
   fire: 'M31 7c3 10 14 15 14 28a15 15 0 0 1-30 0c0-7 4-10 6-15 3 3 4 5 5 8 4-5 6-11 5-21z',
   horn: 'M9 28c14 0 20-4 31-15v34C31 38 25 36 18 36l2 11h-6l-3-11H9zM45 22c4 5 4 11 0 16M50 17c7 8 7 18 0 26'
 };
@@ -51,6 +56,9 @@ export const POWERS = [
   /* signature powers: only their own hero ever finds these */
   { k: 'veil', name: 'Rose veil', tip: 'Pass through anything', sec: 7, col: 0xff7fa6, w: 2.6, only: 1 },
   { k: 'drum', name: 'War drum', tip: 'Every beat breaks what is ahead', sec: 8, col: 0xe8973a, w: 2.6, only: 1 },
-  { k: 'dawn', name: 'Dawn lamp', tip: 'Holds the storm, ends the night, burns a jinn', sec: 9, col: 0xffb43a, w: 2.6, only: 1 }
+  { k: 'dawn', name: 'Dawn lamp', tip: 'Holds the storm, ends the night, burns a jinn', sec: 9, col: 0xffb43a, w: 2.6, only: 1 },
+  { k: 'mirror', name: 'Mirror dance', tip: 'Every change of lane breaks what stands there', sec: 9, col: 0xf2c6ff, w: 2.6, only: 1 },
+  { k: 'royal', name: 'Royal road', tip: 'A line of coins shows the safe way', sec: 8, col: 0xf6c544, w: 2.6, only: 1 },
+  { k: 'eagle', name: 'Eagle eye', tip: 'Time slows by itself when something is about to hit you', sec: 10, col: 0x9fd05a, w: 2.6, only: 1 }
 ];
 export const powerOf = (k) => POWERS.find((q) => q.k === k);

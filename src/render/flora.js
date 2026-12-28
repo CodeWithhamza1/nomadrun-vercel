@@ -1,24 +1,49 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import file from '../assets/gfx/flora.webp?url';
 import { clamp, lerp, seeded } from '../core/helpers.js';
 import { M4 } from './geometry.js';
 import { patch } from './shaders.js';
 import { stage } from './stage.js';
 import { TEX, canvasOf } from './textures.js';
 
-/* Plants are drawn on cards cut from one painted atlas, so a whole tree is a single draw call:
+/* Plants are drawn on cards cut from one picture, put together from photographs of real plants (src/assets/gfx/SOURCES.md):
 
-     needles | leaves
-     --------+-------------
-     grass   | fern | bark      (bark is solid and repeats upwards)                                                  */
+     bough of fir | spray of leaves   | palm leaf
+     -------------+-------------------| flower | vine | tall
+     grass        | fern | bark       |        |      | grass
+                                      | half a crown of fir, lying down
+
+   The colours in it are relative: each plant is tinted by its own vertex colours. If the file does not arrive, the left half is
+   painted instead and the plants of the right half borrow from it */
 const S = 1024,
   C = S / 2;
 export const UV = {
-  needle: [0.004, 0.504, 0.496, 0.996],
-  leaf: [0.504, 0.504, 0.996, 0.996],
-  grass: [0.004, 0.004, 0.496, 0.496],
-  fern: [0.504, 0.004, 0.746, 0.496],
-  bark: [0.756, 0.004, 0.996, 0.496]
+  needle: [0.002, 0.504, 0.248, 0.996],
+  leaf: [0.252, 0.504, 0.498, 0.996],
+  grass: [0.002, 0.004, 0.248, 0.496],
+  fern: [0.252, 0.004, 0.373, 0.496],
+  bark: [0.378, 0.004, 0.498, 0.496],
+  palm: [0.501, 0.752, 0.999, 0.998],
+  flower: [0.502, 0.504, 0.623, 0.746],
+  vine: [0.627, 0.254, 0.748, 0.748],
+  reed: [0.752, 0.254, 0.998, 0.748],
+  crown: [0.501, 0.004, 0.999, 0.246]
 };
+let photo = null;
+export async function loadFlora() {
+  try {
+    const r = await fetch(file, { priority: 'high' });
+    if (!r.ok) return;
+    const o = { premultiplyAlpha: 'none', colorSpaceConversion: 'none', imageOrientation: 'flipY' };
+    photo = await createImageBitmap(
+      await r.blob(),
+      (navigator.deviceMemory || 4) <= 2 ? { ...o, resizeWidth: 1024, resizeHeight: 512, resizeQuality: 'medium' } : o
+    );
+  } catch (e) {
+    /* painted, then */
+  }
+}
 let atlas = null;
 function paint() {
   const c = canvasOf(S),
@@ -169,7 +194,28 @@ function paint() {
       out[o + 2] = v * 0.9;
       out[o + 3] = 255;
     }
-  const t = new THREE.DataTexture(out, S, S);
+  /* the painted half, and beside it the same again for what was never painted */
+  const wide = new Uint8Array(S * S * 8),
+    from = (x, y) => {
+      /* right half: palm = bough lying down, flower and vine = leaves, tall grass = grass */
+      if (y >= S * 0.75) return [x >> 1, C + (((y - S * 0.75) * 2) | 0)];
+      if (x >= C) return [x - C, Math.max(0, Math.min(C - 1, y - S * 0.25))];
+      return [C + (x % C), C + (y % C)];
+    };
+  for (let y = 0; y < S; y++)
+    for (let x = 0; x < S; x++) {
+      const i = (y * S + x) * 4,
+        o = (y * S * 2 + x) * 4,
+        [fx, fy] = from(x, y),
+        j = (fy * S + fx) * 4;
+      for (let k = 0; k < 4; k++) {
+        wide[o + k] = out[i + k];
+        wide[o + S * 4 + k] = out[j + k];
+      }
+    }
+  return finish(new THREE.DataTexture(wide, S * 2, S));
+}
+function finish(t) {
   t.colorSpace = THREE.SRGBColorSpace;
   t.minFilter = THREE.LinearMipmapLinearFilter;
   t.magFilter = THREE.LinearFilter;
@@ -178,7 +224,15 @@ function paint() {
   t.needsUpdate = true;
   return t;
 }
-export const floraTexture = () => atlas || (atlas = paint());
+export function floraTexture() {
+  if (!atlas && photo) {
+    atlas = new THREE.Texture(photo);
+    atlas.flipY = false;
+    atlas.premultiplyAlpha = false;
+    finish(atlas);
+  }
+  return atlas || (atlas = paint());
+}
 
 /* ---- building plants ---- */
 const _a = new THREE.Vector3(),
@@ -269,8 +323,8 @@ export function conifer(seed, h, r, o = {}) {
     q = P.q,
     a = col(o.dark || 0x14331f),
     b = col(o.light || 0x4c7a44),
-    snow = col(0xeaf4fc),
-    tiers = o.tiers || 13,
+    snow = col(0xf0f6fc).multiplyScalar(1.75),
+    tiers = (o.tiers || 13) + 2,
     base = o.base === undefined ? 0.14 : o.base;
   P.limb(V(0, -0.8, 0), V(0, h * 0.5, 0), h * 0.026 * (o.thick || 1), h * 0.017, o.bark || 0x6b5240, 7);
   P.limb(V(0, h * 0.5, 0), V(0, h * 0.97, 0), h * 0.017, h * 0.004, o.bark || 0x6b5240, 5, 1);
@@ -278,12 +332,12 @@ export function conifer(seed, h, r, o = {}) {
     const u = t / (tiers - 1),
       y = h * lerp(base, 0.95, Math.pow(u, 0.92)),
       L = r * (1 - Math.pow(u, 1.25)) * (0.86 + q() * 0.28) + r * 0.1,
-      n = u > 0.8 ? 5 : 8,
+      n = photo ? (u > 0.8 ? 4 : 6) : u > 0.8 ? 5 : 8,
       off = q() * 6;
     for (let i = 0; i < n; i++) {
       const A = off + (i / n) * 6.283 + (q() - 0.5) * 0.3,
-        l = L * (0.82 + q() * 0.34),
-        w = l * 0.4,
+        l = L * (photo ? 0.74 : 0.82) * (1 + q() * 0.4),
+        w = l * 0.36,
         dir = V(Math.cos(A), 0, Math.sin(A)),
         side = V(-dir.z, (i % 2 ? 1 : -1) * 0.55, dir.x).normalize(),
         lift = l * (o.lift === undefined ? 0.1 : o.lift),
@@ -326,9 +380,40 @@ export function conifer(seed, h, r, o = {}) {
       put(E1, E2, M, uv[2], c0.clone().lerp(c1, 0.55), c1);
     }
   }
+  /* the body of the crown: halves of a photographed one, standing round the stem like the leaves of an open book */
+  if (photo) {
+    const low = base - 0.07;
+    for (let i = 0; i < 9; i++) {
+      const A = (i / 9) * 6.283 + (q() - 0.5) * 0.4,
+        R = r * (0.86 + q() * 0.26),
+        y0 = h * (low + (q() - 0.5) * 0.05),
+        y1 = h * (0.99 + q() * 0.03),
+        X = Math.cos(A) * R,
+        Z = Math.sin(A) * R,
+        tw = (q() - 0.5) * 0.5,
+        X1 = Math.cos(A + tw) * R,
+        Z1 = Math.sin(A + tw) * R,
+        s = o.snow || 0,
+        p = [V(0, y0, 0), V(0, y1, 0), V(X1, y1, Z1), V(X, y0, Z)];
+      P.quad(
+        p,
+        UV.crown,
+        a
+          .clone()
+          .lerp(b, 0.25)
+          .lerp(snow, s * 0.3),
+        a
+          .clone()
+          .lerp(b, 0.9)
+          .lerp(snow, s * 0.9),
+        V(0, h * (base * 0.6 + 0.2), 0),
+        0.3
+      );
+    }
+  }
   /* the leader: two slim cards, tip up */
   const lead = [UV.needle[0], UV.needle[1] + 0.13, UV.needle[2], UV.needle[3] - 0.13];
-  for (const t of [0, Math.PI / 2]) {
+  for (const t of photo ? [] : [0, Math.PI / 2]) {
     const x = Math.cos(t) * h * 0.017,
       z = Math.sin(t) * h * 0.017,
       p = [V(x, h * 0.91, z), V(x * 0.3, h * 1.02, z * 0.3), V(-x * 0.3, h * 1.02, -z * 0.3), V(-x, h * 0.91, -z)];
@@ -359,14 +444,14 @@ export function broadleaf(seed, h, r, o = {}) {
     const y = 1 - (2 * (i + 0.5)) / n,
       k = Math.sqrt(1 - y * y),
       A = i * 2.39996 + q() * 0.5,
-      d = 0.7 + q() * 0.34,
+      d = 0.62 + q() * 0.46,
       c = V(Math.cos(A) * k * r * d, heart.y + 0.06 * h + y * ry * d, Math.sin(A) * k * r * d),
       t = clamp(0.5 + y * 0.42 + (q() - 0.5) * 0.4, 0, 1),
       hue = o.mix ? col(o.mix[Math.floor(q() * o.mix.length)]) : b;
     const c1 = a.clone().lerp(hue, t),
       c0 = c1.clone().multiplyScalar(0.62);
-    P.leaf(c, sz * (0.85 + q() * 0.4), UV.leaf, c0, c1, heart);
-    P.leaf(c, sz * (0.85 + q() * 0.4), UV.leaf, c0, c1, heart);
+    P.leaf(c, sz * (0.7 + q() * 0.55), UV.leaf, c0, c1, heart);
+    P.leaf(c, sz * (0.7 + q() * 0.55), UV.leaf, c0, c1, heart);
   }
   return P.build();
 }
@@ -425,19 +510,100 @@ export function flowers(seed, h, cols, n = 9, R = 0.9) {
       c = col(cols[i % cols.length]),
       s = 0.045 + q() * 0.05,
       g = col(0x4f7a34);
-    P.limb(V(x, 0, z), V(x + (q() - 0.5) * 0.1, H, z), 0.008, 0.006, 0x5f8a3e, 3, 1);
-    /* petals: a little cup, using a solid spot of the bark strip */
-    const u = (UV.bark[0] + UV.bark[2]) / 2,
-      w = 0.3;
-    for (let k = 0; k < 5; k++) {
-      const a = (k / 5) * 6.283,
-        b = ((k + 1) / 5) * 6.283;
-      P.vert(V(x, H, z), up, u, w, g, 1.2);
-      P.vert(V(x + Math.cos(a) * s, H + s * 0.75, z + Math.sin(a) * s), up, u, w, c, 1.9);
-      P.vert(V(x + Math.cos(b) * s, H + s * 0.75, z + Math.sin(b) * s), up, u, w, c, 1.9);
+    P.limb(V(x, 0, z), V(x, H, z), 0.008, 0.006, 0x5f8a3e, 3, 1);
+    /* each blossom looks up and a little to one side */
+    const t = q() * 6.283,
+      e = new THREE.Euler(-1.1 + (q() - 0.5) * 0.9, t, 0, 'YXZ');
+    P.leaf(V(x, H, z), s * 2.6, UV.flower, c, c, V(x, H - 1, z), e);
+    if (i % 2) P.leaf(V(x, H * 0.4, z), s * 3.4, UV.leaf, g, g, V(x, 0, z), new THREE.Euler(-0.9, t + 1.4, 0, 'YXZ'));
+  }
+  return P.build();
+}
+/* a coconut palm: a leaning, tapering stem and a crown of long feathered leaves that bend under their own weight */
+export function palmTree(seed, h, lean, o = {}) {
+  const P = new Plant(seed),
+    q = P.q,
+    at = (t) => V(lean * t * t, h * t, 0.12 * Math.sin(t * 3)),
+    a = col(o.dark || 0x3f5a26),
+    b = col(o.light || 0x93ac52),
+    N = 6;
+  P.limb(V(-0.05, -0.8, 0), at(1 / N), h * 0.034, h * 0.024, 0xa08a6c, 7);
+  for (let i = 1; i < N; i++)
+    P.limb(at(i / N), at((i + 1) / N), h * lerp(0.024, 0.017, i / N), h * lerp(0.023, 0.016, i / N), 0xb09a7a, 6, 0.96);
+  const top = at(1),
+    n = o.n || 15,
+    U0 = UV.palm;
+  for (let i = 0; i < n; i++) {
+    const A = i * 2.39996 + q() * 0.4,
+      rise = lerp(1.25, -0.55, i / (n - 1)), // young leaves stand, old ones hang
+      L = h * (0.36 + q() * 0.08),
+      w = L * 0.15,
+      d = V(Math.cos(A), 0, Math.sin(A)),
+      side = V(-d.z, 0, d.x),
+      heart = top.clone().add(V(0, -h * 0.12, 0)),
+      K = 4,
+      dry = i > n - 4 ? 0.7 : 0,
+      c0 = a.clone().lerp(col(0x8a6a3a), dry),
+      c1 = b
+        .clone()
+        .lerp(col(0xa8854a), dry)
+        .multiplyScalar(0.8 + q() * 0.35);
+    let p = top.clone(),
+      t = rise;
+    const R = [];
+    for (let k = 0; k <= K; k++) {
+      R.push([
+        p
+          .clone()
+          .addScaledVector(side, -w)
+          .add(V(0, -w * 0.25, 0)),
+        p
+          .clone()
+          .addScaledVector(side, w)
+          .add(V(0, -w * 0.25, 0))
+      ]);
+      p = p
+        .clone()
+        .addScaledVector(d, (Math.cos(t) * L) / K)
+        .add(V(0, (Math.sin(t) * L) / K, 0));
+      t -= 0.42 + 0.12 * k;
+    }
+    for (let k = 0; k < K; k++) {
+      const u0 = lerp(U0[0], U0[2], k / K),
+        u1 = lerp(U0[0], U0[2], (k + 1) / K),
+        pp = [R[k][0], R[k + 1][0], R[k + 1][1], R[k][1]],
+        uu = [u0, u1, u1, u0],
+        vv = [U0[1], U0[1], U0[3], U0[3]],
+        cc = [c0.clone().lerp(c1, k / K), c0.clone().lerp(c1, (k + 1) / K)];
+      for (const j of [0, 1, 2, 0, 2, 3]) {
+        _a.copy(pp[j]).sub(heart).normalize();
+        _a.y += 0.5;
+        P.vert(pp[j], _a.normalize(), uu[j], vv[j], cc[j === 1 || j === 2 ? 1 : 0], 1);
+      }
     }
   }
   return P.build();
+}
+/* what grows at the edge of the trail in the first eight lands */
+export function verge(b) {
+  const sum = (a) => mergeGeometries(a);
+  if (b === 0)
+    return sum([
+      clump(60, 0.62, 0.8, 'reed', 0x6a5228, [0xc8a45c, 0xb08a48, 0xd8bc78], { n: 3, spread: 0.7 }),
+      clump(61, 0.32, 0.6, 'grass', 0x5c4826, [0xb89858, 0x9c8044], { n: 2, spread: 1.1 })
+    ]);
+  if (b === 1)
+    return sum([
+      clump(62, 0.62, 0.44, 'fern', 0x101f1c, [0x2f5f4c, 0x3a6a4a, 0x274f48], { n: 7, spread: 0.4 }),
+      clump(63, 0.36, 0.7, 'grass', 0x14221e, [0x35544a, 0x2c4a48], { n: 2, spread: 1.2 })
+    ]);
+  if (b === 3) return clump(64, 0.4, 0.6, 'reed', 0x17110f, [0x43342c, 0x5a4234], { n: 2, spread: 0.9 });
+  if (b === 4)
+    return sum([
+      clump(65, 0.62, 0.85, 'grass', 0x33451c, [0x7d9444, 0x95a85a, 0x6b8438], { n: 3, spread: 0.8 }),
+      flowers(66, 0.55, [0xf4f0e8, 0xe08ab0, 0xc86ad0, 0xf0d060], 5, 0.5)
+    ]);
+  return clump(67, 0.5, 0.8, 'reed', 0x23251f, [0x6b6f58, 0x7f8068], { n: 3, spread: 0.8 });
 }
 /* a tree the winter has stripped */
 export function bareTree(seed, h, colour = 0x6a5a4c, snow = 0) {
@@ -500,7 +666,7 @@ export function floraMat(o = {}) {
       /* thin leaves vanish when shrunk: thicken them with distance */
       .replace(
         '#include <map_fragment>',
-        `vec4 tx=texture2D(map,vMapUv); vec2 mp=fwidth(vMapUv)*${o.texel || '1024.0'}; tx.a*=1.0+max(0.0,0.5*log2(max(dot(mp,mp),1.0)))*0.22; ${o.stiff ? CLEAR : ''}diffuseColor*=vec4(tx.rgb*1.5,min(tx.a,1.0)); diffuseColor.rgb*=mix(vec3(0.74,0.78,0.72),vec3(1.2,1.14,0.98),vTone);`
+        `vec4 tx=texture2D(map,vMapUv,-0.6); vec2 mp=fwidth(vMapUv)*${o.texel || '1448.0'}; tx.a*=1.0+max(0.0,0.5*log2(max(dot(mp,mp),1.0)))*0.22; ${o.stiff ? CLEAR : ''}diffuseColor*=vec4(tx.rgb*1.3,min(tx.a,1.0)); diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(0.35,0.55,0.1))),diffuseColor.rgb,0.8)*mix(vec3(0.72,0.74,0.7),vec3(1.2,1.12,0.94),vTone);`
       )
       /* cards are lit as part of a round crown, whichever way they face */
       .replace(
@@ -514,6 +680,7 @@ export function floraMat(o = {}) {
       )
       .replace('varying float vTone; uniform vec3 uSunW2;', 'varying float vTone;');
   };
+  m.userData.flora = true;
   const key = m.customProgramCacheKey;
   m.customProgramCacheKey = () => 'flora' + (o.stiff ? 1 : 0) + (o.sway || '') + (o.texel || '') + key();
   return m;
@@ -567,7 +734,7 @@ export const shots = {
           .replace('#include <common>', '#include <common>\nvarying float vLit;')
           .replace(
             '#include <map_fragment>',
-            'vec4 tx=texture2D(map,vMapUv); diffuseColor*=vec4(tx.rgb*1.5*vLit,tx.a); if(tx.a<0.3) discard; diffuseColor.a=1.0;'
+            'vec4 tx=texture2D(map,vMapUv,-0.6); diffuseColor*=vec4(tx.rgb*1.5*vLit,tx.a); if(tx.a<0.3) discard; diffuseColor.a=1.0;'
           );
       };
     }
@@ -617,7 +784,7 @@ export const shots = {
       f = m.onBeforeCompile;
     m.onBeforeCompile = (s) => {
       f(s);
-      s.fragmentShader = s.fragmentShader.replace('tx.rgb*1.5', 'tx.rgb/max(tx.a,0.2)');
+      s.fragmentShader = s.fragmentShader.replace('tx.rgb*1.3', 'tx.rgb*0.87/max(tx.a,0.2)');
     };
     const key = m.customProgramCacheKey;
     m.customProgramCacheKey = () => 'shot' + key();

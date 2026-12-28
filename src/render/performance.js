@@ -62,6 +62,7 @@ export const perf = {
   lower(r) {
     const auto = SAVE.preset === 'auto',
       floor = 0.66;
+    if (this.due) return; // already decided, waiting for him to stop
     this.hold = 2;
     if (post.scale > floor + 0.01) {
       this.ceil = Math.max(floor, post.scale - 0.03);
@@ -73,8 +74,9 @@ export const perf = {
       persist();
       this.warm = 0;
       this.ceil = 1;
-      this.scaleTo(0.9);
-      this.apply();
+      /* new buffers cost several pictures. While he runs only the effects fade out; the rest follows when he stops */
+      if (state === 'playing') this.due = this.soft.fresh = true;
+      else this.settle();
       ui.syncSettings();
       return;
     }
@@ -82,6 +84,11 @@ export const perf = {
       SAVE.autoDiv = pace.div = 2;
       persist();
     }
+  },
+  settle() {
+    this.due = false;
+    this.scaleTo(0.9);
+    this.apply();
   },
   /* What the settings ask for. Nothing here makes the GPU build a shader: every choice is a number that shaders read, or
      the size of a buffer. While he runs, whatever would be seen to change eases over in the next second (see ease). */
@@ -125,6 +132,7 @@ export const perf = {
   drawn: false, // the game has started: there is a picture to keep
   ease(dt) {
     const s = this.soft;
+    if (this.due && state !== 'playing') this.settle();
     if (!s.fresh) return;
     const g = gfx(),
       step = dt / 1.2,

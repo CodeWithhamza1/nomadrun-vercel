@@ -66,10 +66,26 @@ export class Shapes {
    thread. side -1: in under what he wears over the cloak.
    Around each shape the demand falls off along a slope, as cloth does over a knee, instead of ending in a step. */
 let near = 0; // whether the last point was close to anything
-function clear(D, n, box, side, x, y, z, hx, hy, hz, gap) {
+/* This is asked thousands of times in every picture. Numbers that are handed over or given back one by one become objects,
+   which have to be cleared away again and make the game hesitate, so points and directions are given as places in a list, and
+   the gap and the answer lie here */
+const io = new Float64Array(2),
+  GAP = 0,
+  MOVE = 1,
+  way = new Float32Array(3);
+/* the point at A[a], the direction at H[b] */
+function clear(D, n, box, side, A, a, H, b) {
   near = 0;
-  if (z > box[4] || x < box[0] || x > box[1] || y < box[2] || y > box[3]) return 0;
-  const end = n * SIZE;
+  io[MOVE] = 0;
+  const x = A[a],
+    y = A[a + 1],
+    z = A[a + 2];
+  if (z > box[4] || x < box[0] || x > box[1] || y < box[2] || y > box[3]) return;
+  const end = n * SIZE,
+    hx = H[b],
+    hy = H[b + 1],
+    hz = H[b + 2],
+    gap = io[GAP];
   let move = 0;
   for (let o = 0; o < end; o += SIZE) {
     const px = x + hx * move,
@@ -107,7 +123,7 @@ function clear(D, n, box, side, x, y, z, hx, hy, hz, gap) {
       need = s * dh + side * dome - wh;
     if (need * side > 0) move += need;
   }
-  return move;
+  io[MOVE] = move;
 }
 
 /* A sheet of cloth hung from a row of points.
@@ -417,7 +433,9 @@ export class Cloth {
           }
           let by = 0;
           if (!this.top && S.m) {
-            let b = clear(S.E, S.m, S.eb, -1, P[i], P[i + 1], P[i + 2], S.back[0], S.back[1], S.back[2], this.gap);
+            io[GAP] = this.gap;
+            clear(S.E, S.m, S.eb, -1, P, i, S.back, 0);
+            let b = io[MOVE];
             /* cloth that has blown out far behind is not under it; what is, slips in, it does not jump */
             if (b < -0.05) b = -0.05 * clamp((0.26 + b) / 0.12, 0, 1);
             if (b) {
@@ -428,14 +446,20 @@ export class Cloth {
             }
             by |= near;
           }
-          let a = clear(S.D, S.n, S.db, 1, P[i], P[i + 1], P[i + 2], hx, hy, hz, this.gap);
+          io[GAP] = this.gap;
+          clear(S.D, S.n, S.db, 1, P, i, H, c * 3);
+          let a = io[MOVE];
           by |= near;
-          const s = S.skirt ? S.skirt.clear(S.inv, P[i], P[i + 1], P[i + 2], hx, hy, hz, this.gap + 0.01) : 0;
-          if (s && s > a) a = s;
-          if (S.skirt && S.skirt.close) by = 1;
           if (this.top) {
-            a = Math.max(a, clear(S.E, S.m, S.eb, 1, P[i], P[i + 1], P[i + 2], hx, hy, hz, this.gap));
+            clear(S.E, S.m, S.eb, 1, P, i, H, c * 3);
+            if (io[MOVE] > a) a = io[MOVE];
             by |= near;
+          }
+          if (S.skirt) {
+            io[GAP] = this.gap + 0.01;
+            S.skirt.clear(S.inv, P, i, H, c * 3);
+            if (io[MOVE] > a) a = io[MOVE];
+            if (S.skirt.close) by = 1;
           }
           this.near[r * C + c] = by;
           if (this.below && k === steps - 1)
@@ -577,11 +601,13 @@ export class Cloth {
         }
         /* only where one of the threads beside it was close to something */
         if (G[ra + a] | G[ra + b] | G[rb + a] | G[rb + b]) {
-          const hx = (H[a * 3] + H[b * 3]) / 2,
-            hy = (H[a * 3 + 1] + H[b * 3 + 1]) / 2,
-            hz = (H[a * 3 + 2] + H[b * 3 + 2]) / 2;
+          const hx = (way[0] = (H[a * 3] + H[b * 3]) / 2),
+            hy = (way[1] = (H[a * 3 + 1] + H[b * 3 + 1]) / 2),
+            hz = (way[2] = (H[a * 3 + 2] + H[b * 3 + 2]) / 2);
+          io[GAP] = this.skin;
           if (!this.top && S.m) {
-            let q = clear(S.E, S.m, S.eb, -1, O[i], O[i + 1], O[i + 2], S.back[0], S.back[1], S.back[2], this.skin);
+            clear(S.E, S.m, S.eb, -1, O, i, S.back, 0);
+            let q = io[MOVE];
             if (q) {
               q *= clamp((0.13 + q) / 0.09, 0, 1);
               O[i] += S.back[0] * q;
@@ -589,10 +615,17 @@ export class Cloth {
               O[i + 2] += S.back[2] * q;
             }
           }
-          const s = S.skirt ? S.skirt.clear(S.inv, O[i], O[i + 1], O[i + 2], hx, hy, hz, this.skin * 2.4) : 0;
-          let q = clear(S.D, S.n, S.db, 1, O[i], O[i + 1], O[i + 2], hx, hy, hz, this.skin);
-          if (s && s > q) q = s;
-          if (this.top) q = Math.max(q, clear(S.E, S.m, S.eb, 1, O[i], O[i + 1], O[i + 2], hx, hy, hz, this.skin));
+          clear(S.D, S.n, S.db, 1, O, i, way, 0);
+          let q = io[MOVE];
+          if (this.top) {
+            clear(S.E, S.m, S.eb, 1, O, i, way, 0);
+            if (io[MOVE] > q) q = io[MOVE];
+          }
+          if (S.skirt) {
+            io[GAP] = this.skin * 2.4;
+            S.skirt.clear(S.inv, O, i, way, 0);
+            if (io[MOVE] > q) q = io[MOVE];
+          }
           if (q > 0.1) q = 0.1;
           if (q) {
             O[i] += hx * q;
@@ -646,6 +679,12 @@ export class Cloth {
     return on;
   }
 }
+
+/* The body is drawn with bones, these skirts are not. If both wore the very same material, three.js would change its shader back
+   and forth in every picture, and work out each time which one it needs. This is the same material, colour and all, that the
+   renderer remembers as one of its own */
+const alike = (mat) => Object.create(mat),
+  shade = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
 
 /* A tunic or a robe: rings of cloth round the hips. Seen from above, each ring is stretched round the legs inside it like a
    band, so a knee that comes forward carries the cloth with it, and between the knees it spans. Along its length the cloth
@@ -710,8 +749,8 @@ export class Skirt {
     strip(tdx, R * W);
     this.group = new THREE.Group();
     [
-      [idx, o.mat],
-      [tdx, o.border]
+      [idx, alike(o.mat)],
+      [tdx, alike(o.border)]
     ].forEach(([ix, mat]) => {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', this.pos);
@@ -720,6 +759,7 @@ export class Skirt {
       g.setIndex(ix);
       const m = new THREE.Mesh(g, mat);
       m.castShadow = true;
+      m.customDepthMaterial = shade;
       m.frustumCulled = false;
       m.userData.live = true; // not to be fused with the stiff parts
       this.group.add(m);
@@ -749,7 +789,7 @@ export class Skirt {
     g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(q * 3), 3).setUsage(THREE.DynamicDrawUsage));
     g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     g.setIndex(ix);
-    const m = new THREE.Mesh(g, mat);
+    const m = new THREE.Mesh(g, alike(mat));
     m.frustumCulled = false;
     m.userData.live = true;
     this.group.add(m);
@@ -928,23 +968,31 @@ export class Skirt {
     this.draw();
   }
   /* For the cloak: how far a point in the world must move along h to lie outside this cloth as it is drawn.
-     inv: from the world to the hips */
-  clear(inv, x, y, z, hx, hy, hz, gap) {
+     inv: from the world to the hips. Points, directions and the answer as in clear() above */
+  clear(inv, A, at, H, on) {
     this.close = 0;
+    io[MOVE] = 0;
     const e = inv.elements,
+      gap = io[GAP],
+      x = A[at],
+      y = A[at + 1],
+      z = A[at + 2],
+      hx = H[on],
+      hy = H[on + 1],
+      hz = H[on + 2],
       Y = e[1] * x + e[5] * y + e[9] * z + e[13];
-    if (Y > this.y[0] || Y < this.low - 0.09) return 0;
-    const { seg, R, far } = this,
+    if (Y > this.y[0] || Y < this.low - 0.09) return;
+    const { seg, R, far, y: Y0 } = this,
       X = e[0] * x + e[4] * y + e[8] * z + e[12],
       Z = e[2] * x + e[6] * y + e[10] * z + e[14],
       ax = e[0] * hx + e[4] * hy + e[8] * hz,
       ay = e[1] * hx + e[5] * hy + e[9] * hz,
       az = e[2] * hx + e[6] * hy + e[10] * hz,
       aa = ax * ax + az * az;
-    if (aa < 0.05) return 0;
+    if (aa < 0.05) return;
     const b = (X * ax + Z * az) / aa,
       c2 = X * X + Z * Z;
-    if (b > 0 && c2 > (this.wide + gap) * (this.wide + gap)) return 0;
+    if (b > 0 && c2 > (this.wide + gap) * (this.wide + gap)) return;
     this.close = 1;
     let q = 0,
       fade = 1;
@@ -957,36 +1005,37 @@ export class Skirt {
       const i = Math.floor(u) % seg,
         i2 = (i + 1) % seg,
         f = u - Math.floor(u);
-      let rr = 0;
-      const yo = (j) => this.y[j * seg + i] + (this.y[j * seg + i2] - this.y[j * seg + i]) * f,
-        ro = (j) => far[j * seg + i] + (far[j * seg + i2] - far[j * seg + i]) * f;
-      let j = 0,
-        a = yo(0);
-      if (py > a) return 0;
-      while (j < R - 1) {
-        const n = yo(j + 1);
-        if (py >= n) {
-          const g = (a - py) / (a - n || 1);
-          rr = ro(j) + (ro(j + 1) - ro(j)) * g;
+      /* down the rings until the height of the point is reached; ya and yb are the heights above and below it, ja and jb their rings */
+      let rr = 0,
+        ja = 0,
+        ya = Y0[i] + (Y0[i2] - Y0[i]) * f;
+      if (py > ya) return;
+      for (let j = 1; j < R; j++) {
+        const jb = j * seg,
+          yb = Y0[jb + i] + (Y0[jb + i2] - Y0[jb + i]) * f;
+        if (py >= yb) {
+          const ra = far[ja + i] + (far[ja + i2] - far[ja + i]) * f,
+            rb = far[jb + i] + (far[jb + i2] - far[jb + i]) * f;
+          rr = ra + ((rb - ra) * (ya - py)) / (ya - yb || 1);
           break;
         }
-        a = n;
-        j++;
+        ya = yb;
+        ja = jb;
       }
       /* just under the hem it slides off the edge */
-      if (!rr && py > a - 0.09) {
-        rr = ro(R - 1) - (a - py) * 0.4;
-        fade = 1 - (a - py) / 0.09; // and lets go of the cloth little by little
+      if (!rr && py > ya - 0.09) {
+        rr = far[ja + i] + (far[ja + i2] - far[ja + i]) * f - (ya - py) * 0.4;
+        fade = 1 - (ya - py) / 0.09; // and lets go of the cloth little by little
       }
-      if (!rr) return q * fade;
+      if (!rr) break;
       rr += gap;
       const d = b * b - (c2 - rr * rr) / aa;
-      if (d <= 0) return q * fade;
+      if (d <= 0) break;
       const to = Math.sqrt(d) - b;
-      if (to <= 0) return 0;
+      if (to <= 0) return;
       q = to;
     }
-    return q * fade;
+    io[MOVE] = q * fade;
   }
   draw() {
     const { seg, R, r, y, wave, sin, cos, amp } = this,

@@ -178,9 +178,14 @@ export const bootLeg = () =>
       [-0.4, 0.049, 0.058, 0, -0.002],
       [-0.44, 0.045, 0.06, 0, -0.01]
     ],
-    26,
-    18,
-    (y, a) => bunch(y, -0.36, 0.045, 142, a, 1.3) * 0.0052 + bunch(y, -0.22, 0.07, 70, a, 2) * 0.0022,
+    54,
+    22,
+    /* bound from ankle to knee with one long strip of leather, each turn over the one below */
+    (y, a) => {
+      const t = y * 27 + a / 6.2832 + Math.sin(a * 2 + 0.7) * 0.1,
+        u = t - Math.floor(t);
+      return 0.0085 * Math.pow(u, 0.7) * (1 - smooth(clamp((u - 0.88) / 0.12, 0, 1))) + bunch(y, -0.36, 0.045, 142, a, 1.3) * 0.002;
+    },
     3.4
   );
 /* The foot of the boot, heel at +z and toe at -z: a last with instep, ball and a toe that turns up a little */

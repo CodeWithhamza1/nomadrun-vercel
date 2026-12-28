@@ -59,8 +59,9 @@ const semi = (n) => Math.pow(2, n / 12);
 const small = (navigator.deviceMemory || 4) <= 3;
 const ROOM_FOR = (small ? 14 : 34) * 1048576; // bytes of decoded sound to keep
 /* how late a sound may still come, in seconds: a step that is late is wrong, a jinn's roar that is late is still his roar */
-const STRICT = /^(step|slide[SRG]|gear|coin$|chime|swish|jump|land|whoosh|near|tap|toss|wings|pebble)/,
-  PATIENT = /^([jc][A-Z]|el_|foe|pw_|sp_|level|relic|coins|crash|horn|quake|dust|zap|power|shift|smash|thunder|blade|go$)/;
+const STRICT = /^(step|slide[SRG]|gear|coin$|chime|swish|jump|land|whoosh|near|tap|toss|arrow|wings|pebble)/,
+  PATIENT =
+    /^([jc][A-Z]|el_|foe|pw_|sp_|level|relic|coins|crash|horn|quake|dust|zap|power|shift|smash|thunder|blade|go$|gem|key|streak|treasure|vault|revive|fuse|mirror)/;
 
 export const audio = {
   ctx: null,
@@ -253,7 +254,22 @@ export const audio = {
         'crash',
         'thud'
       ],
-      ...['power', 'relic', 'roll', 'splash', 'stepWood', 'stepWater', 'toss', 'blade', 'shieldBreak', 'level', 'dash', 'winded', 'shift']
+      ...[
+        'power',
+        'relic',
+        'gem',
+        'roll',
+        'splash',
+        'stepWood',
+        'stepWater',
+        hero().bow ? 'arrow' : 'toss',
+        'blade',
+        'shieldBreak',
+        'level',
+        'dash',
+        'winded',
+        'shift'
+      ]
     ]);
   },
   /* the land after this one: its ground, its loop and its tune are here before he is */
@@ -463,6 +479,7 @@ export const audio = {
       case 'open':
       case 'close':
       case 'buy':
+      case 'poor':
       case 'ready':
         this.sample(name, { ...o, menu: 1 });
         break;

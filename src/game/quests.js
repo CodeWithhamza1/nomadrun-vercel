@@ -1,22 +1,16 @@
 import { audio } from '../audio/audio.js';
+import { dayKey, dayNumber } from '../core/days.js';
 import { SAVE, persist } from '../core/save.js';
 import { WORTH, XP } from '../data/rewards.js';
-import { DAILY, MISSIONS, WEEKLY, dailyPay } from '../data/missions.js';
+import { DAILY, DAILY_PAY, MISSIONS, WEEKLY } from '../data/missions.js';
 import { G, points, state } from './state.js';
+import { streak } from './streak.js';
 import { profile } from '../player/profile.js';
 import { trove } from '../player/trove.js';
 import { ui } from '../ui/ui.js';
 
-const pad = (n) => String(n).padStart(2, '0');
-const dayKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-const dayNumber = (d) => Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
-const yesterday = () => {
-  const d = new Date();
-  d.setDate(d.getDate() - 1);
-  return dayKey(d);
-};
 /* weeks start on Monday */
-const weekNumber = () => Math.floor((dayNumber(new Date()) + 3) / 7);
+const weekNumber = () => Math.floor((dayNumber() + 3) / 7);
 const whole = (v) => (Number.isFinite(+v) && +v > 0 ? +v : 0);
 
 /* Missions, the daily and the weekly. Everything reports through count(); constraints through mark(). */
@@ -39,6 +33,7 @@ export const quests = {
     this.run = {};
     this.marks = { hit: 0, coin: 0, power: 0, continue: 0 };
     this.best = {};
+    streak.now; // before today(): the daily challenge used to hold the streak
     this.today();
     this.week();
   },
@@ -51,18 +46,11 @@ export const quests = {
         d,
         have: 0,
         done: !!old.last && d <= old.last,
-        streak: old.last === yesterday() ? whole(old.streak) : 0,
         last: old.last || ''
       };
     }
-    const c = DAILY[dayNumber(new Date()) % DAILY.length];
-    return {
-      ...c,
-      have: whole(SAVE.daily.have),
-      done: !!SAVE.daily.done,
-      streak: whole(SAVE.daily.streak),
-      pay: dailyPay(whole(SAVE.daily.streak) + (SAVE.daily.done ? 0 : 1))
-    };
+    const c = DAILY[dayNumber() % DAILY.length];
+    return { ...c, have: whole(SAVE.daily.have), done: !!SAVE.daily.done, pay: DAILY_PAY };
   },
   week() {
     const w = weekNumber();
@@ -73,14 +61,16 @@ export const quests = {
     return { ...WEEKLY[w % WEEKLY.length], w, have: whole(SAVE.week.have), done: !!SAVE.week.done };
   },
   count(k, n = 1) {
+    streak.count(k, n);
     this.run[k] = (this.run[k] || 0) + n;
     for (const m of this.active) if (m.kind === 'sum' && m.key === k) SAVE.quest[m.id] = whole(SAVE.quest[m.id]) + n;
-    const d = DAILY[dayNumber(new Date()) % DAILY.length];
+    const d = DAILY[dayNumber() % DAILY.length];
     if (d.key === k && !SAVE.daily.done) SAVE.daily.have = whole(SAVE.daily.have) + n;
     if (WEEKLY[weekNumber() % WEEKLY.length].key === k && !SAVE.week.done) SAVE.week.have = whole(SAVE.week.have) + n;
   },
   /* the player did what a constraint forbids: its distance starts over */
   mark(k) {
+    this.best[k] = Math.max(this.best[k] || 0, G.run - (this.marks[k] || 0));
     this.marks[k] = Math.max(0, G.run);
   },
   progress(m) {
@@ -98,13 +88,13 @@ export const quests = {
     this.wait = 0.25;
     for (const k in this.marks) this.best[k] = Math.max(this.best[k] || 0, G.run - this.marks[k]);
     for (const m of this.active) if (!this.finished(m) && this.progress(m) >= m.need) this.finish(m);
+    streak.tick();
     const d = this.today();
     if (!d.done && d.have >= d.need) {
       SAVE.daily.done = true;
-      SAVE.daily.streak = d.streak + 1;
       SAVE.daily.last = SAVE.daily.d;
       profile.add('xp', XP.daily);
-      this.pay('Daily challenge', dailyPay(SAVE.daily.streak), WORTH.daily);
+      this.pay('Daily challenge', DAILY_PAY, WORTH.daily);
     }
     const w = this.week();
     if (!w.done && w.have >= w.need) {

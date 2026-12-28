@@ -62,8 +62,8 @@ export function updateCamera(dt) {
   camFly = damp(camFly, p.fly > 0 ? 1.9 : p.ride ? 1 : 0, 3, dt);
   const prev = stage.viewBack >= 0 && state === 'menu';
   const az = lerp(Math.PI + 0.5 + idle - viewB * 2.7, sw * 0.34 + orbit, t),
-    rad = sw * 1.1 + lerp(tall ? 5.5 : 4.4, dead ? 6.3 : tall ? 8.1 : 7.5, t),
-    y = lerp(1.35, dead ? 2.7 : (tall ? 4.25 : 3.7) + F * 0.55 - (p.slide > 0 && !F ? 0.25 : 0) - sw * 1.5, t);
+    rad = sw * 1.1 + lerp(tall ? 5.5 : 4.4, dead ? 6.3 : tall ? 6.6 : 6.4, t),
+    y = lerp(1.35, dead ? 2.7 : (tall ? 3.55 : 3.2) + F * 0.55 - (p.slide > 0 && !F ? 0.25 : 0) - sw * 1.5, t);
   stage.camera.position.set(
     camX * t + Math.sin(az) * rad,
     y + p.y * (F ? 0.1 : 0.22) * t + camFly * t + (stage.nomad ? stage.nomad.sq * (F ? 0.35 : 0.7) * t : 0),
@@ -72,7 +72,7 @@ export function updateCamera(dt) {
   const mx = tall ? 0 : 1.55;
   camAt.set(
     lerp(mx, camX * 1.12, t),
-    lerp(prev ? (tall ? -0.72 : 1) : tall ? 0.52 : 1.02, dead ? 0.8 : tall ? 1.72 : 1.5, t) + p.y * (F ? 0.08 : 0.2) * t,
+    lerp(prev ? (tall ? -0.72 : 1) : tall ? 0.52 : 1.02, dead ? 0.8 : tall ? 1.58 : 1.38, t) + p.y * (F ? 0.08 : 0.2) * t,
     lerp(0, dead ? -1.5 : (tall ? -8.5 : -6) - F * 1.2, t)
   );
   /* handheld drift that tightens with speed */
@@ -95,7 +95,7 @@ export function updateCamera(dt) {
   stage.camera.rotateX(climb * 0.5 * t * comfort);
   stage.camera.rotateZ(-turn * 0.24 * t * comfort);
   stage.fill.position.set(stage.camera.position.x, 5, stage.camera.position.z);
-  stage.fill.intensity = lerp(2.1, 1.15, t);
+  stage.fill.intensity = lerp(1.5, 0.7, t);
   stage.camera.rotateZ(-p.vx * (F ? 0.0012 : 0.0035) * t - (SAVE.tilt && motion.live ? motion.steer() * 0.035 * t : 0));
   fov = damp(
     fov,

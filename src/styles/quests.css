@@ -28,7 +28,7 @@
 .nrsw-misspay {
   font-size: 14px;
 }
-.nrsw-misspay.nrsw-coin::before {
+.nrsw-misspay .nrsw-coin::before {
   width: 13px;
   height: 13px;
   margin-right: 5px;

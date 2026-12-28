@@ -59,7 +59,7 @@ export function charMat(tex, color, o = {}) {
   }
   m.onBeforeCompile = (s) => {
     s.uniforms.uRim = U.uRim;
-    s.uniforms.uRimK = { value: rimK === undefined ? 0.5 : rimK };
+    s.uniforms.uRimK = { value: rimK === undefined ? 0.2 : rimK };
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform vec3 uRim; uniform float uRimK;')
       .replace(
@@ -80,7 +80,7 @@ export class Nomad {
       pants = charMat('weave', 0x5b5068),
       sash = charMat('weave', 0xd39a3f),
       brass = charMat(null, 0xe0a94a, { roughness: 0.28, metalness: 0.85, emissive: 0x3a2405 }),
-      glass = charMat(null, 0x241203, { roughness: 0.08, metalness: 0.3, emissive: 0xff9a2e, emissiveIntensity: 0.55 });
+      glass = charMat(null, 0x3a1a04, { roughness: 0.06, metalness: 0.5, emissive: 0xc8641a, emissiveIntensity: 0.22 });
     const uvk = (g, u, v) => {
       const a = g.attributes.uv;
       for (let i = 0; i < a.count; i++) a.setXY(i, a.getX(i) * u, a.getY(i) * v);
@@ -286,7 +286,7 @@ export class Nomad {
     add(sat, uvk(new THREE.BoxGeometry(0.018, 0.2, 0.035), 0.3, 0.8), dark, 0.066, 0.02, -0.09);
     for (const k of [-1, 1]) add(sat, new THREE.BoxGeometry(0.024, 0.026, 0.042), brass, 0.07, -0.04, k * 0.09);
     /* head: turban coils, veil, goggles */
-    this.head = grp(this.torso, 0, 0.605, -0.004);
+    this.head = grp(this.torso, 0, 0.588, -0.008);
     this.head.scale.setScalar(0.84);
     const TB = grp(this.head, 0, 0, 0),
       VL = grp(this.head, 0, 0, 0),
@@ -294,7 +294,12 @@ export class Nomad {
     this.hg = { turban: TB, veil: VL, goggles: GG };
     add(this.head, headShape(), skin, 0, 0.115, -0.02);
     add(this.head, new THREE.CylinderGeometry(0.058, 0.068, 0.15, 16), skin, 0, -0.03, 0.012).rotation.x = 0.12;
-    add(TB, turban(), wrap, 0, 0.2, 0.004);
+    {
+      /* sits low on the nape and high on the brow */
+      const o = add(TB, turban(), wrap, 0, 0.178, 0.014);
+      o.rotation.x = 0.27;
+      o.scale.set(0.95, 1.02, 0.97);
+    }
     add(TB, hairShape(), hair, 0, 0.115 - 0.045, -0.02);
     add(TB, new THREE.CylinderGeometry(0.034, 0.034, 0.012, 12), brass, 0, 0.21, -0.178).rotation.x = Math.PI / 2;
     add(TB, new THREE.OctahedronGeometry(0.022, 0), gemM, 0, 0.21, -0.188).scale.set(1, 1.3, 0.6);
@@ -373,6 +378,41 @@ export class Nomad {
         -0.108
       ).rotation.x = Math.PI / 2;
     }
+    /* a round felt cap with a rolled rim, as they wear it in the mountains */
+    const CP = (this.hg.cap = grp(this.head, 0, 0, 0)),
+      felt = charMat('weave', 0x7d5f40, { roughness: 1 });
+    add(CP, hairShape(), hair, 0, 0.115 - 0.045, -0.02);
+    add(
+      CP,
+      turned(
+        [
+          [0.148, 0.15],
+          [0.16, 0.19],
+          [0.166, 0.222],
+          [0.152, 0.25],
+          [0.11, 0.268],
+          [0.05, 0.272],
+          [0.001, 0.268]
+        ],
+        1,
+        1,
+        22
+      ),
+      felt
+    );
+    for (let i = 0; i < 3; i++)
+      add(CP, uvk(new THREE.TorusGeometry(0.151 + i * 0.003, 0.0185, 8, 28), 9, 1), felt, 0, 0.158 + i * 0.022, 0.001).rotation.set(
+        Math.PI / 2,
+        0,
+        0
+      );
+    CP.rotation.x = 0.13;
+    for (let i = 0; i < 2; i++) {
+      const q = add(CP, new THREE.ConeGeometry(0.02, 0.24 - i * 0.05, 5), feather, 0.15, 0.3 - i * 0.02, 0.03 + i * 0.04);
+      q.rotation.set(0.5 + i * 0.25, 0, -0.35);
+      q.scale.x = 0.3;
+    }
+    add(CP, new THREE.CylinderGeometry(0.02, 0.02, 0.01, 10), brass, 0.172, 0.19, 0.03).rotation.z = Math.PI / 2;
     const HD = (this.hg.hood = grp(this.head, 0, 0, 0));
     add(HD, uvk(new THREE.SphereGeometry(0.205, 20, 14, Math.PI * 1.5 + 0.85, Math.PI * 2 - 1.7), 3, 2), cloth, 0, 0.12, 0.01).scale.set(
       1,
@@ -559,6 +599,9 @@ export class Nomad {
       K('rose');
       K('rider');
       K('lamp');
+      K('mirror');
+      K('chief');
+      K('archer');
       /* Zynep: wreath of roses, garland, basket of herbs, remedy bottles */
       {
         const rose = (par, x, y, z, r, m) => {
@@ -692,6 +735,228 @@ export class Nomad {
             0.12 - i * 0.055,
             0.41 - i * 0.068,
             -0.15 - i * 0.006
+          ).rotation.z = -0.85;
+      }
+      /* Muzkan: little mirrors sewn on the chest, a jewel on the brow, earrings, and a frame drum with jingles on her back */
+      {
+        const g1 = g.mirror,
+          glint2 = charMat(null, 0xe8f0ff, { roughness: 0.06, metalness: 0.9, emissive: 0x5a6b88, emissiveIntensity: 0.7 }),
+          hide = charMat('leather', 0xf1e3c4),
+          wood = charMat('leather', 0x8a3a1e),
+          disc = (par, x, y, z, r, tilt) => {
+            const o = grp(par, x, y, z);
+            o.rotation.set(tilt, Math.atan2(-x, 0.34), 0);
+            add(o, new THREE.CylinderGeometry(r, r, 0.006, 12), glint2).rotation.x = Math.PI / 2;
+            add(o, ring(r * 1.12, 0.0045, 3), brass);
+          };
+        for (let y = 0; y < 4; y++)
+          for (let x = -2; x <= 2; x++) {
+            const px = (x + (y % 2) * 0.5) * 0.05;
+            if (Math.abs(px) < 0.125) disc(g1, px, 0.4 - y * 0.055, -0.176 + px * px * 1.1 + y * 0.003, y % 2 ? 0.011 : 0.015, -0.06);
+          }
+        for (let i = 0; i < 11; i++) {
+          const t = (i / 10) * 2 - 1;
+          add(g1, ball(0.0105, 7, 5), i % 2 ? gemM : brass, t * 0.15, 0.485 - (1 - t * t) * 0.075, -0.155 - (1 - t * t) * 0.032);
+        }
+        const JW = (this.hg.jewel = grp(this.torso, 0, 0, 0));
+        for (let i = 0; i < 5; i++) add(JW, ball(0.0055, 6, 4), brass, 0, 0.868 - i * 0.012, -0.15 - i * 0.0065);
+        add(JW, new THREE.CylinderGeometry(0.018, 0.018, 0.006, 12), brass, 0, 0.8, -0.181).rotation.x = Math.PI / 2;
+        add(JW, ball(0.0105, 8, 6), gemM, 0, 0.8, -0.186);
+        add(JW, ball(0.006, 6, 4), glint2, 0, 0.777, -0.182);
+        for (const k of [-1, 1]) {
+          add(JW, ring(0.012, 0.003, 2), brass, k * 0.118, 0.65, -0.05);
+          add(JW, new THREE.ConeGeometry(0.02, 0.026, 9), brass, k * 0.118, 0.624, -0.05);
+          for (let i = 0; i < 4; i++)
+            add(JW, ball(0.004, 5, 4), glint2, k * 0.118 + Math.cos(i * 1.57) * 0.014, 0.607, -0.05 + Math.sin(i * 1.57) * 0.014);
+        }
+        this.head.attach(JW);
+        const M0 = packed('mirror', g1, 0, 0.23, 0.318),
+          M = grp(M0, 0, 0, 0);
+        M.rotation.x = Math.PI / 2 - 0.05;
+        harness(g1, 0.36, 0.25, 0.1);
+        add(M, uvk(new THREE.CylinderGeometry(0.18, 0.18, 0.062, 28, 1, true), 6, 0.4), wood);
+        add(M, uvk(new THREE.CylinderGeometry(0.173, 0.173, 0.05, 28), 1, 1), hide);
+        for (const k of [-1, 1]) add(M, ring(0.18, 0.009, 6), brass, 0, k * 0.03, 0).rotation.x = Math.PI / 2;
+        for (let i = 0; i < 8; i++) {
+          const t = i * 0.7854 + 0.39,
+            j = grp(M, Math.cos(t) * 0.184, 0, Math.sin(t) * 0.184);
+          for (const e of [-1, 1]) add(j, new THREE.CylinderGeometry(0.022, 0.022, 0.004, 10), brass, 0, e * 0.009, 0);
+        }
+        /* a painted star on the skin */
+        for (let i = 0; i < 8; i++) {
+          const t = i * 0.7854,
+            q = add(M, new THREE.ConeGeometry(0.022, 0.085, 3), i % 2 ? sash : wrap, Math.cos(t) * 0.066, 0.026, Math.sin(t) * 0.066);
+          q.rotation.set(Math.PI / 2, 0, 0);
+          q.rotation.z = -(t - Math.PI / 2);
+          q.scale.z = 0.08;
+        }
+        add(M, new THREE.CylinderGeometry(0.03, 0.03, 0.005, 14), glint2, 0, 0.03, 0);
+        for (let i = 0; i < 7; i++) {
+          const q = add(M0, new THREE.CylinderGeometry(0.0045, 0.0045, 0.11, 4), i % 2 ? sash : wrap, (i - 3) * 0.009, -0.24, 0.01);
+          q.rotation.z = (i - 3) * 0.07;
+        }
+        add(M0, ball(0.017, 8, 6), brass, 0, -0.187, 0.01);
+      }
+      /* Urbaab: a tall fan on his turban, a long moustache, a shawl folded over the shoulder, a studded shield and a curved sword */
+      {
+        const C1 = g.chief,
+          hide = charMat('leather', 0x3a2015),
+          CR = (this.hg.crest = grp(this.torso, 0, 0, 0));
+        for (let i = 0; i < 9; i++) {
+          const t = (i - 4) * 0.17,
+            q = grp(CR, 0.05 + Math.sin(t) * 0.02, 0.845, 0.02);
+          q.rotation.set(0.1, 0.25, -t - 0.12);
+          add(q, uvk(new THREE.BoxGeometry(0.036, 0.23, 0.006), 0.3, 1.6), wrap, 0, 0.12, (i % 2) * 0.007).rotation.y = i % 2 ? 0.5 : -0.5;
+          add(q, new THREE.BoxGeometry(0.034, 0.018, 0.008), brass, 0, 0.236, (i % 2) * 0.007).rotation.y = i % 2 ? 0.5 : -0.5;
+        }
+        this.head.attach(CR);
+        const MS = (this.hg.moustache = grp(this.head, 0, 0, 0));
+        for (const k of [-1, 1])
+          for (let i = 0; i < 5; i++) {
+            const u = i / 4,
+              q = add(
+                MS,
+                ball(0.0165 * (1 - u * 0.62), 8, 6),
+                hair,
+                k * (0.012 + u * 0.062),
+                0.0815 - Math.sin(u * 2.4) * 0.013 + u * u * 0.016,
+                -0.163 + u * 0.03
+              );
+            q.scale.set(1.35, 0.72, 0.75);
+          }
+        /* the shawl: down in front, over the left shoulder, down behind */
+        const shawl = (par, dx, m, w) => {
+          const o = add(
+            par,
+            uvk(
+              new THREE.TubeGeometry(
+                new THREE.CatmullRomCurve3(
+                  [
+                    [-0.13, 0.03, -0.163],
+                    [-0.135, 0.2, -0.176],
+                    [-0.14, 0.37, -0.176],
+                    [-0.15, 0.5, -0.137],
+                    [-0.155, 0.585, 0],
+                    [-0.145, 0.57, 0.13],
+                    [-0.135, 0.47, 0.232],
+                    [-0.13, 0.32, 0.25],
+                    [-0.13, 0.2, 0.25]
+                  ].map((v) => new THREE.Vector3(v[0] + dx, v[1], v[2]))
+                ),
+                34,
+                w,
+                7
+              ),
+              3,
+              14
+            ),
+            m
+          );
+          return o;
+        };
+        shawl(C1, -0.024, sash, 0.03);
+        shawl(C1, 0.022, wrap, 0.03);
+        shawl(C1, 0.055, bro, 0.012);
+        for (let i = 0; i < 6; i++) add(C1, new THREE.CylinderGeometry(0.004, 0.004, 0.06, 4), sash, -0.175 + i * 0.016, 0.0, -0.166);
+        const SH = packed('chief', C1, 0.03, 0.27, 0.262);
+        harness(C1, 0.4, 0.23, 0.12);
+        const D = grp(SH, 0, 0, 0);
+        D.rotation.x = Math.PI / 2 - 0.05;
+        add(D, uvk(new THREE.SphereGeometry(0.31, 28, 7, 0, 6.3, 0, 0.72), 3, 1), hide, 0, -0.232, 0);
+        add(D, ring(0.204, 0.0125, 4), brass, 0, 0.002, 0).rotation.x = Math.PI / 2;
+        add(D, ring(0.13, 0.006, 4), brass, 0, 0.05, 0).rotation.x = Math.PI / 2;
+        for (let i = 0; i < 4; i++) {
+          const t = i * 1.5708 + 0.785;
+          add(D, new THREE.SphereGeometry(0.03, 12, 6, 0, 6.3, 0, 1.4), brass, Math.cos(t) * 0.095, 0.057, Math.sin(t) * 0.095);
+          add(D, ball(0.0095, 7, 5), gemM, Math.cos(t) * 0.095, 0.088, Math.sin(t) * 0.095);
+        }
+        for (let i = 0; i < 16; i++) add(D, ball(0.0065, 5, 4), brass, Math.cos(i * 0.3927) * 0.172, 0.027, Math.sin(i * 0.3927) * 0.172);
+        for (let i = 0; i < 8; i++) {
+          const t = i * 0.7854;
+          add(D, new THREE.ConeGeometry(0.012, 0.05, 4), brass, Math.cos(t) * 0.036, 0.079, Math.sin(t) * 0.036).rotation.set(
+            Math.sin(t) * 1.45,
+            0,
+            -Math.cos(t) * 1.45
+          );
+        }
+        const sw = hook(C1, -0.225, 0.045, -0.01, 0.34, 0.03, [], 0.03),
+          blade2 = [];
+        for (let i = 0; i <= 10; i++)
+          blade2.push(new THREE.Vector3(0, -0.03 - i * 0.043, -0.05 + i * 0.019 + Math.sin((i / 10) * 3.14) * 0.035));
+        const sc = add(sw, uvk(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(blade2), 18, 0.017, 7), 1, 5), dark);
+        sc.scale.x = 0.62;
+        add(sw, ball(0.017, 8, 6), brass, 0, -0.462, 0.14);
+        add(sw, new THREE.BoxGeometry(0.02, 0.016, 0.1), brass, 0, -0.018, -0.056);
+        const hd = add(sw, new THREE.CylinderGeometry(0.0115, 0.013, 0.1, 8), brass, 0, 0.036, -0.074);
+        hd.rotation.x = -0.35;
+        add(sw, new THREE.CylinderGeometry(0.026, 0.026, 0.007, 12), brass, 0, 0.085, -0.092).rotation.x = -0.35;
+      }
+      /* Alee: a quiver of arrows and a horn bow across his back, a strap over the chest */
+      {
+        const A = g.archer,
+          horn = charMat('leather', 0x6b3a1c),
+          shaftM = charMat(null, 0xc9a56a, { roughness: 0.8 }),
+          fletch = charMat(null, 0xe9ded0, { roughness: 0.9, side: THREE.DoubleSide }),
+          Q0 = packed('archer', A, 0, 0.32, 0.262),
+          Q = grp(Q0, 0.04, 0.0, 0.012);
+        harness(A, 0.38, 0.22, 0.08);
+        Q.rotation.set(0.03, 0, -0.5);
+        add(
+          Q,
+          uvk(
+            lathe(
+              [
+                [0.001, -0.25],
+                [0.043, -0.25],
+                [0.05, -0.05],
+                [0.058, 0.17],
+                [0.05, 0.172]
+              ],
+              14
+            ),
+            2,
+            3
+          ),
+          leather
+        );
+        for (const y of [-0.2, -0.02, 0.15]) add(Q, ring(0.047 + (y + 0.2) * 0.031, 0.008, 3), brass, 0, y, 0).rotation.x = Math.PI / 2;
+        for (let i = 0; i < 7; i++) {
+          const t = i * 0.9,
+            r = i ? 0.03 : 0,
+            a = grp(Q, Math.cos(t) * r, 0.17, Math.sin(t) * r);
+          a.rotation.set(Math.sin(t) * 0.07, t, Math.cos(t) * -0.07);
+          const h = 0.15 + (i % 3) * 0.018;
+          add(a, new THREE.CylinderGeometry(0.0045, 0.0045, h, 5), shaftM, 0, h / 2, 0);
+          for (let j = 0; j < 3; j++)
+            add(a, new THREE.BoxGeometry(0.034, 0.062, 0.002), j ? fletch : sash, 0, h - 0.034, 0).rotation.y = j * 1.047;
+        }
+        const pts = [
+            [0.02, 0.45],
+            [-0.022, 0.41],
+            [-0.03, 0.34],
+            [0.03, 0.2],
+            [0.062, 0.09],
+            [0.05, 0],
+            [0.062, -0.09],
+            [0.03, -0.2],
+            [-0.03, -0.34],
+            [-0.022, -0.41],
+            [0.02, -0.45]
+          ].map(([x, y]) => new THREE.Vector3(x, y, 0)),
+          B = grp(Q0, -0.03, -0.01, 0.052);
+        B.rotation.z = 0.62;
+        add(B, uvk(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.0115, 7), 1, 8), horn);
+        add(B, new THREE.CylinderGeometry(0.0165, 0.0165, 0.1, 8), dark, 0.052, 0, 0);
+        for (const k of [-1, 1]) add(B, new THREE.CylinderGeometry(0.0145, 0.0145, 0.018, 8), brass, 0.035, k * 0.19, 0);
+        add(B, new THREE.CylinderGeometry(0.0022, 0.0022, 0.84, 4), fletch, -0.024, 0, 0);
+        for (let i = 0; i < 6; i++)
+          add(
+            A,
+            new THREE.CylinderGeometry(0.012, 0.012, 0.03, 7),
+            i % 2 ? brass : dark,
+            0.1 - i * 0.043,
+            0.4 - i * 0.052,
+            -0.166 - i * 0.003
           ).rotation.z = -0.85;
       }
       /* Mojtaba: a brass lantern on a crook over the shoulder, a bedroll, oil flasks, a quilted collar */
@@ -1092,7 +1357,30 @@ export class Nomad {
         const t = i * 0.785;
         add(sd, ball(0.0115, 6, 5), i % 2 ? gemM : brass, Math.cos(t) * 0.098, 0.038, Math.sin(t) * 0.098);
       }
-      this.armKit = { falconer: gl, armour: sd };
+      /* bangles, and an archer's bracer */
+      const bg = grp(this.aL[1], 0, 0, 0),
+        br = grp(this.aL[1], 0, 0, 0);
+      for (let i = 0; i < 7; i++)
+        add(bg, ring(0.0505 - i * 0.0012, 0.0052, 2), i % 3 === 1 ? gemM : brass, 0, -0.155 - i * 0.0125, 0).rotation.x = Math.PI / 2;
+      add(
+        br,
+        uvk(
+          lathe(
+            [
+              [0.062, -0.07],
+              [0.057, -0.14],
+              [0.048, -0.22]
+            ],
+            16
+          ),
+          1.5,
+          1.2
+        ),
+        leather
+      );
+      for (let i = 0; i < 3; i++)
+        add(br, ring(0.0605 - i * 0.0058, 0.006, 3), i === 1 ? brass : dark, 0, -0.088 - i * 0.054, 0).rotation.x = Math.PI / 2;
+      this.armKit = { falconer: gl, armour: sd, mirror: bg, archer: br };
     }
     this.contacts = [
       ...[this.lL, this.lR].flatMap((l) => [
@@ -1120,7 +1408,7 @@ export class Nomad {
       }),
       top = pins.reduce((q, v, i) => (i ? q + v.distanceTo(pins[i - 1]) : 0), 0);
     /* a sheet seen along its edge is all rim: it gets much less of that light than a limb */
-    this.cm = charMat('weave', 0xffffff, { side: THREE.DoubleSide, roughness: 0.9, alphaTest: 0.5, rimK: 0.12 });
+    this.cm = charMat('weave', 0xffffff, { side: THREE.DoubleSide, roughness: 0.9, alphaTest: 0.5, rimK: 0.05 });
     for (const k of [-1, 1]) {
       add(this.torso, new THREE.CylinderGeometry(0.034, 0.034, 0.016, 12), brass, k * 0.18, 0.49, -0.115).rotation.set(
         Math.PI / 2 - 0.5,
@@ -1144,9 +1432,9 @@ export class Nomad {
     this.cloak = new Cloth({
       cols: C,
       rows: 13,
-      len: 1.03,
-      wide: (v) => top * 1.04 + (1.22 - top) * Math.pow(v, 0.85),
-      natural: (v) => top * 0.94 + (0.8 - top) * v,
+      len: 0.94,
+      wide: (v) => top * 1.04 + (1.06 - top) * Math.pow(v, 0.85),
+      natural: (v) => top * 0.94 + (0.68 - top) * v,
       gather: 42,
       folds: 5,
       pins,
@@ -1333,6 +1621,7 @@ export class Nomad {
   }
   /* put on a hero: colours, headwear, gear */
   become(hi, oi) {
+    this.worn = hi + '/' + oi;
     const h = HEROES[hi] || HEROES[0],
       f = (OUTFITS[oi] && OUTFITS[oi].fit) || h.fit,
       M = this.mats;
@@ -1343,17 +1632,19 @@ export class Nomad {
     M.bro.color.setHex(f[3]).lerp(_white, 0.3);
     M.skin.color.setHex(h.skin);
     this.scarf.mesh.material.color.setHex(f[1]);
-    for (const k of ['turban', 'scarf', 'hood', 'helm']) this.hg[k].visible = h.head === k;
+    for (const k of ['turban', 'scarf', 'hood', 'helm', 'cap']) this.hg[k].visible = h.head === k;
     this.hg.veil.visible = !!h.veil;
     this.hg.goggles.visible = !!h.goggles;
     this.hg.face.visible = !h.goggles;
     this.hg.mouth.visible = !h.veil;
     this.hg.beard.visible = !!h.beard;
     this.hg.turban.position.y = h.veil ? 0 : 0.045;
-    this.scarf.mesh.visible = !['rose', 'rider'].includes(h.kit);
+    this.scarf.mesh.visible = !['rose', 'rider', 'mirror', 'archer'].includes(h.kit);
     this.hg.star.visible = !!h.star;
     this.hg.wreath.visible = h.kit === 'rose';
     this.hg.plume.visible = h.kit === 'rider';
+    this.hg.jewel.visible = h.kit === 'mirror';
+    this.hg.crest.visible = this.hg.moustache.visible = h.kit === 'chief';
     for (const k in this.gear) this.gear[k].visible = h.kit === k;
     for (const k in this.armKit) this.armKit[k].visible = h.kit === k;
     this.robe = !!h.dress;
@@ -1372,10 +1663,11 @@ export class Nomad {
       )
     );
     /* how many rows of the cloak lie under straps or cloth */
-    this.cloak.held = { courier: 2.6, blades: 2.6, rose: 3, rider: 2.6, lamp: 1.6 }[h.kit] || (this.drape ? 2.6 : 0);
+    this.cloak.held =
+      { courier: 2.6, blades: 2.6, rose: 3, rider: 2.6, lamp: 1.6, mirror: 3, chief: 2.6, archer: 2.6 }[h.kit] || (this.drape ? 2.6 : 0);
     /* under a shawl its corners start further in, clear of the arms */
     this.cloak.pins.forEach((q, i, A) => this.hook(q, (i / (A.length - 1)) * 2 - 1, this.drape ? 0.95 : 1.2));
-    this.crown = { turban: 0.212, scarf: 0.2, hood: 0.232, helm: 0.212 }[h.head]; // how wide the head is with what he wears on it
+    this.crown = { turban: 0.212, scarf: 0.2, hood: 0.232, helm: 0.212, cap: 0.19 }[h.head]; // how wide the head is with what he wears on it
     this.root.scale.setScalar(h.size || 1);
     this.cloak.fresh = this.scarf.fresh = true;
     this.fused.refresh();
@@ -1419,22 +1711,43 @@ export class Nomad {
           (Math.random() - 0.5) * 0.5,
           0.35,
           -G.speed * 0.72,
-          0.13,
-          0.55,
+          0.07,
+          0.34,
           0xf2f7fc,
           0,
-          0.34,
+          0.12,
           2.4
         );
     }
   }
   dress(i) {
     const k = SKINS[i] || SKINS[0];
-    if (this.cloakTex) this.cloakTex.dispose();
-    this.cloakTex = this.cm.map = cloakTexture(k);
+    this.skin = SKINS[i] ? i : 0;
+    /* the picture that glows is always there, black for cloaks that do not: one shader serves them all */
+    this.cm.map = this.cm.emissiveMap = this.sewn(this.skin);
     this.cm.emissive.set(k.glow);
-    this.cm.emissiveMap = k.glow ? this.cm.map : null;
-    this.cm.needsUpdate = true;
+  }
+  /* The cloth of a cloak takes a phone a moment to paint, so the last few are kept, and the shop asks for one before it is needed */
+  sewn(i) {
+    const R = (this.rolls ||= new Map());
+    let t = R.get(i);
+    if (!t) {
+      t = cloakTexture(SKINS[i]);
+      stage.renderer.initTexture(t);
+    }
+    R.delete(i);
+    R.set(i, t);
+    for (const k of [...R.keys()])
+      if (R.size > 3 && k !== i && k !== this.skin) {
+        R.get(k).dispose();
+        R.delete(k);
+      }
+    return t;
+  }
+  /* put on what is written down, and touch nothing that is on already */
+  wearing({ skin, hero, outfit }) {
+    if (this.skin !== skin) this.dress(skin);
+    if (this.worn !== hero + '/' + outfit) this.become(hero, outfit);
   }
   land(v) {
     this.sqv -= Math.min(3.4, v * 0.2);
@@ -1527,6 +1840,18 @@ export class Nomad {
         const w = Math.sqrt(0.232 * 0.232 - y * y) - 0.03;
         over(K, -w, y, 0, w, y, 0, 0.066, 0.066);
       }
+    /* the frame drum and the round shield, the same way */
+    if (kit === 'mirror' || kit === 'chief')
+      for (const y of [-0.15, -0.06, 0.06, 0.15]) {
+        const R = kit === 'mirror' ? 0.198 : 0.212,
+          w = Math.sqrt(R * R - y * y) - 0.03;
+        over(K, -w, y, 0, w, y, 0, 0.05, 0.05);
+      }
+    if (kit === 'chief') over(T, -0.13, 0.22, 0.25, -0.14, 0.5, 0.215, 0.04, 0.04);
+    if (kit === 'archer') {
+      over(K, 0.04 - 0.12, -0.22, 0.012, 0.04 + 0.085, 0.155, 0.012, 0.056, 0.062);
+      over(K, -0.03 + 0.24, -0.35, 0.052, -0.03 - 0.24, 0.33, 0.052, 0.03, 0.03);
+    }
     if (kit === 'rose') over(K, 0, 0.07, 0, 0, -0.13, 0, 0.148, 0.106);
     if (kit === 'lamp') over(K, -0.21, 0, 0, 0.21, 0, 0, 0.084, 0.084);
     if (kit === 'courier') {
@@ -1534,7 +1859,15 @@ export class Nomad {
       over(T, 0.118, 0.31, 0.24, 0.112, 0.52, 0.222, 0.017, 0.017);
       over(T, -0.125, 0.5, 0.236, -0.118, 0.55, 0.205, 0.017, 0.017);
     }
-    const Y = { blades: [0.07, 0.37, 0.215], rose: [0.09, 0.33, 0.24], rider: [0.13, 0.4, 0.23], lamp: [0.13, 0.46, 0.225] }[kit];
+    const Y = {
+      blades: [0.07, 0.37, 0.215],
+      rose: [0.09, 0.33, 0.24],
+      rider: [0.13, 0.4, 0.23],
+      lamp: [0.13, 0.46, 0.225],
+      mirror: [0.1, 0.36, 0.25],
+      chief: [0.12, 0.4, 0.23],
+      archer: [0.08, 0.38, 0.22]
+    }[kit];
     if (Y) for (const k of [-1, 1]) over(T, k * Y[0], Y[1], Y[2] + 0.004, k * 0.112, 0.52, 0.222, 0.017, 0.017);
     if (kit === 'rider')
       for (const k of [-1, 1]) {
@@ -1669,7 +2002,8 @@ export class Nomad {
     this.shapes.inv = _inv;
     /* the air he feels. A real runner never meets more than 10 m/s; the road here is faster than any legs, so the wind is not */
     const air = (dead ? 0.5 : 1.3) + (0.1 * speed + P.dash * 2.4 + gust * 0.8) * still * (1 - P.slide * 0.8);
-    _push[0] = 0;
+    /* the wind comes a little from his left, so the cloak streams out to the right of him */
+    _push[0] = 19 * still * clamp(speed / 14, 0, 1) * (1 - P.slide);
     _push[1] = clamp(this.acc, -14, 14) * 0.55;
     this.cloak.wrap = damp(this.cloak.wrap, p.roll > 0.06 ? 1 : 0, p.roll > 0.06 ? 30 : 9, h);
     if (this.cloak.wrap < 0.01) this.cloak.wrap = 0;
@@ -1886,7 +2220,7 @@ export class Nomad {
     }
     /* running feet are planted by their own path. Sliding, landing and falling use the lowest point he touches the ground with;
        the two are cross-faded */
-    const load = { rose: 0.5, rider: 0.35, lamp: 0.37, blades: 0.29, courier: 0.27 }[this.kit];
+    const load = { rose: 0.5, rider: 0.35, lamp: 0.37, blades: 0.29, courier: 0.27, mirror: 0.36, chief: 0.34, archer: 0.33 }[this.kit];
     if (load) {
       _p.set(0, 0.24, load).applyMatrix4(this.torso.matrixWorld);
       if (_p.y < low) low = _p.y;

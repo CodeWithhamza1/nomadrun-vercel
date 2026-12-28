@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { lerp, seeded } from '../core/helpers.js';
+import { clamp, lerp, seeded } from '../core/helpers.js';
+import { stone } from './stones.js';
 import { TABLE } from './textures.js';
 
 export const M4 = (x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx) =>
@@ -21,11 +22,13 @@ export function part(g, col, m, glow = 0, uv = 1, flat = false) {
     c = new THREE.Color(col),
     C = new Float32Array(n * 3),
     G = new Float32Array(n).fill(glow),
-    t = g.attributes.uv;
+    t = g.attributes.uv,
+    dark = g.userData.shade;
   for (let i = 0; i < n; i++) {
-    C[i * 3] = c.r;
-    C[i * 3 + 1] = c.g;
-    C[i * 3 + 2] = c.b;
+    const k = dark ? dark[i] : 1;
+    C[i * 3] = c.r * k;
+    C[i * 3 + 1] = c.g * k;
+    C[i * 3 + 2] = c.b * k;
   }
   if (uv !== 1) for (let i = 0; i < n; i++) t.setXY(i, t.getX(i) * uv, t.getY(i) * uv);
   g.setAttribute('color', new THREE.BufferAttribute(C, 3));
@@ -76,8 +79,18 @@ export function boxUV(g, k = 0.42) {
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   return g;
 }
-/* boulder: an icosphere cut by random planes, then roughened, so it has real chiselled faces and soft edges */
+/* A boulder: one of the scanned ones, turned and stretched a little so that no two look alike. The smooth kinds (small amp)
+   are wind-worn sandstone. Without the scans it is an icosphere cut by random planes, then roughened. */
+const ROUGH = 'abcdefghijkl',
+  WORN = ['cap1', 'drum1', 'cap2', 'drum2'];
 export function rock(r, amp = 0.25, seed = 1, det = 1) {
+  const s = stone(amp < 0.17 ? WORN[seed & 3] : ROUGH[Math.abs(Math.round(seed * 7)) % 12], r < 0.3 ? 2 : 2 - Math.min(det, 2), r);
+  if (s) {
+    const u = seeded(seed * 97 + 13),
+      k = () => 0.9 + u() * 0.2;
+    s.applyMatrix4(M4(0, 0, 0, 0, seed * 2.4, 0, k(), k(), k()));
+    return boxUV(s, 0.42);
+  }
   let g = new THREE.IcosahedronGeometry(r, det + 2);
   g.deleteAttribute('uv');
   g.deleteAttribute('normal');
@@ -114,6 +127,28 @@ export function rock(r, amp = 0.25, seed = 1, det = 1) {
 /* A standing face of bedded rock: a block whose sides step in and out along its layers, with a broken crown. Its foot goes
    well below the ground, so on a slope there is never an underside to see. w wide, h high, d deep. */
 export function cliff(w, h, d, seed, o = {}) {
+  const s = stone(seed & 1 ? 'crag1' : 'crag2', o.fine ? 0 : 1);
+  if (s) {
+    /* narrower towards the top, its foot in the ground */
+    const p = s.attributes.position,
+      taper = o.taper === undefined ? 0.3 : o.taper,
+      foot = h * 0.18 + 1.2;
+    s.applyMatrix4(M4(0, 0, 0, 0, (seed % 4) * 1.57));
+    for (let i = 0; i < p.count; i++) {
+      const t = clamp(p.getY(i) * 0.5 + 0.5, 0, 1),
+        k = 1.08 - taper * 1.3 * t * t;
+      p.setXYZ(i, p.getX(i) * k * w * 0.5, t * (h + foot) - foot, p.getZ(i) * k * d * 0.5);
+    }
+    const n = s.attributes.normal;
+    for (let i = 0; i < n.count; i++) {
+      const x = n.getX(i) / w,
+        y = n.getY(i) / (h + foot),
+        z = n.getZ(i) / d,
+        l = Math.hypot(x, y, z) || 1;
+      n.setXYZ(i, x / l, y / l, z / l);
+    }
+    return boxUV(s, 0.24);
+  }
   const sx = o.sx || 7,
     sy = o.sy || 9,
     sz = o.sz || 4,
