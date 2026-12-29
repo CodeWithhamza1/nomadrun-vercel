@@ -7,6 +7,10 @@
       "maxDuration": 20
     }
   },
+  "rewrites": [
+    { "source": "/privacy", "destination": "/privacy.html" },
+    { "source": "/delete-account", "destination": "/delete-account.html" }
+  ],
   "headers": [
     {
       "source": "/assets/(.*)",

@@ -34,13 +34,17 @@ const MESSAGES = {
   taken: 'That name is taken.',
   blocked: 'That name can not be used.',
   bad: 'Use 3 to 16 letters, numbers or _',
-  country: 'Choose a country.'
+  country: 'Choose a country.',
+  confirm_first: 'That code was entered too long ago. Ask for a new one.',
+  signed_out: 'That code no longer works. Ask for a new one.'
 };
 const words = (e) => MESSAGES[e.code] || 'Something went wrong on the server. Try again soon.';
+/* screens that ask for the code from an email */
+const WITH_CODE = ['code', 'reset', 'byecode'];
 const NAME_OK = /^[A-Za-z0-9_]{3,16}$/;
 
 export const accountUi = {
-  acct: { view: 'in', email: '', proof: null, fresh: '', again: 0, tick: 0 },
+  acct: { view: 'in', email: '', proof: null, fresh: '', again: 0, tick: 0, gone: false },
 
   initAccount() {
     if (!cloud.on) return;
@@ -84,6 +88,16 @@ export const accountUi = {
       audio.play('tap');
       this.leaveAccount();
     });
+    $('nrsw-byedone').addEventListener('click', () => this.closeSheet());
+    /* signed in, an account is deleted right here; everyone else gets the page that works without the game */
+    const bye = $('nrsw-setdelete');
+    bye.hidden = false;
+    bye.addEventListener('click', (e) => {
+      if (!cloud.signedIn || cloud.expired) return;
+      e.preventDefault();
+      this.openSheet('account');
+      this.accountView('bye');
+    });
     /* keep the form above the on-screen keyboard */
     if (window.visualViewport)
       visualViewport.addEventListener('resize', () => {
@@ -97,18 +111,18 @@ export const accountUi = {
   /* what to show first when the sheet opens */
   openAccount() {
     this.sheet.style.height = '';
-    if (cloud.signedIn && !cloud.expired) return this.accountView(cloud.link.named ? 'me' : 'name');
+    const inside = cloud.signedIn && !cloud.expired;
     let step = null;
     try {
       step = JSON.parse(localStorage.getItem(STEP_KEY));
     } catch {
       /* none */
     }
-    if (step && Date.now() - step.at < STEP_LIFE && ['code', 'reset'].includes(step.view)) {
+    if (step && Date.now() - step.at < STEP_LIFE && WITH_CODE.includes(step.view) && inside === (step.view === 'byecode')) {
       this.acct.email = step.email;
       return this.accountView(step.view);
     }
-    this.accountView('in');
+    this.accountView(!inside ? 'in' : cloud.link.named ? 'me' : 'name');
   },
   rememberStep(view) {
     try {
@@ -121,9 +135,11 @@ export const accountUi = {
 
   accountView(view) {
     const A = this.acct;
-    if (view === 'in' || view === 'up' || view === 'forgot') this.rememberStep(null);
+    if (view === 'me' && cloud.link && !cloud.link.named) view = 'name';
+    if (['in', 'up', 'forgot', 'me', 'bye'].includes(view)) this.rememberStep(null);
+    if (view === 'bye' && session.now) A.email = session.now.email;
     A.view = view;
-    if (view !== 'reset' && view !== 'code') {
+    if (!WITH_CODE.includes(view)) {
       A.proof = null;
       A.fresh = '';
     }
@@ -161,7 +177,7 @@ export const accountUi = {
       const first = [...shown.querySelectorAll('input,select')].find((e) => !e.value && !e.readOnly);
       if (first) first.focus();
     }
-    if (view === 'code' || view === 'reset') for (const e of shown.querySelectorAll('[data-codefield]')) e.hidden = !!A.proof;
+    if (WITH_CODE.includes(view)) for (const e of shown.querySelectorAll('[data-codefield]')) e.hidden = !!A.proof;
     if (view === 'code') this.askPassword();
     this.countdown();
   },
@@ -227,6 +243,29 @@ export const accountUi = {
     async name(v) {
       await cloud.rename(v.username.trim(), v.country);
       this.accountView('me');
+    },
+    async bye() {
+      await session.forDelete(this.acct.email);
+      this.codeSent('byecode');
+    },
+    /* the code works once, so if the deletion itself fails only that is tried again */
+    async byecode(v) {
+      const A = this.acct;
+      const form = document.querySelector('form[data-acct="byecode"]');
+      A.proof ||= await session.redeem(A.email, v.code);
+      form.querySelector('[data-codefield]').hidden = true;
+      try {
+        await session.remove(A.proof.access_token);
+      } catch (e) {
+        if (e.code === 'confirm_first' || e.code === 'signed_out') {
+          A.proof = null;
+          form.querySelector('[data-codefield]').hidden = false;
+        }
+        throw e;
+      }
+      cloud.erase();
+      A.gone = true;
+      this.accountView('gone');
     }
   },
 
@@ -278,7 +317,9 @@ export const accountUi = {
     A.again = Date.now() + AGAIN * 1000;
     this.countdown();
     try {
-      await (A.view === 'code' ? session.signUp(A.email) : session.forgot(A.email));
+      await { code: () => session.signUp(A.email), reset: () => session.forgot(A.email), byecode: () => session.forDelete(A.email) }[
+        A.view
+      ]();
       this.rememberStep(A.view);
     } catch (e) {
       A.again = e.seconds ? Date.now() + e.seconds * 1000 : 0;

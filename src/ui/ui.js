@@ -190,6 +190,8 @@ export const ui = {
     stage.viewBack = -1;
     document.body.dataset.sheet = '';
     if (!this.sheet) return;
+    /* the account that was played with is gone: start the page anew as a guest */
+    if (this.acct.gone) return location.reload();
     this.sheet.classList.remove('nrsw-on');
     this.sheet.inert = true;
     this.sheet = null;

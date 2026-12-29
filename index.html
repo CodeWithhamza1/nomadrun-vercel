@@ -441,6 +441,10 @@
             <div class="nrsw-syncrow" id="nrsw-syncrow" hidden>
               <span id="nrsw-syncnote" role="status"></span><button type="button" id="nrsw-syncnow">Sync now</button>
             </div>
+            <p class="nrsw-legalrow">
+              <a class="nrsw-legallink" href="/privacy" target="_blank" rel="noopener">Privacy policy</a
+              ><a class="nrsw-legallink" id="nrsw-setdelete" href="/delete-account" target="_blank" rel="noopener" hidden>Delete account</a>
+            </p>
           </div>
         </div>
       </div>
@@ -584,7 +588,10 @@
         </form>
         <form data-acct="up" novalidate hidden>
           <h2>Create account</h2>
-          <p class="nrsw-acctnote">Your username and country appear on the leaderboard. Your email never does.</p>
+          <p class="nrsw-acctnote">
+            Your username and country appear on the leaderboard. Your email never does. Accounts are for players aged 13 and over.
+            <a class="nrsw-legallink" href="/privacy" target="_blank" rel="noopener">Privacy policy</a>
+          </p>
           <label class="nrsw-acctfield"
             >Username<input
               name="username"
@@ -724,6 +731,41 @@
             <button type="button" class="nrsw-btn" id="nrsw-acctsave">Sync now</button
             ><button type="button" class="nrsw-btn" id="nrsw-acctout">Sign out</button>
           </div>
+          <button type="button" class="nrsw-acctlink nrsw-byelink" data-go="bye">Delete account</button>
+        </div>
+        <form data-acct="bye" novalidate hidden>
+          <h2>Delete account</h2>
+          <p class="nrsw-acctnote">The account of <b data-acctemail></b> will be deleted for good. This can not be undone. You lose:</p>
+          <ul class="nrsw-byelist">
+            <li>Your sign-in, username and country</li>
+            <li>Your coins, diamonds, characters and badges</li>
+            <li>Your runs and your places on the leaderboard</li>
+            <li>Everything the game keeps on this device</li>
+          </ul>
+          <p class="nrsw-accterr" role="alert"></p>
+          <button type="button" class="nrsw-btn nrsw-btn-main" data-go="me">Keep my account</button>
+          <button type="submit" class="nrsw-btn" data-busy="Sending">Email me a code to delete it</button>
+          <a class="nrsw-legallink" href="/delete-account" target="_blank" rel="noopener">What is deleted and what is kept</a>
+        </form>
+        <form data-acct="byecode" novalidate hidden>
+          <h2>Delete account</h2>
+          <p class="nrsw-acctnote">
+            Enter the code sent to <b data-acctemail></b>. Nothing there? Look in spam. Your account is deleted as soon as you confirm.
+          </p>
+          <label class="nrsw-acctfield" data-codefield
+            >Code<input class="nrsw-acctcode" name="code" autocomplete="one-time-code" inputmode="numeric" maxlength="12"
+          /></label>
+          <p class="nrsw-accterr" role="alert"></p>
+          <button type="submit" class="nrsw-btn nrsw-byebtn" data-busy="Deleting">Delete my account for good</button>
+          <button type="button" class="nrsw-btn" data-go="me">Keep my account</button>
+          <button type="button" class="nrsw-acctlink" data-resend>Send a new code</button>
+        </form>
+        <div data-acct="gone" hidden>
+          <h2>Account deleted</h2>
+          <p class="nrsw-acctnote" role="status">
+            Your account and everything saved with it are gone, also from this device. You can keep playing as a new guest.
+          </p>
+          <button type="button" class="nrsw-btn nrsw-btn-main" id="nrsw-byedone">Start again</button>
         </div>
       </div>
     </section>

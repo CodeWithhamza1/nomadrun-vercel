@@ -170,6 +170,49 @@
   opacity: 0.6;
   cursor: default;
 }
+/* deleting an account, and the links to the privacy policy */
+.nrsw-acctbox [data-acct='gone'] {
+  display: grid;
+  gap: 16px;
+}
+.nrsw-byelist {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0 0 0 20px;
+  color: #fbf5e9;
+}
+.nrsw-byelist li::marker {
+  color: #ffb3a8;
+}
+.nrsw-acctbox .nrsw-byebtn {
+  background: #a8382c;
+  color: #ffffff;
+}
+.nrsw-byelink {
+  color: #ffb3a8;
+}
+.nrsw-legallink {
+  display: inline-block;
+  padding: 10px 0;
+  font-weight: 600;
+  font-size: 14.5px;
+  color: #f2c069;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  touch-action: manipulation;
+}
+.nrsw-acctnote .nrsw-legallink {
+  padding: 4px 0;
+}
+.nrsw-legalrow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 28px;
+  margin: 8px 0 0;
+  padding-top: 6px;
+  border-top: 1px solid #323d49;
+}
 /* on phones the form starts at the top, clear of the keyboard */
 @media (hover: none) and (orientation: portrait) {
   .nrsw-sheet > .nrsw-acctbox {

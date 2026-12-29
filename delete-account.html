@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en" class="nrsw-legal-html">
+  <head>
+    <meta charset="utf-8" />
+    <title>Delete your account: Nomad's Run</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#11161c" />
+    <meta name="description" content="Delete your Nomad's Run account and the data saved with it, without the app." />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+    <link rel="stylesheet" href="/src/pages/legal.css" />
+  </head>
+  <body>
+    <main class="nrsw-legal-page">
+      <a class="nrsw-legal-home" href="/">Nomad's Run</a>
+      <h1 class="nrsw-legal-title">Delete your account</h1>
+      <p>
+        Here you can delete your account of the game Nomad's Run: The Shifting Wilds, made by KOFOX GAMES, the game studio of Muhammad
+        Hamza. You do not need the app. We send a code to your email address, and your account is deleted as soon as you enter it.
+      </p>
+
+      <section class="nrsw-remove-box" aria-labelledby="nrsw-remove-head">
+        <h2 class="nrsw-legal-head" id="nrsw-remove-head">Delete it now</h2>
+        <form class="nrsw-remove-form" id="nrsw-remove-ask" novalidate>
+          <label class="nrsw-remove-field"
+            >Email address of your account<input
+              type="email"
+              name="email"
+              autocomplete="email"
+              inputmode="email"
+              autocapitalize="none"
+              spellcheck="false"
+              maxlength="254"
+          /></label>
+          <p class="nrsw-remove-problem" role="alert"></p>
+          <button type="submit" class="nrsw-remove-btn" data-busy="Sending">Email me a code</button>
+        </form>
+        <form class="nrsw-remove-form" id="nrsw-remove-confirm" novalidate hidden>
+          <p>
+            If <b id="nrsw-remove-mail"></b> has an account, a code is on its way. Look in spam too. Entering it deletes the account for
+            good. This can not be undone.
+          </p>
+          <label class="nrsw-remove-field" id="nrsw-remove-codefield"
+            >Code from the email<input class="nrsw-remove-code" name="code" autocomplete="one-time-code" inputmode="numeric" maxlength="12"
+          /></label>
+          <p class="nrsw-remove-problem" role="alert"></p>
+          <button type="submit" class="nrsw-remove-btn" data-final data-busy="Deleting">Delete my account for good</button>
+          <button type="button" class="nrsw-remove-again" id="nrsw-remove-again">Send a new code</button>
+          <button type="button" class="nrsw-remove-again" id="nrsw-remove-back">Use another email address</button>
+        </form>
+        <div class="nrsw-remove-done" id="nrsw-remove-done" role="status" hidden>
+          <p><b>Your account is deleted.</b> There is nothing more to do.</p>
+        </div>
+        <noscript><p>This form needs JavaScript. You can also write to us, as described below.</p></noscript>
+      </section>
+
+      <h2 class="nrsw-legal-head">No access to that email address?</h2>
+      <p>
+        Write to <a href="mailto:maharhamza200019@gmail.com?subject=Delete%20my%20Nomad%27s%20Run%20account">maharhamza200019@gmail.com</a>
+        with your username and the email address of the account. We may ask a question or two to make sure that it is yours.
+      </p>
+
+      <h2 class="nrsw-legal-head">What is deleted, at once</h2>
+      <ul class="nrsw-legal-list">
+        <li>Your sign-in: email address, password and every open session</li>
+        <li>Your username and country</li>
+        <li>Your saved progress: coins, diamonds, characters, clothes, cloaks, badges, best scores and playing totals</li>
+        <li>Your run history, your weekly results and your places on the leaderboard</li>
+        <li>What the game keeps on the device, if you delete the account there</li>
+      </ul>
+
+      <h2 class="nrsw-legal-head">What is kept, for a limited time</h2>
+      <ul class="nrsw-legal-list">
+        <li>Copies of the leaderboard in our hosting network can show your username for up to an hour.</li>
+        <li>
+          A scrambled form of your email address and network address, which stops floods of emails. It is removed when the next code is sent
+          to anyone after 24 hours.
+        </li>
+        <li>
+          The security and delivery logs of the services that run the game (Supabase, Vercel and Resend). They can hold your email address,
+          network address and the time of a sign-in, an email or the deletion, and are removed on the schedule of each service.
+        </li>
+      </ul>
+      <p>
+        Progress on other devices you played on stays there until you clear the browser's data for the game, or the data of the app. It is
+        not connected to an account any more.
+      </p>
+      <p>
+        You can also keep your account and only leave the leaderboard: open it in the game and choose "Hide me". More about your data is in
+        the <a href="/privacy">privacy policy</a>.
+      </p>
+    </main>
+    <script type="module" src="/src/pages/delete-account.js"></script>
+  </body>
+</html>

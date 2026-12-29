@@ -1,5 +1,6 @@
 import { ApiError, rpc } from '../account/api.js';
 import { config } from '../account/config.js';
+import { forgetDevice } from '../account/device.js';
 import { session } from '../account/session.js';
 import { DEFAULTS, SAVE, guard, persist } from '../core/save.js';
 import { state } from '../game/state.js';
@@ -317,6 +318,16 @@ export const cloud = {
     if (stage.nomad) stage.nomad.wearing({ skin: 0, hero: 0, outfit: 0 });
     ui.progress();
     ui.sync();
+  },
+
+  /* the account was deleted: nothing of it stays on this device, and nothing is written any more until the page has started anew */
+  erase() {
+    clearTimeout(this.timer);
+    this.stale = true;
+    this.link = null;
+    session.now = null;
+    ranks.forget();
+    forgetDevice();
   },
 
   async rename(name, country) {

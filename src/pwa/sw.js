@@ -3,7 +3,7 @@
    Files under /assets/ carry a hash in their name and never change, so the saved copy is always right.
 
    What is stored on the phone, and nothing else:
-   - for everybody: the page, its code, fonts and icons (under 2 MB)
+   - for everybody: the page, its code, fonts and icons (under 2 MB), and the privacy and account deletion pages
    - for an installed game: the photographs the lands are made of and the recordings of effects, landscapes and weather (about
      12 MB together), and each tune once it has been played
    __VERSION__, __FILES__ and __MEDIA__ are filled in by vite.config.js on every build. */
@@ -12,6 +12,7 @@ const FILES = __FILES__;
 const MEDIA = __MEDIA__;
 const HEARD = 'nomadsrun-sounds';
 const PAGE = '/';
+const MORE = ['/privacy', '/delete-account']; // pages of their own beside the game
 const WAIT = 6000;
 
 const code = (f) => f.startsWith('/assets/');
@@ -23,7 +24,9 @@ self.addEventListener('install', (e) => {
       .then(async (c) => {
         /* named by their content: the copy the browser has just fetched for the page itself is the right one */
         await c.addAll([new Request(PAGE, { cache: 'reload' }), ...FILES.filter(code)]);
-        await Promise.allSettled(FILES.filter((f) => !code(f)).map((f) => c.add(f)));
+        await Promise.allSettled(
+          [...MORE.map((f) => new Request(f, { cache: 'reload' })), ...FILES.filter((f) => !code(f))].map((f) => c.add(f))
+        );
       })
       .then(() => self.skipWaiting())
   );
@@ -42,7 +45,11 @@ self.addEventListener('fetch', (e) => {
   const u = new URL(r.url);
   /* sign-in, sync and leaderboard calls are never cached here */
   if (r.method !== 'GET' || u.origin !== location.origin || u.pathname.startsWith('/api/')) return;
-  if (r.mode === 'navigate') return e.respondWith(page(e));
+  if (r.mode === 'navigate') {
+    /* any other address is the network's business: the game must not open in its place */
+    const at = MORE.includes(u.pathname) ? u.pathname : u.pathname === PAGE || u.pathname === '/index.html' ? PAGE : '';
+    return at ? e.respondWith(page(e, at)) : undefined;
+  }
   if (MEDIA.includes(u.pathname)) return e.respondWith(media(e, u.pathname));
   if (!FILES.includes(u.pathname) && !u.pathname.startsWith('/assets/')) return;
   e.respondWith(caches.match(u.pathname).then((hit) => hit || fetch(r)));
@@ -105,11 +112,11 @@ async function prune() {
   const c = await caches.open(HEARD);
   for (const q of await c.keys()) if (!MEDIA.includes(new URL(q.url).pathname)) await c.delete(q);
 }
-async function page(e) {
+async function page(e, at) {
   const c = await caches.open(VERSION);
   const net = fetch(e.request.url, { cache: 'no-cache' });
   net.catch(() => {});
-  const saved = await c.match(PAGE);
+  const saved = await c.match(at);
   if (!saved) return net;
   try {
     const q = await Promise.race([net, new Promise((_, no) => setTimeout(() => no(new Error('slow')), WAIT))]);
