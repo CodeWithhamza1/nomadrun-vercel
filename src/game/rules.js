@@ -13,6 +13,7 @@ import { director } from './director.js';
 import { events } from './events.js';
 import { finds } from './finds.js';
 import { forks } from './forks.js';
+import { cobra } from './cobra.js';
 import { blade } from './khanjar.js';
 import { shatter } from './obstacles.js';
 import { coins, powers } from './powerups.js';
@@ -34,7 +35,7 @@ import { biome, look, setBiome } from '../world/look.js';
 
 /* How well the feet hold the road, 1 = dry stone. Rain and ice let him slide past the lane and drift back;
    in the air and in a slide there is less to push against. */
-const grip = () => (1 - 0.42 * events.rain) * (biome === 2 ? 0.86 : 1);
+const grip = () => (1 - 0.42 * events.wet) * (biome === 2 ? 0.86 : 1);
 export const act = {
   /* flick: how fast the swipe was, 1 = ordinary. A sharp flick is a sharp push */
   lane(d, flick = 1) {
@@ -111,6 +112,7 @@ export const act = {
     p.dash = DASH_TIME * (hero().dashMul || 1);
     p.cool = DASH_COOLDOWN * (hero().coolMul || 1);
     G.dashes++;
+    cobra.hear(30);
     profile.add('dash');
     audio.play('dash');
     audio.duck(true);
@@ -129,6 +131,7 @@ export function overPit(slack = 0) {
 export const scoreMul = () => Math.min(3, (powers.on('double') ? 2 : 1) * (events.k && events.k !== 'gold' ? 1.5 : 1) * (G.pact ? 2 : 1));
 /* a mistake that did not end the run */
 export function slip() {
+  cobra.hear(34);
   G.hitThisLevel = true;
   quests.mark('hit');
   director.bad();
@@ -340,6 +343,7 @@ export function simulate(dt) {
       p.clean = false;
       stage.nomad.land(neat ? impact * 0.4 : impact);
       stage.shake = Math.max(stage.shake, clamp(impact / 70, 0, 0.28));
+      if (impact > 13 && !neat) cobra.hear(8);
       p.y = 0;
       p.vy = 0;
       p.air = 0;
@@ -458,8 +462,8 @@ export function simulate(dt) {
     G.reach = reach;
     setBiome(biomeAt(G.run));
     audio.ambient(biome);
-    audio.play('shift');
-    ui.biomeCard(BIOMES[biome].name);
+    if (biome !== biomeAt(G.run - BIOME_LEN)) audio.play('shift');
+    if (biome !== biomeAt(G.run - BIOME_LEN)) ui.biomeCard(BIOMES[biome].name);
   }
   return dz;
 }
@@ -496,9 +500,21 @@ export function collide(prev, dt) {
           G.gap -= 3;
           audio.play('squelch');
           ui.toast(
-            ['Quicksand', 'Bog', 'Slush', 'Deep ash', 'Mud', 'Crystal dust', 'Mud', 'Wet sand', 'Mud', 'Quicksand', 'Scree', 'Deep snow'][
-              o.b
-            ] + '  the storm gains',
+            [
+              'Quicksand',
+              'Bog',
+              'Slush',
+              'Deep ash',
+              'Mud',
+              'Crystal dust',
+              'Mud',
+              'Wet sand',
+              'Mud',
+              'Quicksand',
+              'Scree',
+              'Deep snow',
+              'Swamp'
+            ][o.b] + '  the storm gains',
             'warn'
           );
           stage.fx.burst(p.x, 0.2, 0, 8, BIOMES[o.b].dust, 2.4, 0.16, 0.6, -4);
@@ -794,7 +810,7 @@ function fell(o, prev) {
   return false;
 }
 /* Zynep's gift: once in a run, a fall is not the end */
-function secondWind() {
+export function secondWind() {
   if (!hero().rise || G.risen) return false;
   G.risen = 1;
   slip();
@@ -808,6 +824,7 @@ function secondWind() {
   return true;
 }
 export function smashObstacle(o) {
+  cobra.hear(24);
   goal('smash', 1);
   if (hero().loot) coins.add(hero().loot);
   if (['geyser', 'spore', 'beam', 'twister'].includes(o.type)) {

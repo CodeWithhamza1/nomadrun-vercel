@@ -8,7 +8,9 @@ import { crackMesh } from './traps.js';
 /* Holes in the road. The ground shader leaves out everything inside U.uPits (see world/terrain.js) and this mesh is the
    shaft underneath, with a lit edge front and back so the jump reads from far away. */
 const DEPTH = 9;
-const EDGE = [0xff5a24, 0xffc23a, 0xff8a3a, 0x58dcff, 0xff5f92, 0xffd83a, 0xffa62a, 0xff5a24, 0xffb12e, 0xff4a2a, 0xff6a24, 0xff5a2a];
+const EDGE = [
+  0xff5a24, 0xffc23a, 0xff8a3a, 0x58dcff, 0xff5f92, 0xffd83a, 0xffa62a, 0xff5a24, 0xffb12e, 0xff4a2a, 0xff6a24, 0xff5a2a, 0xff7a24
+];
 let shaft = null;
 let wall = null;
 const edges = [];

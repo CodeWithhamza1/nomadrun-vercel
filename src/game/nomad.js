@@ -1683,8 +1683,8 @@ export class Nomad {
       to = (k, v, up, down) => (w[k] = out ? 0 : w[k] + clamp(v - w[k], -down * h, up * h));
     w.t = 0;
     to('wet', Math.max(events.rain, river.wade(G.dist) ? 0.8 : 0), 0.22, 0.035);
-    to('snow', [0, 0, 0.7, 0, 0, 0, 0, 0, 0, 0, 0.3, 1][biome] * (1 - events.rain), 0.03, 0.05);
-    to('dust', Math.max([0.7, 0, 0, 0.6, 0, 0, 0, 0.2, 0, 0.35, 0.2, 0][biome], events.dust) * (1 - w.wet), 0.02, 0.05);
+    to('snow', [0, 0, 0.7, 0, 0, 0, 0, 0, 0, 0, 0.3, 1, 0][biome] * (1 - events.rain), 0.03, 0.05);
+    to('dust', Math.max([0.7, 0, 0, 0.6, 0, 0, 0, 0.2, 0, 0.35, 0.2, 0, 0][biome], events.dust) * (1 - w.wet), 0.02, 0.05);
     const tint = (c, base) =>
       c
         .copy(base)
@@ -1748,6 +1748,13 @@ export class Nomad {
   wearing({ skin, hero, outfit }) {
     if (this.skin !== skin) this.dress(skin);
     if (this.worn !== hero + '/' + outfit) this.become(hero, outfit);
+  }
+  /* a blade in the right hand: its grip is the origin, it points along +y */
+  grip(o) {
+    o.position.set(-0.012, -0.3, 0);
+    o.rotation.set(-1.75, 0, 0.16);
+    o.scale.setScalar(0.78);
+    this.aR[1].add(o);
   }
   land(v) {
     this.sqv -= Math.min(3.4, v * 0.2);

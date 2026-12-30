@@ -1,4 +1,5 @@
 import { vault } from '../render/vault.js';
+import { guide } from '../ui/guide.js';
 import { purchase } from '../ui/purchase.js';
 import { reward } from '../ui/reward.js';
 import { audio } from '../audio/audio.js';
@@ -75,6 +76,8 @@ export const input = {
       e.preventDefault();
       if (e.repeat) return;
       audio.init();
+      /* the guide card is up: any key goes on */
+      if (guide.on && state === 'playing') return guide.shut();
       if (k === 'l') act.lane(-1);
       if (k === 'r') act.lane(1);
       if (k === 'u') act.jump();
@@ -109,7 +112,7 @@ export const input = {
   down(e) {
     if (e.button > 0) return;
     const slot = e.target.closest && !!e.target.closest('.nrsw-slot'),
-      onUi = !slot && e.target.closest && e.target.closest('button,input,select,label,.nrsw-sheet,.nrsw-rw');
+      onUi = !slot && e.target.closest && e.target.closest('button,input,select,label,.nrsw-sheet,.nrsw-rw,.nrkc-card');
     this.pts.set(e.pointerId, {
       x: e.clientX,
       y: e.clientY,

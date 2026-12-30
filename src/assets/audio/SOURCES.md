@@ -29,6 +29,16 @@ Made with ElevenLabs on the Free plan: credit to elevenlabs.io is required and c
 - new_streak1 (streak day finished)
 - step_sand
 
+## ElevenLabs, King Cobra and Deep Jungle
+
+Made with ElevenLabs on the Starter plan (30 December 2026), which includes commercial use. Two takes of each:
+
+- cb_rise, cb_hiss, cb_strike, cb_spit, cb_body, cb_slam, cb_hurt, cb_die: the King Cobra
+- cb_arch, cb_omen: its first appearance, the warning before the jungle
+- cb_block, cb_slash, cb_gem, cb_crown: shield, talwar, crown
+- nw_talwar, nw_aegis, nw_wind: the three powers
+- jg_bird, jg_monkey, amb_jungle: the jungle itself
+
 ## Moodist collection
 
 Pixabay Content License or CC0 (free in games, also commercial; not to be sold or offered as separate sound files)
@@ -93,6 +103,8 @@ CC0 1.0, through the `game-sound-effects` package
 - ground_slam-5 (opengameart-sound-effect-10/100-cc0-sfx/100-CC0-SFX_0/slam_01.ogg)
 - heartbeat-1 (opengameart-sound-effect-11/heartbeat-sounds/heartbeat_fast_0.wav)
 - heartbeat-2 (opengameart-sound-effect-11/heartbeat-sounds/heartbeat_slow_0.wav)
+- hiss-1 (opengameart-sound-effect-12/steam-release-sounds/steam_hisses/steam hisses - Marker #1.wav)
+- hiss-3 (opengameart-sound-effect-12/steam-release-sounds/steam_hisses/steam hisses - Marker #3.wav)
 - hiss-4 (opengameart-sound-effect-12/steam-release-sounds/steam_hisses/steam hisses - Marker #4.wav)
 - horse-1 (opengameart-sound-effect-8/baby-animals-sounds-pack/baby-animals_0/Whinny.ogg)
 - ice-1 (opengameart-sound-effect/150-combat-sound-effects/150gameeffectsounds/04_magic_spells/Ice Spell Impact 3_s06.wav)

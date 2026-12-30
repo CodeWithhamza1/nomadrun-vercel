@@ -12,7 +12,7 @@ import { biome } from '../world/look.js';
    score.js looks after everything that sounds all the time: music, the land, the weather. */
 
 /* what lies under his feet, by land */
-const GROUND = ['Sand', 'Soil', 'Snow', 'Rock', 'Soil', 'Rock', 'Rock', 'Rock', 'Grass', 'Grass', 'Rock', 'Snow'];
+const GROUND = ['Sand', 'Soil', 'Snow', 'Rock', 'Soil', 'Rock', 'Rock', 'Rock', 'Grass', 'Grass', 'Rock', 'Snow', 'Rock'];
 /* the jinn share recordings; pitch and element make each one its own */
 /* none of them far below the recording: what is only deep is only felt, and a phone speaker plays nothing under 400 Hz */
 const VOICE = { ghul: 0.95, silat: 1.18, marid: 0.87, ifrit: 0.91, shiqq: 1.07, khinzab: 1.22, qareen: 1, ghawwas: 0.83 };
@@ -30,7 +30,14 @@ const PUNCH = {
   foeDie: 2.4,
   stumble: 0.3,
   horn: 0.8,
-  quake: 1.2
+  quake: 1.2,
+  cb_arch: 1.6,
+  cb_rise: 3,
+  cb_strike: 0.6,
+  cb_slam: 0.3,
+  cb_block: 0.7,
+  cb_hurt: 0.5,
+  cb_die: 2.8
 };
 /* never dropped when the phone is busy with other voices */
 const FIRST = new Set([
@@ -42,6 +49,14 @@ const FIRST = new Set([
   'jGrowl',
   'jHurt',
   'jDie',
+  'cb_arch',
+  'cb_rise',
+  'cb_hiss',
+  'cb_strike',
+  'cb_slam',
+  'cb_block',
+  'cb_hurt',
+  'cb_die',
   'zap',
   'relic',
   'tap',
@@ -61,7 +76,7 @@ const ROOM_FOR = (small ? 14 : 34) * 1048576; // bytes of decoded sound to keep
 /* how late a sound may still come, in seconds: a step that is late is wrong, a jinn's roar that is late is still his roar */
 const STRICT = /^(step|slide[SRG]|gear|coin$|chime|swish|jump|land|whoosh|near|tap|toss|arrow|wings|pebble)/,
   PATIENT =
-    /^([jc][A-Z]|el_|foe|pw_|sp_|level|relic|coins|crash|horn|quake|dust|zap|power|shift|smash|thunder|blade|go$|gem|key|streak|treasure|vault|revive|fuse|mirror)/;
+    /^([jc][A-Z]|cb_|el_|foe|pw_|sp_|level|relic|coins|crash|horn|quake|dust|zap|power|shift|smash|thunder|blade|go$|gem|key|streak|treasure|vault|revive|fuse|mirror)/;
 
 export const audio = {
   ctx: null,
@@ -99,7 +114,8 @@ export const audio = {
       'jinn',
       'world',
       'reward',
-      'spot'
+      'spot',
+      'jungle'
     ];
     for (const n of [...list, 'music-duel'])
       await file(n)
@@ -279,11 +295,22 @@ export const audio = {
     this.want('ahead', ['step' + GROUND[b], 'slide' + GROUND[b]]);
     for (const n of score.needs(b)) file(n);
   },
-  /* the jinn is on its way. Its voice and its music are kept until it is gone, however long the road makes it wait */
-  meet(id) {
+  /* the jinn is on its way. Its voice and its music are kept until it is gone, however long the road makes it wait.
+     quiet: the King Cobra, seen from far away and perhaps not to be woken */
+  meet(id, quiet) {
     this.foe = id;
     clearTimeout(this.bye);
-    file('music-duel', true);
+    if (!quiet) file('music-duel', true);
+    if (id === 'cobra')
+      return this.want(
+        'foe',
+        quiet
+          ? ['cb_hiss', 'cb_rise']
+          : [
+              ...['cb_arch', 'cb_rise', 'cb_hiss', 'cb_strike', 'cb_spit', 'cb_body', 'cb_slam', 'cb_block'],
+              ...['cb_hurt', 'cb_gem', 'cb_slash', 'cb_die', 'cb_crown', 'foeHit', 'foeOpen', 'blade', 'smash', 'relic', 'coins']
+            ]
+      );
     this.want('foe', [
       ...[
         'jBoom',

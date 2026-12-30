@@ -33,6 +33,21 @@ const serviceWorker = () => ({
   }
 });
 
+/* The site only runs scripts it knows. The one script written straight into index.html (the Google tag) is known by its
+   fingerprint, and a browser would silently refuse it if the two did not match, so the build stops instead. */
+const inlineScripts = () => ({
+  name: 'nomadsrun-inline-scripts',
+  apply: 'build',
+  writeBundle(_, bundle) {
+    const rules = readFileSync('vercel.json', 'utf8');
+    for (const f of PAGES)
+      for (const [, code] of String(bundle[f].source).matchAll(/<script>([\s\S]*?)<\/script>/g)) {
+        const print = `'sha256-${createHash('sha256').update(code.replace(/\r\n?/g, '\n')).digest('base64')}'`;
+        if (!rules.includes(print)) throw new Error(`${f}: put ${print} into script-src in vercel.json, in place of the old sha256.`);
+      }
+  }
+});
+
 /* VITE_ values end up inside the public game file. A secret key there would hand the database to everyone, so the build stops. */
 function refuseSecretKey(key = '') {
   let role = '';
@@ -50,7 +65,7 @@ function refuseSecretKey(key = '') {
 export default defineConfig(({ mode }) => {
   refuseSecretKey(loadEnv(mode, process.cwd(), 'VITE_').VITE_SUPABASE_KEY);
   return {
-    plugins: [serviceWorker()],
+    plugins: [serviceWorker(), inlineScripts()],
     build: {
       target: 'es2020',
       assetsInlineLimit: 0,

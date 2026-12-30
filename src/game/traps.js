@@ -18,8 +18,12 @@ import { canvasOf } from '../render/textures.js';
    move   what it does each frame; z is metres past the runner (negative = ahead), eta the seconds until it arrives
    The rule for all of them: a clear sign from far away, and everything decided SETTLE seconds before arrival.
    Things that come towards the runner only look nearer sooner; their place in the pattern never moves. */
-const STONE = [0xc98556, 0x8f7a9e, 0xbfdcf0, 0x8a7a76, 0xb9a06c, 0xb79ae0, 0x9aa6b2, 0xd8bf92, 0x9a968a, 0xcab48a, 0xb0aaa0, 0xc4d0dc];
-const MIRE = [0x7a4a1e, 0x3f4a2a, 0x9cc4dc, 0x55413c, 0x6a5a34, 0x8a5fc0, 0x5a6a78, 0x9a8a5a, 0x3a3222, 0x6a5430, 0x5a5650, 0xa8bccc];
+const STONE = [
+  0xc98556, 0x8f7a9e, 0xbfdcf0, 0x8a7a76, 0xb9a06c, 0xb79ae0, 0x9aa6b2, 0xd8bf92, 0x9a968a, 0xcab48a, 0xb0aaa0, 0xc4d0dc, 0x9a947a
+];
+const MIRE = [
+  0x7a4a1e, 0x3f4a2a, 0x9cc4dc, 0x55413c, 0x6a5a34, 0x8a5fc0, 0x5a6a78, 0x9a8a5a, 0x3a3222, 0x6a5430, 0x5a5650, 0xa8bccc, 0x34402a
+];
 const IRON = 0x3a3f4e;
 const EMBER = 0xff5a24;
 const SEG = 20;

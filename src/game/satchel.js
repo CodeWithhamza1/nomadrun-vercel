@@ -6,8 +6,7 @@ import { COMBOS, COMBO_WINDOW, FEARS, comboOf } from '../data/combos.js';
 import { hero } from '../data/heroes.js';
 import { POWERS, powerOf } from '../data/powers.js';
 import { hoard } from './hoard.js';
-import { warden } from './jinn.js';
-import { blade } from './khanjar.js';
+import { foe, fighting } from './foes.js';
 import { powers } from './powerups.js';
 import { quests } from './quests.js';
 import { G, p, state } from './state.js';
@@ -109,7 +108,7 @@ export const satchel = {
     profile.tally('powers', k);
     powers.fire(k);
     ui.flash();
-    if (blade.fighting() && FEARS[warden.kind.id] === k) warden.dread(k);
+    if (fighting() && FEARS[foe().kind.id] === k) foe().dread(k);
     const other = [...Object.keys(powers.live).filter((q) => powers.on(q)), ...this.recent.map((r) => r[0])].find((q) => comboOf(q, k));
     if (other) this.combine(comboOf(other, k));
     this.recent.push([k, 0]);

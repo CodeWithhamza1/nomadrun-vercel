@@ -5,6 +5,7 @@ import { FOREST, PASS, STEPPE, journey } from '../data/biomes.js';
 import { charm } from './charm.js';
 import { director } from './director.js';
 import { events } from './events.js';
+import { cobra } from './cobra.js';
 import { warden } from './jinn.js';
 import { blade } from './khanjar.js';
 import { powers } from './powerups.js';
@@ -173,6 +174,7 @@ export function go(next, data) {
   }
   if (next === 'gameover') endRun(data);
   if (next === 'calibrating' || next === 'menu') {
+    cobra.reset();
     warden.reset();
     blade.reset();
     powers.reset();

@@ -1,0 +1,236 @@
+/* The King Cobra's guide: a card that stops the run, a note while running, and the tray of its three powers */
+.nrkc-card {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  padding: calc(16px + env(safe-area-inset-top)) 18px calc(16px + env(safe-area-inset-bottom));
+  background: rgba(6, 14, 12, 0.62);
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.22s,
+    visibility 0.22s;
+}
+.nrkc-card[data-on='true'] {
+  opacity: 1;
+  visibility: visible;
+}
+body:not([data-state='playing']) .nrkc-card {
+  display: none;
+}
+.nrkc-box {
+  width: min(100%, 380px);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 24px 22px 20px;
+  border-radius: 16px;
+  background: #10201c;
+  box-shadow:
+    inset 0 0 0 1px rgba(224, 168, 62, 0.38),
+    0 18px 50px rgba(0, 0, 0, 0.5);
+  color: #e6efe6;
+  text-align: left;
+}
+.nrkc-title {
+  margin: 0;
+  font:
+    400 30px/1.1 'Nrsw Display',
+    serif;
+  color: #f5cd7c;
+}
+.nrkc-text {
+  margin: 10px 0 16px;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.nrkc-arms {
+  display: grid;
+  gap: 12px;
+  margin: 0 0 20px;
+  padding: 0;
+  list-style: none;
+}
+.nrkc-arm {
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  gap: 12px;
+  align-items: center;
+}
+.nrkc-arm svg {
+  box-sizing: border-box;
+  width: 44px;
+  height: 44px;
+  padding: 7px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.34);
+  fill: currentColor;
+}
+.nrkc-armtext {
+  color: #c3d3c8;
+  font-size: 14px;
+  line-height: 1.35;
+}
+.nrkc-armtext b {
+  display: block;
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 600;
+}
+.nrkc-go {
+  width: 100%;
+  min-height: 50px;
+  border: 0;
+  border-radius: 12px;
+  background: #e0a83e;
+  color: #1b1405;
+  font: inherit;
+  font-size: 17px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.nrkc-go:active {
+  background: #c98f2a;
+}
+.nrkc-go:focus-visible {
+  outline: 3px solid #7ff0e6;
+  outline-offset: 3px;
+}
+@media (max-height: 460px) {
+  .nrkc-box {
+    width: min(100%, 660px);
+    padding: 16px 20px 14px;
+  }
+  .nrkc-title {
+    font-size: 24px;
+  }
+  .nrkc-text {
+    margin: 6px 0 12px;
+  }
+  .nrkc-arms {
+    grid-template-columns: repeat(3, 1fr);
+    margin-bottom: 14px;
+  }
+  .nrkc-arm {
+    grid-template-columns: 34px 1fr;
+    gap: 8px;
+  }
+  .nrkc-arm svg {
+    width: 34px;
+    height: 34px;
+    padding: 5px;
+  }
+  .nrkc-go {
+    min-height: 44px;
+  }
+}
+.nrkn-note {
+  position: absolute;
+  left: 50%;
+  top: calc(104px + env(safe-area-inset-top));
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  width: max-content;
+  max-width: calc(100% - 40px);
+  padding: 10px 18px;
+  border-radius: 12px;
+  background: rgba(8, 20, 17, 0.72);
+  color: #dfeae2;
+  font-size: 14px;
+  line-height: 1.3;
+  text-align: center;
+  opacity: 0;
+  transform: translate(-50%, -8px);
+  transition:
+    opacity 0.3s,
+    transform 0.3s;
+  pointer-events: none;
+}
+.nrkn-note[data-on='true'] {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+/* it goes at once: what comes next stands in the same place */
+.nrkn-note[data-on='false'] {
+  transition: none;
+}
+.nrkn-note b {
+  font:
+    400 22px/1.1 'Nrsw Display',
+    serif;
+  color: #f5cd7c;
+}
+/* two messages in the same place would cover each other */
+.nrsw-hud:has(.nrkn-note[data-on='true']) .nrsw-toast {
+  visibility: hidden;
+}
+.nrkt-tray {
+  position: absolute;
+  left: calc(18px + env(safe-area-inset-left));
+  top: calc(98px + env(safe-area-inset-top));
+  display: grid;
+  gap: 7px;
+  opacity: 0;
+  transition: opacity 0.3s;
+  pointer-events: none;
+}
+.nrkt-tray[data-on='true'] {
+  opacity: 1;
+}
+.nrkt-arm {
+  box-sizing: border-box;
+  position: relative;
+  width: 28px;
+  height: 28px;
+  padding: 4px;
+  border-radius: 50%;
+  background: rgba(8, 16, 14, 0.5);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.22);
+}
+.nrkt-arm svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: rgba(255, 255, 255, 0.34);
+}
+.nrkt-arm[data-have='true'] {
+  background: rgba(8, 16, 14, 0.72);
+  box-shadow: inset 0 0 0 1.5px currentColor;
+}
+.nrkt-arm[data-have='true'] svg {
+  fill: currentColor;
+}
+.nrkt-arm i {
+  position: absolute;
+  right: -3px;
+  bottom: -4px;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 700;
+  color: #ffffff;
+  text-shadow: 0 0 4px #000000;
+}
+/* while it sleeps the bar shows how much it has heard */
+.nrsw-foe[data-asleep='true'] b {
+  font-size: 18px;
+  color: #cfe3d6;
+}
+.nrsw-foe[data-asleep='true'] .nrsw-foebar i {
+  background: #f2b84b;
+}
+.nrsw-foe[data-asleep='true'][data-loud='true'] .nrsw-foebar i {
+  background: #e2484a;
+}
+.nrsw-foe[data-king='true'] .nrsw-foefear {
+  display: none;
+}
+.nrsw-foe[data-king='true'] .nrsw-foebar {
+  width: 148px;
+  height: 6px;
+}
+/* how often it has bitten decides the run: said also on the simple screen */
+body[data-focus='true'] .nrsw-hud .nrsw-foe[data-king='true'] #nrsw-foetip {
+  display: block;
+}

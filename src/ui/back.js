@@ -5,6 +5,7 @@ import { profile } from '../player/profile.js';
 import { SAVE } from '../core/save.js';
 import { purchase } from './purchase.js';
 import { reward } from './reward.js';
+import { guide } from './guide.js';
 import { ui } from './ui.js';
 
 /* The phone's Back button never throws the player out of the game. In a run it pauses, on a sheet it closes the sheet, and
@@ -76,6 +77,7 @@ export const back = {
   /* one press of Back */
   step() {
     if (this.open) this.shut();
+    else if (guide.on && state === 'playing') guide.shut();
     else if (purchase.shut()) return;
     else if (reward.back()) return;
     else if (ui.sheet) ui.closeSheet();

@@ -568,16 +568,65 @@ export const BIOMES = [
     dirt: 0.5,
     k: [4.5, 0.04, 18, 0.1],
     o: [0, 0.04]
+  },
+  {
+    name: 'Deep Jungle',
+    jinn: 1, // none is met here: the King Cobra rules it
+    tint: [
+      [1.22, 1.24, 1.14],
+      [0.54, 1.16, 0.44],
+      [0.86, 1.02, 0.78]
+    ],
+    air: 3,
+    shard: 'Temple token',
+    rip: [0, 0],
+    dust: 0x9aa084,
+    sky: 0x35605c,
+    haze: 0x5f8874,
+    sun: 0xffdf9c,
+    sunI: 5,
+    sunDir: [0.36, 0.5, -0.79],
+    hemiS: 0x9cc6b4,
+    hemiG: 0x37431f,
+    hemiI: 0.95,
+    rim: 0xffe39c,
+    rimI: 1.2,
+    fog: 0.0092,
+    glow: 0x000000,
+    path: 0xc6bfa0,
+    cloud: 0xe2ead2,
+    sil: 0x2d5a48,
+    mote: 0x37d6ff,
+    refl: 0xa6cfbe,
+    p: [0.55, 0, 0, 0],
+    ice: 0,
+    lava: 1,
+    water: 0.5,
+    wet: 1,
+    lift: 0x02070a,
+    gain: 0xfff5e2,
+    sat: 1.06,
+    shaft: 0xffe7a6,
+    shaftA: 0.17,
+    glare: 0.5,
+    mist: 0xcdeadc,
+    mistA: 0.14,
+    strata: 0x9a9478,
+    wild: 0.9,
+    m: [52, 40, 90, 0.012],
+    k: [2.6, 0.085, 3.2, 0.2],
+    o: [-3.3, 0.13]
   }
 ];
 export const NB = BIOMES.length;
 export const SEA = 7;
 /* which biome a distance falls in: the desert opens every run, the rest come in a fresh order each time */
-/* the four natural lands, built in world/nature.js */
+/* the five natural lands, built in world/nature.js */
 export const FOREST = 8,
   STEPPE = 9,
   PASS = 10,
-  SNOWS = 11;
+  SNOWS = 11,
+  JUNGLE = 12;
 export const natural = (b) => b >= FOREST;
 /* which lands border each other. A run is a walk over this map, so forest thins into grassland and a pass climbs into
    snow; no land follows one it has nothing to do with */
@@ -593,13 +642,30 @@ const LINKS = [
   [STEPPE, PASS, 1, SEA, SNOWS],
   [FOREST, 0, 4, PASS, 6],
   [FOREST, SNOWS, 6, 2],
-  [PASS, 2, FOREST]
+  [PASS, 2, FOREST],
+  [FOREST, 1, 4]
 ];
+/* The King Cobra's jungle is no land like the others: it is twice as long, and the way always leads there early, through one of
+   the lands around it, where the runner can arm himself. first -> [land between ->] gate -> jungle, jungle */
+const GATES = LINKS[JUNGLE];
+function toJungle(first, visits) {
+  const open = (b) => GATES.filter((g) => g !== first && g !== b && (LINKS[b].includes(g) || LINKS[g].includes(b))),
+    any = (a) => a[Math.floor(Math.random() * a.length)],
+    /* whoever knows the jungle already gets there a land later now and then */
+    late = visits && visits[JUNGLE] && Math.random() < 0.35 ? LINKS[first].filter((b) => !GATES.includes(b) && open(b).length) : [];
+  if (late.length) {
+    const b = any(late);
+    return [first, b, any(open(b)), JUNGLE, JUNGLE];
+  }
+  if (open(first).length) return [first, any(open(first)), JUNGLE, JUNGLE];
+  const b = any(LINKS[first].filter((q) => open(q).length));
+  return [first, b, any(open(b)), JUNGLE, JUNGLE];
+}
 /* a journey through every land once: the next is a neighbour not seen yet, or failing that the nearest one left */
 export function journey(first, visits) {
-  const o = [first],
+  const o = toJungle(first, visits),
     left = new Set(BIOMES.keys());
-  left.delete(first);
+  for (const b of o) left.delete(b);
   while (left.size) {
     const here = o[o.length - 1];
     let next = LINKS[here].filter((b) => left.has(b));
@@ -623,6 +689,8 @@ export function journey(first, visits) {
   }
   return o;
 }
+/* the land that lies right before the jungle: here the King Cobra's three powers are found (game/cobra.js) */
+export const beforeJungle = (run) => biomeAt(run) !== JUNGLE && biomeAt((Math.floor(run / BIOME_LEN) + 1.5) * BIOME_LEN) === JUNGLE;
 export const biomeAt = (run) => {
   const o = G.order || BIOMES.map((_, i) => i);
   return o[Math.max(0, Math.floor(run / BIOME_LEN)) % o.length];

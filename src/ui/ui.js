@@ -18,6 +18,7 @@ import { profile } from '../player/profile.js';
 import { fit } from '../render/camera.js';
 import { stage } from '../render/stage.js';
 import { back } from './back.js';
+import { guide } from './guide.js';
 
 export const ui = {
   sheet: null,
@@ -108,6 +109,7 @@ export const ui = {
         if (v.target === e) this.closeSheet();
       });
     back.init();
+    guide.init();
     reward.init();
     purchase.init();
     this.initProfile();

@@ -15,6 +15,7 @@ import { debris } from './game/debris.js';
 import { buildGear, carpet, coinMesh, falcon, gearFx, guardMesh, iconTex, pick3d, updateGear } from './game/gear-effects.js';
 import { mind } from './game/jinn-mind.js';
 import { warden } from './game/jinn.js';
+import { cobra } from './game/cobra.js';
 import { COIN } from './data/economy.js';
 import { hoard } from './game/hoard.js';
 import { finds } from './game/finds.js';
@@ -54,6 +55,7 @@ import { loadStones } from './render/stones.js';
 import { TEX, buildTextures } from './render/textures.js';
 import { vault } from './render/vault.js';
 import { app } from './ui/install.js';
+import { guide } from './ui/guide.js';
 import { reward } from './ui/reward.js';
 import { ui } from './ui/index.js';
 import { buildLife, flock, jellies } from './world/life.js';
@@ -76,7 +78,8 @@ import { buildLights, updateWorld } from './world/world.js';
 /* what the music was told last: it goes on while the road stands still behind the reward room */
 let heard = null;
 export function update(dt) {
-  if (state === 'paused') {
+  /* the guide card holds the run exactly as Pause does */
+  if (state === 'paused' || (guide.on && state === 'playing')) {
     updateCamera(dt);
     return;
   }
@@ -145,6 +148,7 @@ export function update(dt) {
   events.update(dt);
   track.update(dt, G.dist);
   warden.update(dt);
+  cobra.update(dt);
   blade.update(dt);
   updateGear(dt);
   stage.nomad.update(dt, p, G.speed, state === 'gameover' && G.cause !== 'storm' ? 'dead' : 'run');
@@ -174,9 +178,9 @@ export function update(dt) {
   stage.stormWall.visible = stage.camT < 0.98;
   stage.nextFlash -= dt;
   if (stage.nextFlash < 0) {
-    stage.nextFlash = rand(3, 9) * (1.3 - G.stormK);
+    stage.nextFlash = rand(3, 9) * (cobra.storm ? 0.6 : 1.3 - G.stormK);
     stage.flash = 1;
-    if ((G.stormK > 0.2 && state === 'playing') || state === 'menu')
+    if (((G.stormK > 0.2 || cobra.storm) && state === 'playing') || state === 'menu')
       audio.play('thunder', 0, { vol: state === 'menu' ? 0.3 : 0.45 + G.stormK * 0.5 });
   }
   stage.flash = Math.max(0, stage.flash - dt * 3.2);
@@ -363,6 +367,7 @@ export async function boot() {
   await breathe(0.88);
   buildTrack();
   warden.build();
+  cobra.build();
   blade.build();
   finds.build();
   forks.build();
@@ -555,6 +560,9 @@ export async function boot() {
       blade,
       pace,
       warden,
+      cobra,
+      guide,
+      landmarks,
       mind,
       flock,
       jellies,

@@ -98,6 +98,12 @@ export function patch(mat, o = {}) {
         `#include <color_fragment>
       if(uDet>0.01){ float gr=texture2D(uGrit,vMapUv*2.6).g, g2=texture2D(uGrit,vMapUv*0.63+0.31).g; diffuseColor.rgb*=mix(1.0,(0.55+0.9*gr)*(0.72+0.56*g2),uDet); }`
       );
+    /* a hide in colours of its own: the picture gives only where one scale ends and the next begins */
+    if (o.plates)
+      f = f.replace(
+        '#include <color_fragment>',
+        '#include <color_fragment>\ndiffuseColor.rgb*=mix(1.3,0.3,smoothstep(0.46,0.66,texture2D(roughnessMap,vRoughnessMapUv).b));'
+      );
     if (o.top)
       f = f.replace(
         o.pk ? 'normal=normalize(tbn*mapN);' : '#include <normal_fragment_maps>',
@@ -124,7 +130,19 @@ export function patch(mat, o = {}) {
     s.fragmentShader = f;
   };
   mat.customProgramCacheKey = () =>
-    JSON.stringify([!!o.pk, !!o.top, !!o.far, !!o.ice, !!o.mask, !!(o.glow || o.glowRef), !!o.mark, !!o.plain, o.ao === 0, o.sway || '']);
+    JSON.stringify([
+      !!o.pk,
+      !!o.top,
+      !!o.far,
+      !!o.ice,
+      !!o.mask,
+      !!(o.glow || o.glowRef),
+      !!o.mark,
+      !!o.plain,
+      o.ao === 0,
+      !!o.plates,
+      o.sway || ''
+    ]);
   return mat;
 }
 /* scenery grows out of the haze at the edge of its range instead of popping in */

@@ -3,7 +3,8 @@ import { audio } from '../audio/audio.js';
 import { buzz, rand } from '../core/helpers.js';
 import { SAVE } from '../core/save.js';
 import { hero } from '../data/heroes.js';
-import { warden } from './jinn.js';
+import { cobra } from './cobra.js';
+import { fighting, foe } from './foes.js';
 import { OBMAT, shatter } from './obstacles.js';
 import { powers } from './powerups.js';
 import { G, p, state } from './state.js';
@@ -14,7 +15,13 @@ import { stdMat } from '../render/shaders.js';
 import { stage } from '../render/stage.js';
 import { _v } from '../world/scenery.js';
 
-/* Seeks the jinn. With no jinn about it breaks one obstacle in the runner's lane, on a longer recharge. */
+/* a crescent, open towards where it came from */
+let moon = null;
+const crescent = () =>
+  (moon ||= merge(
+    [0, 1, 2].map((i) => part(new THREE.RingGeometry(0.8 - i * 0.06, 1.0 + i * 0.05, 26, 1, 0.45, 2.24), 0xffffff, M4(0, -0.9, i * 0.012)))
+  ));
+/* Seeks the jinn, or the King Cobra. With no jinn about it breaks one obstacle in the runner's lane, on a longer recharge. */
 export const blade = {
   list: [],
   cool: 0,
@@ -80,10 +87,14 @@ export const blade = {
       k.frustumCulled = h.frustumCulled = a.frustumCulled = false;
       k.scale.setScalar(1.5);
       a.scale.setScalar(1.35);
-      o.add(k, a, h);
+      /* the light the talwar throws (game/cobra.js) */
+      const c = new THREE.Mesh(crescent(), OBMAT.soft(0x7ff0e6, 0.95, true, null));
+      c.frustumCulled = false;
+      c.visible = false;
+      o.add(k, a, h, c);
       o.visible = false;
       stage.scene.add(o);
-      this.list.push({ o, k, a, on: false, p: new THREE.Vector3() });
+      this.list.push({ o, k, a, c, on: false, p: new THREE.Vector3() });
     }
   },
   reset() {
@@ -94,7 +105,7 @@ export const blade = {
     });
   },
   fighting() {
-    return warden.on && !['leave', 'away'].includes(warden.st);
+    return fighting();
   },
   target() {
     if (this.fighting()) return { jinn: true };
@@ -121,26 +132,31 @@ export const blade = {
     const b = this.list.find((q) => !q.on);
     if (!b) return;
     profile.add('khanjar');
-    const T = this.target();
+    const T = this.target(),
+      F = foe(),
+      /* against the King Cobra the talwar of light takes the dagger's place */
+      light = T && T.jinn && F === cobra && cobra.kit.talwar > 0;
     this.max = this.cool = (T && T.ob ? 5 : 0.85) * (hero().haste || 1) * (powers.still > 0 ? 0.12 : powers.on('fire') ? 0.4 : 1);
     b.on = true;
     b.t = b.told = 0;
     b.T = T;
     b.p.set(p.x + 0.3, p.y + 1.35, -0.3);
     b.more = hero().bow ? 1 : 0;
-    b.a.visible = !!b.more;
-    b.k.visible = !b.more;
+    b.a.visible = !!b.more && !light;
+    b.k.visible = !b.more && !light;
+    b.c.visible = b.light = light;
     b.o.visible = true;
     this.swing = 1;
-    audio.play(b.more ? 'arrow' : 'toss', 0, { pan: 0.15 });
+    audio.play(light ? 'cb_slash' : b.more ? 'arrow' : 'toss', 0, { pan: 0.15 });
     buzz(12);
     /* a jinn that is not busy casting may slip aside, more often on Hard */
-    if (T && T.jinn) b.miss = warden.st === 'stalk' && !(warden.cast > 0) && Math.random() < [0, 0, 0.1, 0.26][SAVE.jinn];
+    if (T && T.jinn) b.miss = F !== cobra && F.st === 'stalk' && !(F.cast > 0) && Math.random() < [0, 0, 0.1, 0.26][SAVE.jinn];
   },
   update(dt) {
     this.cool = Math.max(0, this.cool - dt);
     this.swing = Math.max(0, this.swing - dt * 3.4);
-    if (SAVE.autoThrow && this.cool <= 0 && state === 'playing' && this.fighting() && warden.st !== 'enter') this.toss();
+    const F = foe();
+    if (SAVE.autoThrow && this.cool <= 0 && state === 'playing' && this.fighting() && foe().st !== 'enter') this.toss();
     for (const b of this.list) {
       if (!b.on) continue;
       b.t += dt;
@@ -152,13 +168,16 @@ export const blade = {
       const g = _v;
       let r = 0.7;
       if (b.T && b.T.jinn && this.fighting()) {
-        g.copy(warden.pos);
-        g.y += 1.7 * warden.kind.scale;
+        if (F.aim) F.aim(g);
+        else {
+          g.copy(F.pos);
+          g.y += 1.7 * F.kind.scale;
+        }
         if (b.miss) {
-          g.x += warden.side * 2.2;
+          g.x += F.side * 2.2;
           if (b.t > 0.12 && !b.told) {
             b.told = 1;
-            warden.vel.x -= warden.side * 9;
+            F.vel.x -= F.side * 9;
           }
         }
         r = 1.1;
@@ -175,6 +194,11 @@ export const blade = {
       b.p.z += dz * st;
       b.o.position.copy(b.p);
       b.k.rotation.set(Math.PI / 2, 0, b.t * -34);
+      if (b.light) {
+        /* it leaves the blade as a crescent, turning flat as it flies */
+        b.c.rotation.set(-0.25, 0, 0.9 - b.t * 7);
+        b.c.scale.setScalar(0.7 + b.t * 2.4);
+      }
       b.a.rotation.set(Math.atan2(dy, Math.hypot(dx, dz)), Math.atan2(-dx, -dz), 0, 'YXZ');
       if (Math.random() < dt * 90)
         stage.fx.add(
@@ -186,14 +210,14 @@ export const blade = {
           3,
           powers.on('fire') ? 0.14 : 0.05,
           0.35,
-          powers.on('fire') ? 0xff7a1f : 0xffd98a,
+          b.light ? 0x7ff0e6 : powers.on('fire') ? 0xff7a1f : 0xffd98a,
           0,
           0.8,
           0.3
         );
       if (d < r + v * dt) {
         if (b.T && b.T.jinn && this.fighting()) {
-          if (!b.miss) warden.struck(b.p);
+          if (!b.miss) F.struck(b.p);
           else audio.play('swish');
         } else if (b.T && b.T.ob && !b.T.ob.gone) {
           shatter(b.T.ob);

@@ -8,9 +8,10 @@ import { stdMat } from '../render/shaders.js';
 import { wearRock } from '../render/photos.js';
 import { stage } from '../render/stage.js';
 import { block, horn } from './models.js';
+import { sheet, terrace } from './jungle.js';
 import { fallenLog } from './nature.js';
 import { river } from './rivers.js';
-import { terrainAt } from './terrain.js';
+import { clearing, terrainAt } from './terrain.js';
 
 /* Things that were here before the runner, a few hundred metres apart: what a caravan left behind, a tower nobody mans,
    the bones of something too large. Each says what kind of place this is and how small a person is in it.
@@ -258,16 +259,20 @@ function gateway() {
   ]);
 }
 const KINDS = {
-  giant: { make: giant, x: 0, tex: 'bark', lands: [8, 11, 1] },
+  giant: { make: giant, x: 0, tex: 'bark', lands: [8, 11, 1, 12] },
   bones: { make: bones, x: 0, tex: 'rock', base: 0xb8a88c, lands: [0, 2, 3, 5] },
   tower: { make: tower, x: 17, tex: 'rock', base: STONE, lands: [6, 9, 10, 11, 4] },
-  ruin: { make: ruin, x: 9.6, tex: 'rock', base: STONE, lands: [0, 3, 4, 5, 9] },
+  ruin: { make: ruin, x: 9.6, tex: 'rock', base: STONE, lands: [0, 3, 4, 5, 9, 12] },
   camp: { make: camp, x: 6.6, tex: null, lands: [0, 4, 6, 8, 9, 10, 11] },
   wreck: { make: wreck, x: 17, tex: 'bark', lands: [7, 0, 2] },
-  colossus: { make: colossus, x: 15, tex: 'rock', base: STONE, lands: [0, 1, 3, 4, 5, 6] },
-  gateway: { make: gateway, x: 0, tex: 'rock', base: STONE, lands: [2, 5, 6, 10, 0] }
+  colossus: { make: colossus, x: 15, tex: 'rock', base: STONE, lands: [0, 1, 3, 4, 5, 6, 12] },
+  gateway: { make: gateway, x: 0, tex: 'rock', base: STONE, lands: [2, 5, 6, 10, 0] },
+  /* `own`: cut stone that brings its picture along; `flow`: what moves on it */
+  falls: { make: terrace, x: 17, tex: 'rock', own: 'r_carve', flow: sheet, lands: [12] }
 };
-const TINT = [0xffe0b8, 0x9a94c8, 0xd4e8f8, 0x9a7a70, 0xe6ecc8, 0xd8b8f8, 0xa8b4c4, 0xffffff, 0xe4ecd4, 0xf4ead0, 0xf0ece6, 0xeef4fa];
+const TINT = [
+  0xffe0b8, 0x9a94c8, 0xd4e8f8, 0x9a7a70, 0xe6ecc8, 0xd8b8f8, 0xa8b4c4, 0xffffff, 0xe4ecd4, 0xf4ead0, 0xf0ece6, 0xeef4fa, 0xc8d4b0
+];
 
 export const landmarks = {
   list: [],
@@ -278,8 +283,9 @@ export const landmarks = {
       const q = KINDS[k],
         m = new THREE.Mesh(
           q.make(),
-          stdMat(q.base ? 'r_granite' : q.tex, {
-            lift: q.tex ? 1.5 : 1,
+          stdMat(q.own || (q.base ? 'r_granite' : q.tex), {
+            ...(q.own ? { base: 0xa89f80 } : {}),
+            lift: q.tex && !q.own ? 1.5 : 1,
             side: THREE.DoubleSide,
             ao: 0,
             ...(q.tex === 'bark' ? { mask: false } : {})
@@ -288,12 +294,14 @@ export const landmarks = {
       m.frustumCulled = false;
       m.castShadow = true;
       m.visible = false;
+      if (q.flow) m.add(q.flow());
       stage.scene.add(m);
       this.list.push({ k, m, s: -1e9, on: false });
     }
   },
   reset(dist) {
     for (const q of this.list) q.on = q.m.visible = false;
+    clearing.s = -1e9;
     this.next = dist + rand(90, 150);
     this.last = '';
   },
@@ -319,11 +327,18 @@ export const landmarks = {
     q.on = true;
     q.s = s;
     this.last = q.k;
+    if (q.k === 'falls') Object.assign(clearing, { s: s + 5, side, r: 17 });
     if (K.base) wearRock(q.m.material, b, K.base);
-    else q.m.material.color.setHex(TINT[b]);
+    else if (!K.own) q.m.material.color.setHex(TINT[b]);
     /* what stands on the left is the same thing turned round, so its good side always faces the trail */
-    q.m.rotation.y = K.x ? (q.k === 'ruin' || q.k === 'camp' ? (side < 0 ? Math.PI : 0) : side * (q.k === 'wreck' ? 0.5 : -0.65)) : 0;
-    q.m.position.set(x, K.x ? Math.min(terrainAt(x, s), 5) - 0.3 : 0, 0);
+    q.m.rotation.y = K.x
+      ? q.k === 'ruin' || q.k === 'camp'
+        ? side < 0
+          ? Math.PI
+          : 0
+        : side * (q.k === 'wreck' ? 0.5 : q.k === 'falls' ? -0.95 : -0.65)
+      : 0;
+    q.m.position.set(x, K.own ? -0.4 : K.x ? Math.min(terrainAt(x, s), 5) - 0.3 : 0, 0);
   },
   update(dist) {
     if (this.next < dist + 260) this.place();

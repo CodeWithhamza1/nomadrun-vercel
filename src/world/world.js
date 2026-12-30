@@ -72,7 +72,7 @@ export function updateWorld(dt, dist, dz, fogMul, stormK) {
     look.clouds,
     look.stars,
     look.aurora,
-    lerp(U.uLavaA.value * (1 - Math.min(1, U.uWatA.value)), U.uLavaB.value * (1 - Math.min(1, U.uWatB.value)), zone.t)
+    lerp(U.uLavaA.value * (1 - Math.min(1, 2 * U.uWatA.value)), U.uLavaB.value * (1 - Math.min(1, 2 * U.uWatB.value)), zone.t)
   );
   stage.hemi.color.copy(look.hemiS);
   stage.hemi.groundColor.copy(look.hemiG);

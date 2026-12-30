@@ -2,13 +2,30 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <!-- Google tag. The first script is allowed by its fingerprint in vercel.json: whoever changes it has to change that too, and the build says how -->
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag() {
+        dataLayer.push(arguments);
+      }
+      gtag('consent', 'default', { ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' });
+      gtag('consent', 'default', {
+        analytics_storage: 'denied',
+        region: 'AT BE BG CH CY CZ DE DK EE ES FI FR GB GR HR HU IE IS IT LI LT LU LV MT NL NO PL PT RO SE SI SK'.split(' ')
+      });
+      gtag('js', new Date());
+    </script>
+    <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-KC7NSFZP"></script>
     <title>Nomad's Run: The Shifting Wilds</title>
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="theme-color" content="#11161c" />
-    <meta name="description" content="Outrun the storm through twelve shifting lands. Jump, slide, dash and face the jinn." />
+    <meta
+      name="description"
+      content="Outrun the storm through thirteen shifting lands. Jump, slide, dash, face the jinn and the King Cobra."
+    />
     <meta name="application-name" content="Nomad's Run" />
     <meta name="apple-mobile-web-app-title" content="Nomad's Run" />
     <link rel="manifest" href="/manifest.webmanifest" />
@@ -168,9 +185,20 @@
         ><span class="nrsw-foebar"><i id="nrsw-foehp"></i></span><span id="nrsw-foetip"></span>
       </div>
       <div class="nrsw-card" id="nrsw-card"></div>
+      <div class="nrkt-tray" id="nrkt-tray" aria-hidden="true" data-on="false"></div>
+      <div class="nrkn-note" id="nrkn-note" role="status" data-on="false"><b id="nrkn-title"></b><span id="nrkn-text"></span></div>
       <div class="nrsw-level" id="nrsw-level"><b></b><span></span></div>
       <div class="nrsw-toast" id="nrsw-toast" role="status"></div>
       <div class="nrsw-hint" id="nrsw-hint"></div>
+    </div>
+
+    <div class="nrkc-card" id="nrkc-card" role="dialog" aria-modal="true" aria-labelledby="nrkc-title" data-on="false" inert>
+      <div class="nrkc-box nrsw-scroll">
+        <h2 class="nrkc-title" id="nrkc-title"></h2>
+        <p class="nrkc-text" id="nrkc-text"></p>
+        <ul class="nrkc-arms" id="nrkc-arms"></ul>
+        <button class="nrkc-go" id="nrkc-go" type="button"></button>
+      </div>
     </div>
 
     <div class="nrsw-screen nrsw-calib" data-screen="calibrating">
@@ -792,7 +820,7 @@
         </div>
         <div class="nrsw-tabs" role="group" aria-label="Guide">
           <button data-page="powers">Powers</button><button data-page="combos">Combos</button
-          ><button data-page="artefacts">Treasures</button><button data-page="jinn">Jinn</button>
+          ><button data-page="artefacts">Treasures</button><button data-page="jinn">Enemies</button>
         </div>
         <div class="nrsw-panes nrsw-scroll" id="nrsw-codexscroll">
           <p class="nrsw-jinnnote" id="nrsw-codexnote"></p>

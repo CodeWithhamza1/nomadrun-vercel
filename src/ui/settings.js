@@ -100,7 +100,7 @@ export const settingsUi = {
     [
       'game',
       'jinn',
-      'Jinn attacks',
+      'Enemy attacks (jinn, King Cobra)',
       'seg',
       [
         [0, 'Off'],

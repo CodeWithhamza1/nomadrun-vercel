@@ -21,7 +21,9 @@ export const WEATHER = [
   { n: 300, size: 0.05, asp: 1.5, col: 0xffe6a0, a: 0.75, vel: [0.7, -0.5, 0.5], sway: 1.6, add: 1 },
   { n: 300, size: 0.055, asp: 1.3, col: 0xfff0c8, a: 0.7, vel: [4.5, 0.25, 2], sway: 1.2, add: 0 },
   { n: 260, size: 0.05, asp: 1, col: 0xffffff, a: 0.6, vel: [5, -1.6, 2.5], sway: 1, add: 0 },
-  { n: 900, size: 0.075, asp: 1, col: 0xffffff, a: 0.92, vel: [3.4, -2.8, 2], sway: 0.9, add: 0 }
+  { n: 900, size: 0.075, asp: 1, col: 0xffffff, a: 0.92, vel: [3.4, -2.8, 2], sway: 0.9, add: 0 },
+  /* drops from the leaves and lit gnats */
+  { n: 340, size: 0.05, asp: 1.3, col: 0xffeba8, a: 0.8, vel: [0.5, -0.9, 0.4], sway: 1.7, add: 1 }
 ];
 export const BOX = new THREE.Vector3(44, 17, 64);
 export function particleMesh(w) {
@@ -130,7 +132,8 @@ export function updateCards(dt, dist) {
       if (s < dist - 12) seedCard(m, i, s + Math.ceil((dist - 12 - s) / d.span) * d.span);
     }
     u.uC.value.copy(d.kind ? look.mist : look.shaft);
-    u.uA.value = (d.kind ? look.mistA * (1 + gust * 0.8) : look.shaftA * (1 - gust * 0.5)) * perf.soft.shafts;
+    u.uA.value =
+      (d.kind ? look.mistA * (1 + gust * 0.8) : look.shaftA * (1 - gust * 0.5) * (1 - 0.85 * (stage.gloom || 0))) * perf.soft.shafts;
   }
 }
 /* The pursuing storm: a churning curtain behind the runner */

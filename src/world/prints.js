@@ -12,7 +12,7 @@ const OWN = 24,
   OLD = 46,
   N = OWN + OLD,
   STRIDE = 0.86;
-const SOFT = [0.85, 0.5, 0.45, 0.55, 0.65, 0.12, 0.35, 0.4, 0.6, 0.55, 0.35, 1];
+const SOFT = [0.85, 0.5, 0.45, 0.55, 0.65, 0.12, 0.35, 0.4, 0.6, 0.55, 0.35, 1, 0.1];
 let mesh = null,
   next = 0;
 const old = Array.from({ length: OLD }, (_, i) => ({ s: -1e9, i }));

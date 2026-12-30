@@ -711,13 +711,13 @@ export function floraDepth(o) {
 export const shots = {
   rt: null,
   n: 0,
-  cols: 4,
+  cols: 5,
   rows: 2,
   mat: null,
   take(geo, h, w) {
     const r = stage.renderer;
     if (!this.rt) {
-      this.rt = new THREE.WebGLRenderTarget(1024, 1024, {
+      this.rt = new THREE.WebGLRenderTarget(1280, 1024, {
         type: THREE.HalfFloatType,
         generateMipmaps: true,
         minFilter: THREE.LinearMipmapLinearFilter
@@ -741,7 +741,7 @@ export const shots = {
     const i = this.n++,
       x = i % this.cols,
       y = Math.floor(i / this.cols),
-      W = 1024 / this.cols,
+      W = 1280 / this.cols,
       H = 1024 / this.rows,
       m = new THREE.Mesh(geo, this.flat);
     m.frustumCulled = false;
@@ -762,7 +762,7 @@ export const shots = {
     this.rt.viewport.set(x * W, y * H, W, H);
     r.setRenderTarget(this.rt);
     r.render(this.scene, this.cam);
-    this.rt.viewport.set(0, 0, 1024, 1024);
+    this.rt.viewport.set(0, 0, 1280, 1024);
     r.setRenderTarget(null);
     r.toneMapping = tone;
     r.autoClear = auto;

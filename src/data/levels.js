@@ -82,7 +82,8 @@ export const NATIVE = [
   ['mire', 'snap', 'swing', 'topple'],
   ['tumble', 'twister', 'mire', 'snap'],
   ['drop', 'boulder', 'topple', 'swing'],
-  ['drop', 'tumble', 'twister', 'topple']
+  ['drop', 'tumble', 'twister', 'topple'],
+  ['snap', 'topple', 'drop', 'geyser']
 ];
 export const baseSpeed = (run) => {
   const r = Math.max(0, run);

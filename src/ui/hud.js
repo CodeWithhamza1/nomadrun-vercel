@@ -2,10 +2,12 @@ import * as THREE from 'three';
 import { DASH_COOLDOWN, LEVEL_LEN } from '../core/constants.js';
 import { $, clamp } from '../core/helpers.js';
 import { SAVE, persist } from '../core/save.js';
+import { beforeJungle } from '../data/biomes.js';
 import { hero } from '../data/heroes.js';
 import { FEARS } from '../data/combos.js';
 import { GLYPHS } from '../data/glyphs.js';
 import { ICON, POWERS, powerOf } from '../data/powers.js';
+import { cobra, jungleStart } from '../game/cobra.js';
 import { SIDES } from '../game/forks.js';
 import { hoard } from '../game/hoard.js';
 import { HAND_TIME, satchel } from '../game/satchel.js';
@@ -15,6 +17,7 @@ import { powers } from '../game/powerups.js';
 import { scoreMul } from '../game/rules.js';
 import { G, p, points, state } from '../game/state.js';
 import { motion } from '../input/motion.js';
+import { guide } from './guide.js';
 
 const KEY = 'M22 9a13 13 0 1 0 8 23l4 4v6h6v6h6v6h8v-8L34 26A13 13 0 0 0 22 9zM19 16a4 4 0 1 1 0 8 4 4 0 1 1 0-8z';
 const icon = (k) => (k === 'key' ? KEY : ICON[k]);
@@ -140,21 +143,52 @@ export const hudUi = {
   },
   foe(w) {
     const e = $('nrsw-foe'),
-      on = w && w.kind && !!w && w.on && w.st !== 'leave';
+      king = !!w && w.kind.id === 'cobra',
+      /* asleep: only while there is something to know */
+      asleep = king && w.st === 'far',
+      on = w && w.kind && !!w && (asleep ? w.noise > 4 || w.seen < 6 : (w.on || w.st === 'wake') && w.st !== 'leave');
     if (this.cache.foe !== on) {
       this.cache.foe = on;
       e.dataset.on = on;
     }
     if (!on) return;
+    if (king) return this.kingBar(w, asleep);
     const k = w.kind.name + w.hp + '/' + w.hpMax + '/' + w.guard + '/' + (w.st === 'expose');
     if (this.cache.foek === k) return;
     this.cache.foek = k;
+    e.dataset.king = e.dataset.asleep = false;
     $('nrsw-foename').textContent = w.kind.name;
     $('nrsw-foefear').setAttribute('d', ICON[FEARS[w.kind.id]]);
     $('nrsw-foefearname').textContent = powerOf(FEARS[w.kind.id]).name;
     $('nrsw-foehp').style.transform = `scaleX(${(w.hp / w.hpMax).toFixed(3)})`;
     $('nrsw-foetip').textContent = w.st === 'expose' ? 'Open: double damage' : `Dodge ${w.guard}/${w.need}`;
     e.dataset.open = w.st === 'expose';
+  },
+  /* the King Cobra has no fear to name. Awake: strength, and how often it has bitten. Asleep: how much it has heard */
+  kingBar(w, asleep) {
+    const e = $('nrsw-foe'),
+      open = w.st === 'open' || w.st === 'down',
+      v = asleep ? Math.round(w.noise / 4) / 25 : w.on ? Math.round((w.hp / w.hpMax) * 100) / 100 : 1,
+      k = 'king' + asleep + v + open + w.bites + w.guard + w.st;
+    if (this.cache.foek === k) return;
+    this.cache.foek = k;
+    e.dataset.king = true;
+    e.dataset.asleep = asleep;
+    e.dataset.loud = asleep && v > 0.55;
+    e.dataset.open = open;
+    $('nrsw-foename').textContent = asleep ? 'King Cobra, asleep' : 'King Cobra';
+    $('nrsw-foehp').style.transform = `scaleX(${v.toFixed(3)})`;
+    $('nrsw-foetip').textContent = asleep
+      ? v > 0.55
+        ? 'It hears you'
+        : 'Noise'
+      : w.st === 'open'
+        ? 'Dazed: strike or Dash'
+        : w.bites
+          ? `Bitten ${w.bites} of ${w.limit}`
+          : SAVE.focus || !w.guard
+            ? ''
+            : `Dodge ${Math.min(w.guard, w.need)}/${w.need}`;
   },
   cine(sec) {
     clearTimeout(this.ct);
@@ -210,7 +244,11 @@ export const hudUi = {
         foeLow: 'Low wave: jump it',
         foeHigh: 'High wave: slide under',
         foeOrb: 'It follows you: dodge late',
-        foeCharge: 'Charge: leave that lane, or Dash into it'
+        foeCharge: 'Charge: leave that lane, or Dash into it',
+        cobraBite: 'Bite: leave the marked lane',
+        cobraLow: touch ? 'Tail: swipe up to jump it' : 'Tail: jump it',
+        cobraHigh: touch ? 'Body above: swipe down to slide' : 'Body above: slide under it',
+        cobraSpit: 'Venom: take the clean lane, or jump it'
       }[type]
     );
     clearTimeout(this.ht);
@@ -219,6 +257,9 @@ export const hudUi = {
     return true;
   },
   hud() {
+    guide.tray(
+      !!cobra.hunt && cobra.st !== 'die' && (beforeJungle(G.run) || (jungleStart(G.run) >= 0 && jungleStart(G.run) !== cobra.done))
+    );
     this.satchel();
     if (this.cache.purse !== SAVE.coins) {
       const more = SAVE.coins > this.cache.purse,
