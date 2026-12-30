@@ -4,7 +4,7 @@
     "target": {
       "namespace": "android_app",
       "package_name": "com.kofoxgames.nomadsrun",
-      "sha256_cert_fingerprints": ["REPLACE_WITH_SHA256_OF_PLAY_APP_SIGNING_KEY", "REPLACE_WITH_SHA256_OF_UPLOAD_KEY"]
+      "sha256_cert_fingerprints": ["REPLACE_WITH_SHA256_OF_PLAY_APP_SIGNING_KEY", "2B:4A:2D:17:CE:21:86:9C:3F:E5:BA:49:C6:F9:E6:FD:FF:BD:0D:45:2A:52:E2:65:DC:2E:68:B2:06:1A:53:DE"]
     }
   }
 ]
