@@ -8,6 +8,7 @@ import { hero } from '../data/heroes.js';
 import { BEAT, LEVELS, NATIVE, REST, baseSpeed, levelOf, since, tune } from '../data/levels.js';
 import { debris } from './debris.js';
 import { GEM_EVERY, GEM_LANDS } from '../data/economy.js';
+import { cobra } from './cobra.js';
 import { finds } from './finds.js';
 import { forks } from './forks.js';
 import { coinMesh } from './gear-effects.js';
@@ -513,6 +514,8 @@ export const track = {
     while (this.next < dist + 185) {
       const s = this.next,
         run = s - start,
+        /* the King Cobra is on this stretch of road, or about to be */
+        held = cobra.holds(run),
         v = baseSpeed(run),
         n = levelOf(run) + tune.lift,
         gap =
@@ -521,7 +524,7 @@ export const track = {
             v * 1.2,
             v * director.gap * lerp(...REST, clamp((n - 1) / 32, 0, 1)) * lerp(1.06, 0.96, (run % LEVEL_LEN) / LEVEL_LEN)
           ) *
-            (this.duel ? 2.1 : 1) +
+            (this.duel || held ? 2.1 : 1) +
           rand(3);
       const into = run % BIOME_LEN;
       if (run > BIOME_LEN - 20 && (into < 40 || into > BIOME_LEN - 20)) {
@@ -559,7 +562,7 @@ export const track = {
         this.next = Math.max(past, s + 1);
         continue;
       }
-      if (!this.zone && !this.ride && !this.duel && s > this.rideAt) {
+      if (!this.zone && !this.ride && !this.duel && !held && s > this.rideAt) {
         const need = v * 5.8;
         if (into > 70 && into + need < BIOME_LEN - 30 && !(river.of(s) && river.of(s).s > s - 30 && river.of(s).s < s + need + 30)) {
           const len = this.crossing(s + v * 0.3, v, run);
@@ -569,7 +572,7 @@ export const track = {
         }
       }
       /* the places where a choice has to be made; never while something else has the road */
-      if (!this.zone && !this.ride && !this.duel && !forks.cur && !riddle.now && into > 60) {
+      if (!this.zone && !this.ride && !this.duel && !held && !forks.cur && !riddle.now && into > 60) {
         const wet = river.of(s),
           room = Math.min(BIOME_LEN - 30 - into, wet && wet.s > s - 30 ? wet.s - 26 - s : 1e9);
         const used = forks.plan(this, s, v, run, biomeAt(run), room);
@@ -931,9 +934,10 @@ export const track = {
                 0.3,
                 z,
                 6,
-                [0xd9925f, 0xb5487f, 0x4f9bea, 0x4a3a38, 0xdfd5b4, 0xc48aff, 0x8896a4, 0x3a3f4e, 0x8a8478, 0xc4ae84, 0xa09a90, 0xf0f6fc][
-                  o.b
-                ],
+                [
+                  0xd9925f, 0xb5487f, 0x4f9bea, 0x4a3a38, 0xdfd5b4, 0xc48aff, 0x8896a4, 0x3a3f4e, 0x8a8478, 0xc4ae84, 0xa09a90, 0xf0f6fc,
+                  0x8f8a74
+                ][o.b],
                 0,
                 3,
                 0,

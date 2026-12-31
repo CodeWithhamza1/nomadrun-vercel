@@ -4,9 +4,9 @@ export const COIN = [0, 1, 3, 8]; // bronze, silver, gold
 export const COIN_NAME = ['', 'Bronze', 'Silver', 'Gold'];
 /* Continuing a run is paid in diamonds and stays cheap: the price never goes past the last number */
 export const REVIVE = [1, 1, 2, 2, 3];
-/* everybody starts with a few. They are found only in the forests, the lava and the crystal lands, about one per visit */
+/* everybody starts with a few. They are found only in the forests, the jungle, the lava and the crystal lands, about one per visit */
 export const GEMS_FREE = 3;
-export const GEM_LANDS = [1, 3, 5, 8];
+export const GEM_LANDS = [1, 3, 5, 8, 12];
 export const GEM_EVERY = [850, 1350]; // metres
 export const PAY = {
   level: 1,

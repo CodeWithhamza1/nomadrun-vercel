@@ -4,9 +4,10 @@ import { audio } from '../audio/audio.js';
 import { BIOME_LEN, LANE } from '../core/constants.js';
 import { buzz, clamp, damp, lerp, pick, rand, seeded, smooth } from '../core/helpers.js';
 import { SAVE, persist } from '../core/save.js';
-import { BIOMES, biomeAt, natural } from '../data/biomes.js';
+import { BIOMES, JUNGLE, beforeJungle, biomeAt, natural } from '../data/biomes.js';
 import { hero } from '../data/heroes.js';
 import { JINN } from '../data/jinn.js';
+import { cobra } from './cobra.js';
 import { debris } from './debris.js';
 import { mind } from './jinn-mind.js';
 import { FEARS } from '../data/combos.js';
@@ -1722,12 +1723,17 @@ export const warden = {
         /* fetch its voice while it is still on its way */
         this.heard = this.nextAt;
         const b = biomeAt(this.nextAt + 60);
-        audio.meet(JINN[natural(b) ? BIOMES[b].jinn : b].id);
+        if (b !== JUNGLE && (cobra.tame || !beforeJungle(this.nextAt + 60)) && !cobra.on)
+          audio.meet(JINN[natural(b) ? BIOMES[b].jinn : b].id);
       }
       if (
         this.st === 'away' &&
         SAVE.jinn &&
         G.run > this.nextAt &&
+        /* the jungle has a ruler of its own, and in the land before it the road belongs to the search for its weaknesses,
+           until it has been beaten */
+        biomeAt(G.run) !== JUNGLE &&
+        (cobra.tame || !beforeJungle(G.run)) &&
         into > 60 &&
         into < 480 &&
         p.dash <= 0 &&

@@ -70,9 +70,10 @@ export const session = {
   },
 
   signIn: (email, password) => request('/auth/v1/token?grant_type=password', { body: { email, password } }),
-  /* both ask the game's own server to email a code; see api/account.js */
+  /* these ask the game's own server to email a code; see api/account.js */
   signUp: (email, username, country) => request('/api/account', { body: { action: 'signup', email, username, country }, timeout: 20000 }),
   forgot: (email) => request('/api/account', { body: { action: 'forgot', email }, timeout: 20000 }),
+  forDelete: (email) => request('/api/account', { body: { action: 'delete', email }, timeout: 20000 }),
   confirm: (email, token) => request('/auth/v1/verify', { body: { type: 'signup', email, token } }),
   redeem: (email, token) => request('/auth/v1/verify', { body: { type: 'recovery', email, token } }),
   async setPassword(password, access) {
@@ -80,6 +81,8 @@ export const session = {
     /* whoever knew the old password is signed out everywhere else */
     request('/auth/v1/logout?scope=others', { token: access }).catch(() => {});
   },
+  /* `access` comes from redeem(): the server deletes the account the emailed code belongs to; see api/delete-account.js */
+  remove: (access) => request('/api/delete-account', { body: {}, token: access, timeout: 20000 }),
   end() {
     const s = this.now;
     this.store(null);

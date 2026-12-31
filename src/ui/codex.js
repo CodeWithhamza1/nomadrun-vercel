@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { $ } from '../core/helpers.js';
 import { ARTEFACTS, COLLECTION } from '../data/artefacts.js';
 import { BIOMES } from '../data/biomes.js';
+import { ARMS, COBRA } from '../data/cobra.js';
 import { COMBOS, FEARS } from '../data/combos.js';
 import { GEM_LANDS } from '../data/economy.js';
 import { JINN } from '../data/jinn.js';
@@ -13,7 +14,7 @@ const NOTE = {
   powers: 'Pick up a power, then tap it to use it. Two of the same kind share one slot.',
   combos: 'Use these two powers within a few seconds of each other, in any order.',
   artefacts: 'One in every land. Look in iron chests and solve riddles to find them. Collect more to unlock rewards.',
-  jinn: "Names and traits come from the sources listed. The texts say jinn are made of smokeless fire and stay unseen, and do not describe their faces, so how they look here is the artist's imagination."
+  jinn: "The names and traits of the jinn come from the sources listed. The texts say they are made of smokeless fire and stay unseen, and do not describe their faces, so how they look here is the artist's imagination."
 };
 const dark = (c) => '#' + new THREE.Color(c).multiplyScalar(0.45).getHexString();
 const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls, textContent: text === undefined ? '' : text });
@@ -52,6 +53,14 @@ export const codexUi = {
         const own = q.only ? 'Only one hero finds this' : q.home ? 'Mostly in ' + q.home.map((b) => BIOMES[b].name).join(', ') : '';
         box.append(entry([q.k], q.name, q.tip + (q.sec ? `, ${q.sec} s` : ''), own));
       }
+    /* the three that only count against the King Cobra */
+    if (this.page === 'powers')
+      for (const q of ARMS) {
+        const e = entry(['magnet'], q.name, q.tip, 'On the road just before the Deep Jungle. Works by itself.');
+        e.querySelector('path').setAttribute('d', q.icon);
+        e.querySelector('.nrsw-wareicon').style.background = dark(q.col);
+        box.append(e);
+      }
     if (this.page === 'combos')
       for (const c of COMBOS) {
         const n = used[c.k];
@@ -74,7 +83,17 @@ export const codexUi = {
         box.append(entry([], has ? a.name : 'Not found yet', has ? a.about : `Somewhere in ${BIOMES[a.land].name}`, '', !has));
       }
     }
-    if (this.page === 'jinn')
+    if (this.page === 'jinn') {
+      const n = profile.data.maps.beaten.cobra,
+        d = el('article', 'nrsw-jinn');
+      d.style.borderColor = '#' + new THREE.Color(COBRA.hot).getHexString();
+      d.append(
+        el('h3', '', COBRA.name),
+        el('p', '', COBRA.about),
+        el('p', '', COBRA.loud),
+        el('p', 'nrsw-jinnref', n ? `Defeated ${n} ${n === 1 ? 'time' : 'times'}. It sleeps now.` : 'Not defeated yet. It will be waiting.')
+      );
+      box.append(d);
       for (const j of JINN) {
         const d = el('article', 'nrsw-jinn'),
           h = el('h3', '', j.name + ' '),
@@ -87,5 +106,6 @@ export const codexUi = {
         d.append(h, f, el('p', '', j.about), el('p', 'nrsw-jinnref', j.ref));
         box.append(d);
       }
+    }
   }
 };

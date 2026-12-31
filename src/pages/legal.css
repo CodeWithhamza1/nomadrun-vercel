@@ -1,0 +1,172 @@
+@import '../styles/fonts.css';
+
+/* the two pages beside the game: /privacy and /delete-account */
+.nrsw-legal-html {
+  background: #11161c;
+  -webkit-text-size-adjust: 100%;
+}
+.nrsw-legal-page {
+  box-sizing: border-box;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 28px 20px calc(56px + env(safe-area-inset-bottom));
+  font:
+    400 16px/1.65 'Nrsw Text',
+    'Segoe UI',
+    sans-serif;
+  color: #dfe3e7;
+  overflow-wrap: break-word;
+}
+.nrsw-legal-home {
+  display: inline-block;
+  padding: 8px 0;
+  font-family: 'Nrsw Display', Georgia, serif;
+  font-size: 24px;
+  line-height: 1.2;
+  color: #f2c069;
+  text-decoration: none;
+}
+.nrsw-legal-title {
+  margin: 20px 0 8px;
+  font-family: 'Nrsw Display', Georgia, serif;
+  font-weight: 400;
+  font-size: clamp(34px, 9vw, 46px);
+  line-height: 1.1;
+  color: #fbf5e9;
+}
+.nrsw-legal-date {
+  margin: 0 0 24px;
+  color: #a9b1b8;
+}
+.nrsw-legal-head {
+  margin: 36px 0 8px;
+  font-weight: 650;
+  font-size: 20px;
+  line-height: 1.35;
+  color: #fbf5e9;
+}
+.nrsw-legal-page p {
+  margin: 0 0 14px;
+}
+.nrsw-legal-page b {
+  font-weight: 650;
+  color: #fbf5e9;
+}
+.nrsw-legal-page a {
+  color: #f2c069;
+  text-underline-offset: 3px;
+}
+.nrsw-legal-list {
+  margin: 0 0 14px;
+  padding: 0 0 0 20px;
+}
+.nrsw-legal-list li {
+  margin: 0 0 8px;
+}
+.nrsw-legal-list li::marker {
+  color: #f2b84b;
+}
+
+/* the form of /delete-account */
+.nrsw-remove-box {
+  margin: 28px 0 8px;
+  padding: 20px;
+  border: 1px solid #323d49;
+  border-radius: 16px;
+  background: #1a2129;
+}
+.nrsw-remove-box .nrsw-legal-head {
+  margin-top: 0;
+}
+.nrsw-remove-form {
+  display: grid;
+  gap: 14px;
+}
+.nrsw-remove-form[hidden],
+.nrsw-remove-field[hidden],
+.nrsw-remove-done[hidden] {
+  display: none;
+}
+.nrsw-remove-form p,
+.nrsw-remove-done p {
+  margin: 0;
+}
+.nrsw-remove-field {
+  display: grid;
+  gap: 6px;
+  font-weight: 600;
+  font-size: 15px;
+  color: #f2c069;
+}
+.nrsw-remove-field input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 50px;
+  padding: 8px 14px;
+  border: 2px solid #4b5866;
+  border-radius: 12px;
+  background: #11161c;
+  color: #fbf5e9;
+  font: inherit;
+  font-weight: 400;
+  font-size: 16px;
+}
+.nrsw-remove-field input:focus-visible {
+  border-color: #f2b84b;
+  outline: none;
+}
+.nrsw-remove-field .nrsw-remove-code {
+  font-size: 28px;
+  letter-spacing: 0.22em;
+  text-align: center;
+}
+.nrsw-remove-btn {
+  min-height: 50px;
+  padding: 10px 18px;
+  border: 0;
+  border-radius: 14px;
+  background: #f2b84b;
+  color: #1b1408;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.nrsw-remove-btn[data-final] {
+  background: #a8382c;
+  color: #ffffff;
+}
+.nrsw-remove-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.nrsw-remove-again {
+  justify-self: start;
+  min-height: 44px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: #f2c069;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.nrsw-remove-again:disabled {
+  color: #a9b1b8;
+  text-decoration: none;
+  cursor: default;
+}
+.nrsw-remove-problem {
+  font-weight: 600;
+  color: #ffb3a8;
+}
+.nrsw-remove-problem:empty {
+  display: none;
+}
+.nrsw-remove-btn:focus-visible,
+.nrsw-remove-again:focus-visible,
+.nrsw-legal-page a:focus-visible {
+  outline: 3px solid #fbf5e9;
+  outline-offset: 3px;
+}

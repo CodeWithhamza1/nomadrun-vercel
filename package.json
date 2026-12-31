@@ -8,7 +8,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "format": "prettier --write src api server index.html vite.config.js"
+    "format": "prettier --write src api server *.html vite.config.js"
   },
   "engines": {
     "node": ">=20"

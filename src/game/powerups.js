@@ -12,8 +12,8 @@ import { forks } from './forks.js';
 import { gearFx } from './gear-effects.js';
 import { hoard } from './hoard.js';
 import { satchel } from './satchel.js';
-import { warden } from './jinn.js';
-import { blade } from './khanjar.js';
+import { cobra } from './cobra.js';
+import { fighting, foe } from './foes.js';
 import { give, shatter } from './obstacles.js';
 import { quests } from './quests.js';
 import { charm } from './charm.js';
@@ -113,11 +113,13 @@ export const revive = {
     G.dead = 0;
     G.cause = '';
     /* one that was beaten in the last moment stays beaten */
-    if (warden.on && warden.st !== 'leave') {
-      warden.clearShots();
-      warden.set('stalk');
-      warden.wait = 3.2;
-      warden.rammed = false;
+    const w = foe();
+    if (w.on && !['leave', 'die'].includes(w.st)) {
+      w.clearShots();
+      w.set('stalk');
+      w.wait = 3.2;
+      w.rammed = false;
+      w.bites = 0;
     }
     ui.closeSheet();
     go('playing');
@@ -200,15 +202,17 @@ export const powers = {
       G.stamina = 100;
       G.winded = 0;
     }
+    if (k === 'horn' || k === 'c_storm') cobra.hear(100);
+    else if (k !== 'slow' && k !== 'feather') cobra.hear(6);
     if (k === 'horn') {
       stage.shake = 0.9;
       stage.flash = 0.7;
       audio.play('horn');
       audio.play('smash');
       this.burn(Math.max(48, G.speed * 1.9));
-      if (blade.fighting()) {
-        warden.clearShots();
-        warden.struck({ x: warden.pos.x, y: 1.8, z: warden.pos.z }, 3);
+      if (fighting()) {
+        foe().clearShots();
+        foe().struck({ x: foe().pos.x, y: 1.8, z: foe().pos.z }, 3);
       }
     }
   },
@@ -216,9 +220,9 @@ export const powers = {
   combo(k) {
     if (k === 'c_storm') {
       this.burn(Math.max(60, G.speed * 2));
-      if (blade.fighting()) {
-        warden.clearShots();
-        warden.struck({ x: warden.pos.x, y: 1.8, z: warden.pos.z }, 4);
+      if (fighting()) {
+        foe().clearShots();
+        foe().struck({ x: foe().pos.x, y: 1.8, z: foe().pos.z }, 4);
       }
     }
     if (k === 'c_still') this.still = 8;
@@ -371,10 +375,10 @@ export const powers = {
     if (this.on('dawn')) {
       G.gap = this.dawnGap = Math.min(100, Math.max(G.gap, this.dawnGap + dt * 2.5));
       p.haze = 0;
-      if (blade.fighting() && (this.burnT = (this.burnT || 0) - dt) <= 0) {
+      if (fighting() && (this.burnT = (this.burnT || 0) - dt) <= 0) {
         this.burnT = 1.1;
-        warden.struck({ x: warden.pos.x, y: 1.8, z: warden.pos.z }, 1);
-        stage.fx.burst(warden.pos.x, 2, warden.pos.z, 14, 0xffd27a, 4, 0.14, 0.7, 1);
+        foe().struck({ x: foe().pos.x, y: 1.8, z: foe().pos.z }, 1);
+        stage.fx.burst(foe().pos.x, 2, foe().pos.z, 14, 0xffd27a, 4, 0.14, 0.7, 1);
       }
       if (Math.random() < dt * 14)
         stage.fx.add(
@@ -430,6 +434,7 @@ export const powers = {
     if (this.on('drum') && (this.beat = (this.beat || 0) - dt) <= 0) {
       this.beat = 0.8;
       audio.play('drumBeat');
+      cobra.hear(16);
       let best = null;
       for (const o of track.obs) {
         const d = o.s - G.dist;

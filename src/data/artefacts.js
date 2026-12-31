@@ -11,7 +11,8 @@ export const ARTEFACTS = [
   ['Cedar flute', 'Cut from a tree that was old when the road was new.'],
   ["Horse archer's ring", 'Two sizes too big. He borrowed it from his brother.'],
   ["Mountain guide's bell", 'Hung on the last mule, so the first man knew they were all there.'],
-  ["Snow leopard's collar", 'Red wool, chewed through from the inside.']
+  ["Snow leopard's collar", 'Red wool, chewed through from the inside.'],
+  ["King Cobra's diadem", 'Won, not found. The stone in it is still warm.']
 ].map(([name, about], land) => ({ k: 'art_' + land, land, name, about }));
 /* how many it takes, and what that opens for good */
 export const COLLECTION = [

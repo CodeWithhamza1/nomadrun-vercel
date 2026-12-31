@@ -1,7 +1,7 @@
 import { REDUCED } from '../core/device.js';
 import { $, clamp } from '../core/helpers.js';
 import { SAVE } from '../core/save.js';
-import { BIOMES, SEA } from '../data/biomes.js';
+import { BIOMES, JUNGLE, SEA } from '../data/biomes.js';
 import { hoard } from '../game/hoard.js';
 import { warden } from '../game/jinn.js';
 import { revive } from '../game/powerups.js';
@@ -36,7 +36,8 @@ export const resultsUi = {
         'Hit by a falling rock',
         'Hit by a falling rock',
         'Hit by a falling rock',
-        'Hit by a snowball'
+        'Hit by a snowball',
+        'Hit by a falling temple stone'
       ][biome],
       beam: 'Cut by a crystal beam',
       snap: 'Bitten by a snapper',
@@ -47,11 +48,12 @@ export const resultsUi = {
       guard: 'Stopped by a stone guard',
       press: 'Crushed by a closing wall',
       rotor: 'Caught by spinning blades',
-      tentacle: 'Struck by the kraken'
+      tentacle: 'Struck by the kraken',
+      cobra: 'Bitten by the King Cobra'
     };
     if (biome === SEA) c.geyser = 'Caught by a water jet';
     if (biome === 6) c.geyser = 'Struck by lightning';
-    if (biome === 4 || biome === 2) c.geyser = 'Caught by a water jet';
+    if (biome === 4 || biome === 2 || biome === JUNGLE) c.geyser = 'Caught by a water jet';
     $('nrsw-cause').textContent = c[G.cause];
     $('nrsw-newbest').hidden = !G.newBest;
     const r = {

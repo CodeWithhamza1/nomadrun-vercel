@@ -2,7 +2,7 @@
   "id": "/",
   "name": "Nomad's Run: The Shifting Wilds",
   "short_name": "Nomad's Run",
-  "description": "Outrun the storm through twelve shifting lands. Jump, slide, dash and face the jinn.",
+  "description": "Outrun the storm through thirteen shifting lands. Jump, slide, dash, face the jinn and the King Cobra.",
   "lang": "en",
   "dir": "ltr",
   "start_url": "/",
@@ -21,7 +21,10 @@
     { "src": "icon-mono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "monochrome" }
   ],
   "screenshots": [
-    { "src": "shot-phone.jpg", "sizes": "720x1280", "type": "image/jpeg", "form_factor": "narrow", "label": "Running through the Glacier Canyon" },
-    { "src": "shot-wide.jpg", "sizes": "1280x720", "type": "image/jpeg", "form_factor": "wide", "label": "Outrunning the storm in the Salt Desert" }
+    { "src": "shot-phone-1.jpg", "sizes": "720x1280", "type": "image/jpeg", "form_factor": "narrow", "label": "A Marid bars the way in the Glacier Canyon" },
+    { "src": "shot-phone-2.jpg", "sizes": "720x1280", "type": "image/jpeg", "form_factor": "narrow", "label": "Running through the Fungal Forest" },
+    { "src": "shot-phone-3.jpg", "sizes": "720x1280", "type": "image/jpeg", "form_factor": "narrow", "label": "Crossing the Salt Desert" },
+    { "src": "shot-phone-4.jpg", "sizes": "720x1280", "type": "image/jpeg", "form_factor": "narrow", "label": "Over the Sunken Oasis on the flying carpet" },
+    { "src": "shot-wide-1.jpg", "sizes": "1280x720", "type": "image/jpeg", "form_factor": "wide", "label": "Crossing the Salt Desert" }
   ]
 }
