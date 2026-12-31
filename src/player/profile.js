@@ -1,5 +1,5 @@
 import { SAVE, persist, sane } from '../core/save.js';
-import { BIOMES, NB } from '../data/biomes.js';
+import { BIOMES, LANDS } from '../data/biomes.js';
 import { HEROES } from '../data/heroes.js';
 import { JINN } from '../data/jinn.js';
 import { MISSIONS } from '../data/missions.js';
@@ -69,11 +69,12 @@ export const STAT0 = () => ({
 export const MAPS = {
   /* power-ups used, artefacts owned and combinations discovered: 40 names, all that the server takes at once */
   powers: () => [...POWERS, ...ARTEFACTS, ...COMBOS].map((q) => q.k),
-  met: () => JINN.map((j) => j.id),
-  beaten: () => JINN.map((j) => j.id),
-  biomes: () => BIOMES.map((_, i) => String(i)),
+  /* the King Cobra is no jinn, but it is counted next to them */
+  met: () => [...JINN.map((j) => j.id), 'cobra'],
+  beaten: () => [...JINN.map((j) => j.id), 'cobra'],
+  biomes: () => Array.from({ length: LANDS }, (_, i) => String(i)),
   heroes: () => HEROES.map((_, i) => String(i)),
-  ends: () => ['storm', 'quit', ...Object.keys(HIT)]
+  ends: () => ['storm', 'quit', 'cobra', ...Object.keys(HIT)]
 };
 /* the first eight; later power-ups do not move this badge's goal */
 const FIRST_EIGHT = ['magnet', 'shield', 'carpet', 'slow', 'double', 'gust', 'fire', 'horn'];
@@ -83,10 +84,11 @@ export const BADGES = [
   ['km1', 'One kilometre', 'Run 1,000 m in one go', 20, () => [SAVE.bestDist, 1000]],
   ['km3', 'Far country', 'Run 3,000 m in one go', 60, () => [SAVE.bestDist, 3000]],
   ['km6', 'Edge of the map', 'Run 6,000 m in one go', 160, () => [SAVE.bestDist, 6000]],
-  ['lands', 'Every land', 'Set foot in all twelve lands', 80, (s) => [BIOMES.filter((_, i) => s.maps.biomes[i] > 0).length, NB]],
+  ['lands', 'Every land', 'Set foot in all thirteen lands', 80, (s) => [BIOMES.filter((_, i) => s.maps.biomes[i] > 0).length, LANDS]],
   ['level10', 'Tenth level', 'Reach level 10', 40, () => [SAVE.bestLevel, 10]],
   ['jinn1', 'Smoke and steel', 'Drive off a jinn', 25, (s) => [s.stats.jinnBeaten, 1]],
   ['jinn7', 'Known by name', 'Drive off all eight jinn', 200, (s) => [JINN.filter((j) => s.maps.beaten[j.id] > 0).length, JINN.length]],
+  ['cobra', 'King slayer', 'Defeat the King Cobra', 150, (s) => [s.maps.beaten.cobra, 1]],
   ['near', 'Close enough', '100 near misses', 50, (s) => [s.stats.near, 100]],
   ['coins', 'Full purse', 'Collect 1,000 coins', 60, (s) => [s.stats.coins, 1000]],
   [
@@ -124,7 +126,7 @@ const entry = (q) =>
         coins: num(q.coins),
         time: num(q.time),
         hero: num(q.hero) % HEROES.length,
-        biome: num(q.biome) % NB,
+        biome: num(q.biome) % LANDS,
         difficulty: num(q.difficulty) % 3,
         jinn: num(q.jinn),
         continues: num(q.continues),

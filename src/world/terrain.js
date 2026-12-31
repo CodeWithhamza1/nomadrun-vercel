@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { BAND, BIOME_LEN } from '../core/constants.js';
 import { clamp, lerp, smooth } from '../core/helpers.js';
-import { BIOMES, biomeAt } from '../data/biomes.js';
+import { BIOMES, LAKE, biomeAt } from '../data/biomes.js';
 import { G } from '../game/state.js';
 import { AIR, BEND_GLSL, CINE_GLSL, TERRAIN_GLSL, THREE_PROJECT, WATER_GLSL } from '../render/shaders.js';
 import { U, stage } from '../render/stage.js';
@@ -9,6 +9,7 @@ import { LAND } from '../render/photos.js';
 import { TEX, fbm, noiseTexture } from '../render/textures.js';
 import { river } from './rivers.js';
 import { ROWS } from './scenery.js';
+import { causeway } from './causeway.js';
 
 /* the same terrain on the CPU: scenery stores its own height once instead of the GPU working it out for every vertex */
 export const _th = (x, y) => {
@@ -40,7 +41,8 @@ export function groundAt(b, x, s) {
     m = smooth((ax - 4.7) / k[2]);
   let n = _tn(x * k[1] + 7, s * k[1] + 7) * 0.68 + _tn(x * k[1] * 2.9, s * k[1] * 2.9) * 0.32;
   n = lerp(n, 1 - Math.abs(2 * n - 1), k[3]);
-  const berm = smooth((ax - 4.3) / 0.9) * (1 - smooth((ax - 5.4) / 2.6)) * (0.18 + 0.35 * _tn(x * 0.7, s * 0.7));
+  /* no bank beside the causeway: its kerb goes straight down into the lake */
+  const berm = b === LAKE ? 0 : smooth((ax - 4.3) / 0.9) * (1 - smooth((ax - 5.4) / 2.6)) * (0.18 + 0.35 * _tn(x * 0.7, s * 0.7));
   let j = 0;
   if (o[2]) {
     const a = 1 - Math.abs(2 * _tn(x * 0.36 + 19, s * 0.21 + 19) - 1);
@@ -89,6 +91,8 @@ export function puddle(x, s) {
   if (big < 0.45) return 0;
   return smooth((sharp(fbm(f(u * 0.3125 + 0.37), f(-(v * 0.3125 + 0.37)), 5, 5, 211)) - 0.7) / 0.04) * smooth((big - 0.42) / 0.18);
 }
+/* a place kept free of plants, for something that has to be seen (world/landmarks.js): track distance, side, half length */
+export const clearing = { s: -1e9, side: 0, r: 0 };
 export let groundMesh,
   groundMats = [],
   silMeshes = [],
@@ -277,7 +281,7 @@ normal=normalize(normal+(viewMatrix*vec4(mapN.x,0.0,-mapN.y,0.0)).xyz);`
         float pulse=0.75+0.25*sin(uTime*1.6+vG.y*3.0+vG.x*2.0);
         totalEmissiveRadiance+=MIX2(uGlowA,uGlowB)*uCalm*(gq.w*pulse*2.2+diffuseColor.rgb*wV*0.9*smoothstep(0.42,0.75,nf.b*0.6+nz.r*0.4));
         float lv=lavaK*smoothstep(-0.75,-1.25,vT.y);
-        if(lv>0.0){ float l1=texture2D(uNoise,vG*0.6875+vec2(uTime*0.012,uTime*0.03)).r, l2=texture2D(uNoise,vG.yx*1.625+l1*0.35-vec2(uTime*0.02,0.0)).g, crust=smoothstep(0.42,0.58,l2*0.6+l1*0.4); vec3 lc=mix(mix(vec3(3.4,1.25,0.2),vec3(1.5,0.22,0.02),smoothstep(0.25,0.45,l2)),vec3(0.03,0.018,0.016)*(0.5+l2),crust); float wt=min(watK,1.0), open=clamp(watK-1.0,0.0,1.0); if(wt>0.0){ vec2 wv=(texture2D(uNoise,vG*0.6875+vec2(uTime*0.03,-uTime*0.02)).rg+texture2D(uNoise,vG.yx*1.3125-vec2(uTime*0.025,uTime*0.03)).gb-1.0)*0.16; vec3 vd=normalize(vViewPosition), wn=normalize((viewMatrix*vec4(wv.x,1.0,wv.y,0.0)).xyz); vec3 wr=inverseTransformDirection(reflect(-vd,wn),viewMatrix); wr.y=abs(wr.y); float wf=0.05+0.95*pow(1.0-saturate(dot(wn,vd)),4.0); vec3 wc=mix(vec3(0.02,0.11,0.10),vec3(0.10,0.24,0.16),smoothstep(-1.5,-0.9,vT.y))+mirror(-vViewPosition,reflect(-vd,wn))*wf; if(open>0.0){ float n1=texture2D(uNoise,vG*0.42+vec2(uTime*0.012,-uTime*0.021)).r, n2=texture2D(uNoise,vG.yx*1.05-vec2(uTime*0.03,uTime*0.018)).g, n3=texture2D(uNoise,vG*2.3+vec2(-uTime*0.05,uTime*0.06)).b; float shal=smoothstep(-4.2,-1.3,vT.y); vec3 sc=mix(vec3(0.003,0.045,0.085),vec3(0.02,0.24,0.25),clamp(shal*0.95+(n1-0.5)*0.35,0.0,1.0))+mix(envSky(wr),uTopC*1.1,0.65)*(0.03+0.42*wf); float lap=0.5+0.5*sin(uTime*1.4+vT.y*9.0+n2*7.0); float foam=smoothstep(-1.75-0.35*lap,-1.25,vT.y)*smoothstep(0.30,0.62,n3+0.25*lap)+smoothstep(0.76,0.86,n1*0.55+n2*0.45)*smoothstep(0.5,0.75,n3)*0.8*smoothstep(75.0,20.0,length(vViewPosition)); sc=mix(sc,vec3(0.86,0.97,1.0)*(0.55+0.45*uCalm),clamp(foam,0.0,1.0)); wc=mix(wc,sc,open); roughnessFactor=mix(roughnessFactor,1.0,open*lv); metalnessFactor=mix(metalnessFactor,1.0,open*lv*0.9); } lc=mix(lc,wc,wt); } totalEmissiveRadiance=mix(totalEmissiveRadiance,lc,lv); diffuseColor.rgb*=1.0-lv; }
+        if(lv>0.0){ float l1=texture2D(uNoise,vG*0.6875+vec2(uTime*0.012,uTime*0.03)).r, l2=texture2D(uNoise,vG.yx*1.625+l1*0.35-vec2(uTime*0.02,0.0)).g, crust=smoothstep(0.42,0.58,l2*0.6+l1*0.4); vec3 lc=mix(mix(vec3(3.4,1.25,0.2),vec3(1.5,0.22,0.02),smoothstep(0.25,0.45,l2)),vec3(0.03,0.018,0.016)*(0.5+l2),crust); float wt=min(watK*2.0,1.0), open=clamp(watK-1.0,0.0,1.0); if(wt>0.0){ vec2 wv=(texture2D(uNoise,vG*0.6875+vec2(uTime*0.03,-uTime*0.02)).rg+texture2D(uNoise,vG.yx*1.3125-vec2(uTime*0.025,uTime*0.03)).gb-1.0)*0.16; vec3 vd=normalize(vViewPosition), wn=normalize((viewMatrix*vec4(wv.x,1.0,wv.y,0.0)).xyz); vec3 wr=inverseTransformDirection(reflect(-vd,wn),viewMatrix); wr.y=abs(wr.y); float wf=0.05+0.95*pow(1.0-saturate(dot(wn,vd)),4.0); float still=clamp(1.0-watK,0.0,1.0)*step(0.001,watK); vec3 wc=mix(mix(vec3(0.02,0.11,0.10),vec3(0.10,0.24,0.16),smoothstep(-1.5,-0.9,vT.y)),mix(vec3(0.004,0.045,0.036),vec3(0.03,0.11,0.07),smoothstep(-2.4,-1.3,vT.y)),still*2.0)+mirror(-vViewPosition,reflect(-vd,wn))*(wf+still*0.18); if(open>0.0){ float n1=texture2D(uNoise,vG*0.42+vec2(uTime*0.012,-uTime*0.021)).r, n2=texture2D(uNoise,vG.yx*1.05-vec2(uTime*0.03,uTime*0.018)).g, n3=texture2D(uNoise,vG*2.3+vec2(-uTime*0.05,uTime*0.06)).b; float shal=smoothstep(-4.2,-1.3,vT.y); vec3 sc=mix(vec3(0.003,0.045,0.085),vec3(0.02,0.24,0.25),clamp(shal*0.95+(n1-0.5)*0.35,0.0,1.0))+mix(envSky(wr),uTopC*1.1,0.65)*(0.03+0.42*wf); float lap=0.5+0.5*sin(uTime*1.4+vT.y*9.0+n2*7.0); float foam=smoothstep(-1.75-0.35*lap,-1.25,vT.y)*smoothstep(0.30,0.62,n3+0.25*lap)+smoothstep(0.76,0.86,n1*0.55+n2*0.45)*smoothstep(0.5,0.75,n3)*0.8*smoothstep(75.0,20.0,length(vViewPosition)); sc=mix(sc,vec3(0.86,0.97,1.0)*(0.55+0.45*uCalm),clamp(foam,0.0,1.0)); wc=mix(wc,sc,open); roughnessFactor=mix(roughnessFactor,1.0,open*lv); metalnessFactor=mix(metalnessFactor,1.0,open*lv*0.9); } lc=mix(lc,wc,wt); } totalEmissiveRadiance=mix(totalEmissiveRadiance,lc,lv); diffuseColor.rgb*=1.0-lv; }
         float fr=pow(1.0-saturate(dot(normal,normalize(vViewPosition))),4.0);
         vec3 rw=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix); rw.y=abs(rw.y);
         float mir=max(max(pool,wet*0.16),(1.0-clamp(gq.z,0.0,1.0))*(0.06+uIce*0.55)*mix(1.0,0.6,smoothstep(8.0,40.0,far))); mir*=1.0-0.85*lv*clamp(watK-1.0,0.0,1.0); vec3 seen=envSky(rw);
@@ -287,6 +291,7 @@ normal=normalize(normal+(viewMatrix*vec4(mapN.x,0.0,-mapN.y,0.0)).xyz);`
     };
     return gm;
   });
+  groundMats.push(causeway());
   groundMesh = new THREE.Mesh(g, groundMats[0]);
   groundMesh.frustumCulled = false;
   groundMesh.renderOrder = 1;

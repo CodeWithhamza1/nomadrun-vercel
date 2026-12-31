@@ -5,6 +5,8 @@ import { SAVE } from '../core/save.js';
 import { perf } from '../render/performance.js';
 import { U, stage } from '../render/stage.js';
 import { G, p } from '../game/state.js';
+import { BIOMES, LAKE } from '../data/biomes.js';
+import { mirror } from '../render/mirror.js';
 import { updateLife } from './life.js';
 import { trail, updatePath } from './path.js';
 import { river, updateRivers } from './rivers.js';
@@ -72,7 +74,7 @@ export function updateWorld(dt, dist, dz, fogMul, stormK) {
     look.clouds,
     look.stars,
     look.aurora,
-    lerp(U.uLavaA.value * (1 - Math.min(1, U.uWatA.value)), U.uLavaB.value * (1 - Math.min(1, U.uWatB.value)), zone.t)
+    lerp(U.uLavaA.value * (1 - Math.min(1, 2 * U.uWatA.value)), U.uLavaB.value * (1 - Math.min(1, 2 * U.uWatB.value)), zone.t)
   );
   stage.hemi.color.copy(look.hemiS);
   stage.hemi.groundColor.copy(look.hemiG);
@@ -86,7 +88,11 @@ export function updateWorld(dt, dist, dz, fogMul, stormK) {
   stage.sun.target.position.set(0, 0, -20);
   U.uRefl.value.copy(look.refl);
   U.uIce.value = look.ice;
-  groundMesh.material = groundMats[(zone.on ? 1 : 0) + (stage.pits ? 2 : 0)];
+  const lake = zone.a === LAKE;
+  groundMesh.material = groundMats[lake ? 4 : (zone.on ? 1 : 0) + (stage.pits ? 2 : 0)];
+  mirror.on = lake;
+  U.uLake.value = lake ? BIOMES[LAKE].level : -1.35;
+  U.uHaste.value.set(...(lake ? BIOMES[LAKE].haste : [0, 0]));
   /* the trail: where it bends and climbs, and how the sky answers */
   updatePath(dt, dist, G.speed, look.wild);
   heading = trail.heading;

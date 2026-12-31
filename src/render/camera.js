@@ -18,7 +18,8 @@ export const camAt = new THREE.Vector3();
 const ahead = { x: 0, y: 0 },
   UP = new THREE.Vector3(0, 1, 0);
 let turn = 0,
-  climb = 0;
+  climb = 0,
+  wide = 0;
 export function resize() {
   perf.reset();
   stage.W = Math.max(1, innerWidth);
@@ -60,10 +61,13 @@ export function updateCamera(dt) {
   camX = damp(camX, (p.x * 0.75 + (p.to || 0) * 0.25) * 0.62, 9, dt);
   viewB = damp(viewB, stage.viewBack === 1 ? 1 : 0, 5, dt);
   camFly = damp(camFly, p.fly > 0 ? 1.9 : p.ride ? 1 : 0, 3, dt);
+  wide = damp(wide, stage.wide, stage.wide ? 5 : 1.7, dt);
   const prev = stage.viewBack >= 0 && state === 'menu';
   const az = lerp(Math.PI + 0.5 + idle - viewB * 2.7, sw * 0.34 + orbit, t),
-    rad = sw * 1.1 + lerp(tall ? 5.5 : 4.4, dead ? 6.3 : tall ? 6.6 : 6.4, t),
-    y = lerp(1.35, dead ? 2.7 : (tall ? 3.55 : 3.2) + F * 0.55 - (p.slide > 0 && !F ? 0.25 : 0) - sw * 1.5, t);
+    rad = sw * 1.1 + lerp(tall ? 5.5 : 4.4, dead ? 6.3 : tall ? 6.6 : 6.4, t) + wide * (tall ? 5.6 : 1.6) * t,
+    y =
+      lerp(1.35, dead ? 2.7 : (tall ? 3.55 : 3.2) + F * 0.55 - (p.slide > 0 && !F ? 0.25 : 0) - sw * 1.5, t) +
+      wide * (tall ? 1.1 : 0.2) * t;
   stage.camera.position.set(
     camX * t + Math.sin(az) * rad,
     y + p.y * (F ? 0.1 : 0.22) * t + camFly * t + (stage.nomad ? stage.nomad.sq * (F ? 0.35 : 0.7) * t : 0),

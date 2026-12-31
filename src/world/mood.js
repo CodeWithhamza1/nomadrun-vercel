@@ -13,6 +13,7 @@ import { BOX, particleMesh } from './weather.js';
 
 /* Night and rain, laid over whatever the biome looks like. Only colours and a few sprites change, so neither costs a frame. */
 const MOON = new THREE.Color(0x2b3f78);
+const SLATE = new THREE.Color(0x4a6470);
 const dust = new THREE.Color();
 let lamp = null;
 let glow = null;
@@ -51,7 +52,7 @@ export function buildMood() {
 const night = (c, k) => c.multiplyScalar(1 - 0.84 * k).lerp(MOON, 0.16 * k);
 /* The hours of the day. A run begins in full light; the sun sinks, turns the land gold, goes, and comes up again, once in
    every six kilometres. Lands under a strange sky feel it less. */
-const NATURAL = [1, 0.3, 0.8, 0.35, 0.9, 0.3, 0.6, 1, 1, 1, 1, 1],
+const NATURAL = [1, 0.3, 0.8, 0.35, 0.9, 0.3, 0.6, 1, 1, 1, 1, 1, 0.55, 0],
   GOLD = new THREE.Color(0xff9a4a),
   GLOW = new THREE.Color(0xffb27a),
   VIOLET = new THREE.Color(0x54609c);
@@ -107,6 +108,16 @@ export function updateMood(dt, dz) {
     stage.hemi.intensity *= 1 - 0.6 * n;
     stage.sun.intensity *= 1 - 0.82 * n;
     stage.sun.color.lerp(MOON, 0.6 * n);
+  }
+  /* the King Cobra calls up a thunderstorm: the sky closes, the road stays readable */
+  const wild = stage.gloom || 0;
+  if (wild > 0.004) {
+    for (const c of [stage.scene.fog.color, U.uHazeC.value, U.uTopC.value, s.uTop.value, s.uHaze.value, s.uCloud.value, U.uRefl.value])
+      c.lerp(SLATE, 0.42 * wild).multiplyScalar(1 - 0.42 * wild);
+    U.uSunC.value.multiplyScalar(1 - 0.75 * wild);
+    s.uSun.value.multiplyScalar(1 - 0.9 * wild);
+    stage.sun.intensity *= 1 - 0.5 * wild;
+    stage.hemi.intensity *= 1 - 0.12 * wild;
   }
   /* a dust storm takes the colour of the ground it was torn from */
   const d = events.dust;

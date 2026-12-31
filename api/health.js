@@ -1,4 +1,4 @@
-import { missing } from '../server/env.js';
+import { env, missing } from '../server/env.js';
 import { testMail } from '../server/mail.js';
 import { rpc } from '../server/supabase.js';
 
@@ -13,14 +13,23 @@ export async function GET(request) {
 }
 
 async function check() {
-  const lines = ["Nomad's Run setup", ''];
+  const lines = ["Nomad's Run setup", ''],
+    extra = [],
+    { voice } = env();
   const todo = missing();
   for (const m of todo) lines.push('MISSING  ' + m);
   if (!todo.some((m) => !m.startsWith('MAIL_'))) {
     try {
       const rows = await rpc('leaderboard', { board: 'world', land: null });
       lines.push(
-        Array.isArray(rows) ? 'OK       Supabase answers and both SQL files are in place' : 'CHECK    Supabase gave an unexpected answer'
+        Array.isArray(rows) ? 'OK       Supabase answers and the SQL files are in place' : 'CHECK    Supabase gave an unexpected answer'
+      );
+      /* the older version of this function answers with nothing when it is asked for races */
+      const races = await rpc('leaderboard', { board: 'races', land: null }).catch(() => null);
+      extra.push(
+        Array.isArray(races)
+          ? 'OK       Races with friends are ready'
+          : 'LATER    Races with friends: run supabase/migrations/20261231000004_races.sql in the Supabase SQL editor'
       );
     } catch (e) {
       lines.push(
@@ -45,6 +54,12 @@ async function check() {
     }
   }
   const ready = lines.filter((l) => l.startsWith('OK')).length === 2;
+  extra.push(
+    voice.id && voice.token
+      ? 'OK       Voice chat in races has its relay keys'
+      : 'LATER    Voice chat in races: add TURN_KEY_ID and TURN_KEY_API_TOKEN (Cloudflare, Realtime, TURN Server)'
+  );
+  lines.push(...extra);
   lines.push('', ready ? 'Everything is ready.' : 'After changing a value in Vercel, redeploy and open this page again.');
   return lines.join('\n') + '\n';
 }

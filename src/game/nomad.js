@@ -27,6 +27,7 @@ import { Hang, ankle, hips, reach } from './gait.js';
 import { blade } from './khanjar.js';
 import { events } from './events.js';
 import { G, p, state } from './state.js';
+import { mode } from '../race/mode.js';
 import { lathe } from '../render/geometry.js';
 import { U, _white, stage } from '../render/stage.js';
 import { TEX, brocadeTexture, canvasOf, cloakTexture } from '../render/textures.js';
@@ -1619,6 +1620,10 @@ export class Nomad {
     fuse(this.root);
     this.fused = fuseRigid(this.root);
   }
+  /* the cloths that hang free of him are drawn on their own */
+  loose() {
+    return [this.cloak.mesh, this.scarf.mesh];
+  }
   /* put on a hero: colours, headwear, gear */
   become(hi, oi) {
     this.worn = hi + '/' + oi;
@@ -1683,8 +1688,8 @@ export class Nomad {
       to = (k, v, up, down) => (w[k] = out ? 0 : w[k] + clamp(v - w[k], -down * h, up * h));
     w.t = 0;
     to('wet', Math.max(events.rain, river.wade(G.dist) ? 0.8 : 0), 0.22, 0.035);
-    to('snow', [0, 0, 0.7, 0, 0, 0, 0, 0, 0, 0, 0.3, 1][biome] * (1 - events.rain), 0.03, 0.05);
-    to('dust', Math.max([0.7, 0, 0, 0.6, 0, 0, 0, 0.2, 0, 0.35, 0.2, 0][biome], events.dust) * (1 - w.wet), 0.02, 0.05);
+    to('snow', [0, 0, 0.7, 0, 0, 0, 0, 0, 0, 0, 0.3, 1, 0, 0][biome] * (1 - events.rain), 0.03, 0.05);
+    to('dust', Math.max([0.7, 0, 0, 0.6, 0, 0, 0, 0.2, 0, 0.35, 0.2, 0, 0, 0][biome], events.dust) * (1 - w.wet), 0.02, 0.05);
     const tint = (c, base) =>
       c
         .copy(base)
@@ -1748,6 +1753,13 @@ export class Nomad {
   wearing({ skin, hero, outfit }) {
     if (this.skin !== skin) this.dress(skin);
     if (this.worn !== hero + '/' + outfit) this.become(hero, outfit);
+  }
+  /* a blade in the right hand: its grip is the origin, it points along +y */
+  grip(o) {
+    o.position.set(-0.012, -0.3, 0);
+    o.rotation.set(-1.75, 0, 0.16);
+    o.scale.setScalar(0.78);
+    this.aR[1].add(o);
   }
   land(v) {
     this.sqv -= Math.min(3.4, v * 0.2);
@@ -2120,6 +2132,8 @@ export class Nomad {
     this.lantern.rotation.set(this.lampSwing.x, 0, 0.3 + this.lampSwing.z);
     this.orrery.rotation.set(t * 0.5, t * 0.9, 0);
     this.orrery.position.y = 0.68 + Math.sin(t * 2.1) * 0.03;
+    /* waiting for the start of a race he runs on the spot */
+    const stand0 = mode.on ? lerp(0.12, 1, clamp(speed / 7, 0, 1)) : 1;
     const leg = (l, ph, side) => {
       /* on the ground: from the foot up */
       const out = side ? 1 : -1;
@@ -2127,7 +2141,7 @@ export class Nomad {
       const small = this.robe ? 0.72 : 1,
         lift = 1 + Math.max(0, this.slope) * 2.2;
       reach(
-        _foot[0] * small * (1 - P.trip * 0.35) - this.body.position.z,
+        _foot[0] * small * stand0 * (1 - P.trip * 0.35) - this.body.position.z,
         this.body.position.y - 0.066 - (_foot[1] - 0.066) * (this.robe ? 0.75 : lift),
         _leg
       );

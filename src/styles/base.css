@@ -3,6 +3,7 @@ body {
   margin: 0;
   height: 100%;
   overflow: hidden;
+  overflow: clip;
   background: #11161c;
   overscroll-behavior: none;
   touch-action: none;

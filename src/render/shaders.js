@@ -7,9 +7,12 @@ import { TEX } from './textures.js';
 export { BEND_GLSL };
 /* analytic sky, reused for reflections and for sun-lit fog so every surface agrees with the horizon */
 export const CINE_GLSL = `
-uniform vec3 uSunW,uSunC,uTopC,uHazeC; uniform float uFogD,uRefK;
+uniform vec3 uSunW,uSunC,uTopC,uHazeC; uniform float uFogD,uRefK; uniform vec2 uHaste;
 vec3 envSky(vec3 d){ float y=max(d.y,0.0); vec3 c=mix(uHazeC,uTopC,pow(smoothstep(0.0,0.62,y),0.7)); float s=max(dot(d,uSunW),0.0); return c+uSunC*(pow(s,420.0)*5.0+pow(s,90.0)*0.45+pow(s,7.0)*0.2); }
-vec3 airFog(vec3 col,vec3 vp,float depth){ float f=1.0-exp(-uFogD*uFogD*depth*depth); vec3 d=inverseTransformDirection(normalize(vp),viewMatrix); float s=max(dot(d,uSunW),0.0); float hy=pow(smoothstep(0.0,0.62,d.y),0.7); return mix(col,mix(uHazeC,uTopC,hy*0.92)+uSunC*(pow(s,90.0)*0.45+pow(s,7.0)*0.2),f); }`;
+vec3 airFog(vec3 col,vec3 vp,float depth){ float f=1.0-exp(-uFogD*uFogD*depth*depth); vec3 d=inverseTransformDirection(normalize(vp),viewMatrix); float s=max(dot(d,uSunW),0.0); float hy=pow(smoothstep(0.0,0.62,d.y),0.7);
+  /* mist that lies on water: thick at the surface, gone a few metres up, and lit by the sun behind it */
+  if(uHaste.x>0.0){ /* at the very edge of the horizon a distance can come out negative: that is far, not near */ if(depth<0.0||depth>4000.0) depth=4000.0; float k=max(uHaste.y*d.y*depth,-8.0); k=abs(k)<0.01?0.01:k; f=1.0-(1.0-f)*exp(-uHaste.x*exp(-uHaste.y*max(cameraPosition.y,0.0))*depth*(1.0-exp(-k))/k); }
+  return mix(col,mix(uHazeC,uTopC,hy*0.92)+uSunC*(pow(s,90.0)*0.45+pow(s,7.0)*0.2),f); }`;
 /* what water shows: the last frame upside down where it reaches, the sky where it does not */
 export const WATER_GLSL = `
 uniform sampler2D uScr; uniform float uScrK; uniform vec2 uScrS; uniform mat4 projectionMatrix;
@@ -98,6 +101,12 @@ export function patch(mat, o = {}) {
         `#include <color_fragment>
       if(uDet>0.01){ float gr=texture2D(uGrit,vMapUv*2.6).g, g2=texture2D(uGrit,vMapUv*0.63+0.31).g; diffuseColor.rgb*=mix(1.0,(0.55+0.9*gr)*(0.72+0.56*g2),uDet); }`
       );
+    /* a hide in colours of its own: the picture gives only where one scale ends and the next begins */
+    if (o.plates)
+      f = f.replace(
+        '#include <color_fragment>',
+        '#include <color_fragment>\ndiffuseColor.rgb*=mix(1.3,0.3,smoothstep(0.46,0.66,texture2D(roughnessMap,vRoughnessMapUv).b));'
+      );
     if (o.top)
       f = f.replace(
         o.pk ? 'normal=normalize(tbn*mapN);' : '#include <normal_fragment_maps>',
@@ -124,7 +133,19 @@ export function patch(mat, o = {}) {
     s.fragmentShader = f;
   };
   mat.customProgramCacheKey = () =>
-    JSON.stringify([!!o.pk, !!o.top, !!o.far, !!o.ice, !!o.mask, !!(o.glow || o.glowRef), !!o.mark, !!o.plain, o.ao === 0, o.sway || '']);
+    JSON.stringify([
+      !!o.pk,
+      !!o.top,
+      !!o.far,
+      !!o.ice,
+      !!o.mask,
+      !!(o.glow || o.glowRef),
+      !!o.mark,
+      !!o.plain,
+      o.ao === 0,
+      !!o.plates,
+      o.sway || ''
+    ]);
   return mat;
 }
 /* scenery grows out of the haze at the edge of its range instead of popping in */

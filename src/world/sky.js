@@ -66,10 +66,10 @@ export function buildSky() {
   stage.scene.add(stage.sky);
 }
 /* which range stands far off and which nearer; the fungal forest and the sea have horizons of their own */
-const FAR = ['alps', 0, 'alps', 'alps', 'hills', 'alps', 'alps', 0, 'alps', 'hills', 'alps', 'alps'],
-  NEAR = ['dunes', 0, 'alps', 'hills', 'hills', 'alps', 'hills', 0, 'hills', 'hills', 'hills', 'hills'],
+const FAR = ['alps', 0, 'alps', 'alps', 'hills', 'alps', 'alps', 0, 'alps', 'hills', 'alps', 'alps', 'hills', 'alps'],
+  NEAR = ['dunes', 0, 'alps', 'hills', 'hills', 'alps', 'hills', 0, 'hills', 'hills', 'hills', 'hills', 'hills', 'alps'],
   /* how much snow lies on them */
-  SNOW = [0.35, 0, 1, 0, 0, 1, 0.25, 0, 0.7, 0.4, 1, 1.3];
+  SNOW = [0.35, 0, 1, 0, 0, 1, 0.25, 0, 0.7, 0.4, 1, 1.3, 0, 1.2];
 export function buildSilhouettes() {
   for (let b = 0; b < NB; b++)
     for (let l = 0; l < 2; l++) {

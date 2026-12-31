@@ -4,6 +4,7 @@ import { smooth } from '../core/helpers.js';
 import { lite } from '../core/quality.js';
 import { perf } from './performance.js';
 import { U, stage } from './stage.js';
+import { mirror } from './mirror.js';
 import { look } from '../world/look.js';
 import { river } from '../world/rivers.js';
 
@@ -21,6 +22,7 @@ export const post = {
   sun: new THREE.Vector3(),
   sunK: 0,
   init() {
+    mirror.init();
     this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     this.scene = new THREE.Scene();
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
@@ -55,6 +57,18 @@ export const post = {
         uSc: this.uSc
       }
     );
+    /* the same picture smaller, and a small one laid softly over a larger: light that spreads wide without a wide blur */
+    this.mLess = mk(
+      'uniform sampler2D uT; uniform vec2 uD; varying vec2 vU; void main(){ gl_FragColor=vec4((texture2D(uT,vU+uD).rgb+texture2D(uT,vU-uD).rgb+texture2D(uT,vU+vec2(uD.x,-uD.y)).rgb+texture2D(uT,vU+vec2(-uD.x,uD.y)).rgb)*0.25,1.0); }',
+      { uT: T(), uD: N(new THREE.Vector2()) }
+    );
+    this.mMore = mk(
+      'uniform sampler2D uT; uniform vec2 uD; uniform float uK; varying vec2 vU; void main(){ vec3 c=texture2D(uT,vU).rgb*0.25; c+=(texture2D(uT,vU+vec2(uD.x,0.0)).rgb+texture2D(uT,vU-vec2(uD.x,0.0)).rgb+texture2D(uT,vU+vec2(0.0,uD.y)).rgb+texture2D(uT,vU-vec2(0.0,uD.y)).rgb)*0.125; c+=(texture2D(uT,vU+uD).rgb+texture2D(uT,vU-uD).rgb+texture2D(uT,vU+vec2(uD.x,-uD.y)).rgb+texture2D(uT,vU+vec2(-uD.x,uD.y)).rgb)*0.0625; gl_FragColor=vec4(c*uK,1.0); }',
+      { uT: T(), uD: N(new THREE.Vector2()), uK: N(1) }
+    );
+    this.mMore.blending = THREE.CustomBlending;
+    this.mMore.blendSrc = this.mMore.blendDst = THREE.OneFactor;
+    this.mMore.transparent = true;
     this.mRays.defines = TOUCH ? { TAPS: 11, DECAY: '0.9' } : { TAPS: 20, DECAY: '0.945' };
     this.mOut = mk(
       `uniform sampler2D uT,uB,uR; uniform float uCA,uV,uBl,uRy,uFl,uSat,uTm,uGr,uBK,uAs; uniform vec2 uS,uSc,uPx; uniform vec3 uLift,uGain,uFC; varying vec2 vU;
@@ -120,8 +134,8 @@ export const post = {
     this.iter = lite() ? 2 : 3;
     this.mOut = aa && !ms ? this.smooth : this.plain;
     if (this.rt && this.rt.width === w && this.rt.height === h && this.rt.samples === (ms ? 4 : 0)) return;
-    [this.rt, this.a, this.b, this.r, this.prev].forEach((t) => t && t.dispose());
-    this.rt = this.a = this.b = this.r = this.prev = null;
+    [this.rt, this.a, this.b, this.r, this.prev, ...(this.wide || [])].forEach((t) => t && t.dispose());
+    this.rt = this.a = this.b = this.r = this.prev = this.wide = null;
     U.uScr.value = null;
     U.uScrK.value = 0;
     /* R11F_G11F_B10F is half the memory traffic of RGBA16F; fall back where it cannot be drawn to */
@@ -151,6 +165,12 @@ export const post = {
     this.a = sm();
     this.b = sm();
     this.r = sm();
+    /* three smaller steps for the wide glow of the race land; made when they are first needed */
+    this.steps = () =>
+      (this.wide ||= [3, 4, 5].map(
+        (k) => new THREE.WebGLRenderTarget(Math.max(1, w >> k), Math.max(1, h >> k), Object.assign({ depthBuffer: false }, o))
+      ));
+    mirror.size(w, h, o);
     /* what water mirrors: the frame before this one, at a third of the size */
     this.prev = new THREE.WebGLRenderTarget(Math.max(1, (w / 3) | 0), Math.max(1, (h / 3) | 0), Object.assign({ depthBuffer: false }, o));
     this.setScale(this.scale);
@@ -168,6 +188,18 @@ export const post = {
     this.pass(this.mRays, this.r);
     this.pass(this.mCopy, this.prev);
     stage.renderer.setRenderTarget(null);
+  },
+  /* pictures nobody will see, drawn only to have everything ready: as small as a stamp */
+  small(f) {
+    const { viewport, scissor } = this.rt;
+    viewport.set(0, 0, 16, 16);
+    scissor.set(0, 0, 16, 16);
+    this.rt.scissorTest = true;
+    try {
+      f();
+    } finally {
+      this.setScale(this.scale);
+    }
   },
   /* dynamic resolution without reallocating anything: draw into a corner of the buffer and read back only that corner */
   setScale(k) {
@@ -197,6 +229,27 @@ export const post = {
       u.uD.value.set(0, s / t.height);
       this.pass(this.mBlur, t);
     }
+  },
+  /* soft light: the glow is made smaller three times and each step is laid back over the one before it */
+  spread(k) {
+    const L = [this.a, ...this.steps()],
+      d = this.mLess.uniforms,
+      u = this.mMore.uniforms,
+      r = stage.renderer,
+      auto = r.autoClear;
+    for (let i = 1; i < L.length; i++) {
+      d.uT.value = L[i - 1].texture;
+      d.uD.value.set(1 / L[i - 1].width, 1 / L[i - 1].height);
+      this.pass(this.mLess, L[i]);
+    }
+    r.autoClear = false;
+    for (let i = L.length - 1; i > 0; i--) {
+      u.uT.value = L[i].texture;
+      u.uD.value.set(1 / L[i].width, 1 / L[i].height);
+      u.uK.value = k;
+      this.pass(this.mMore, L[i - 1]);
+    }
+    r.autoClear = auto;
   },
   /* another scene through the same glow, colours and edge smoothing: the reward room (render/vault.js) */
   show(scene, camera, bloom = 0.8) {
@@ -228,6 +281,7 @@ export const post = {
     const q = perf.soft,
       u = this.mOut.uniforms,
       as = stage.camera.aspect;
+    mirror.draw(this.rt.viewport);
     stage.renderer.setRenderTarget(this.rt);
     stage.renderer.render(stage.scene, stage.camera);
     /* only while there is water about, if only in puddles */
@@ -246,7 +300,8 @@ export const post = {
     if (q.bloom > 0.01) {
       this.mBright.uniforms.uT.value = this.rt.texture;
       this.pass(this.mBright, this.a);
-      this.blurInto(this.a, this.iter);
+      this.blurInto(this.a, mirror.on ? 1 : this.iter);
+      if (mirror.on) this.spread(0.62);
     }
     if (q.rays * vis > 0.01) {
       const r = this.mRays.uniforms;

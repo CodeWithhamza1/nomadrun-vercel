@@ -1,11 +1,13 @@
 import * as THREE from 'three';
 import { seeded } from '../core/helpers.js';
-import { FOREST, PASS, SNOWS, STEPPE } from '../data/biomes.js';
+import { FOREST, JUNGLE, LAKE, PASS, SNOWS, STEPPE } from '../data/biomes.js';
 import { bareTree, broadleaf, bush, clump, conifer, floraMat, flowers, shots } from '../render/flora.js';
 import { M4, cliff, cone, cyl, merge, part, rock } from '../render/geometry.js';
 import { stdMat } from '../render/shaders.js';
+import { lakeLayers } from './lake.js';
+import { jungleArch, jungleDrop, jungleLayers, jungleObstacle, junglePillar, jungleTrees } from './jungle.js';
 
-/* The four natural lands. Each is a list of layers, from giants on the slopes down to blades at the runner's feet.
+/* The natural lands (the jungle has a file of its own: world/jungle.js). Each is a list of layers, from giants on the slopes down to blades at the runner's feet.
 
    geo    shape            far    simpler shape past `swap` metres
    step   one every n metres of road (left and right in turn)
@@ -13,6 +15,8 @@ import { stdMat } from '../render/shaders.js';
    k      smallest and largest size      low   how deep it is sunk
    tall   how far it stands back where the land opens      r  clear radius beside the trail
    reach  how far ahead it is drawn      cast  drops a shadow
+   dry    never stands in water          float lies on it        miss  share of places left empty
+   square stands square to the road, give or take this angle
    flora  true for painted plants, else the name of a stone texture                                             */
 const STONE = { [FOREST]: 0x8f8e84, [STEPPE]: 0xb9a888, [PASS]: 0xa39f99, [SNOWS]: 0xaab4be };
 
@@ -102,11 +106,14 @@ export function natureLayers(b) {
       lone: tree(broadleaf(4, 16, 9.8, { fork: 0.46, thick: 1.5, n: 44, leaf: 0.72, dark: 0x3c4a1e, light: 0x93a04a }), 18.6, 30),
       birch: tree(broadleaf(5, 17, 4, { fork: 0.34, thick: 0.6, n: 28, bark: 0xe4e0d6, dark: 0x7a6a1e, light: 0xe0b83a }), 20, 13.4),
       juniper: tree(conifer(6, 8, 2.5, { base: 0.05, tiers: 8, light: 0x5d7a55, dark: 0x22382a }), 8.3, 6.6),
-      snowpine: tree(conifer(7, 34, 7.6, { snow: 0.85, light: 0x4a6f58, dark: 0x17342c, base: 0.2, tiers: 12, thick: 1.1 }), 34.8, 19)
+      snowpine: tree(conifer(7, 34, 7.6, { snow: 0.85, light: 0x4a6f58, dark: 0x17342c, base: 0.2, tiers: 12, thick: 1.1 }), 34.8, 19),
+      ...jungleTrees(tree)
     };
   }
   const s = STONE[b],
     T = (t, o) => Object.assign({ flora: true, stiff: true, sway: '0.045', swap: 58, cast: true, low: 0.3 }, t, o);
+  if (b === JUNGLE) return jungleLayers(kit, T);
+  if (b === LAKE) return lakeLayers(kit, T);
   if (b === FOREST)
     return [
       T(kit.deodar, { step: 1.5, r: 1.6, tall: 13, x: [6.9, 84], pw: 1.7, k: [0.72, 1.3], reach: 235 }),
@@ -362,7 +369,8 @@ export const layerMat = (b, l, far) =>
         base: l.base || (l.tex === 'granite' ? STONE[b] : 0xffffff),
         far,
         top: l.top || 0,
-        ao: l.reach > 100 ? undefined : 0
+        ao: l.reach > 100 && !l.kerb ? undefined : 0,
+        ...(l.glow ? { glow: l.glow, glowK: l.glowK } : {})
       });
 
 /* ---- what stands in the road ---- */
@@ -373,6 +381,7 @@ const LOOKS = {
   [SNOWS]: { bark: 0x6a5648, moss: 0xeef5fb, stone: 0xb8c4d0, leaf: 0xeaf2f8, hang: 0xcfe8f8 }
 };
 export function natureObstacle(b, type, wide) {
+  if (b === JUNGLE) return jungleObstacle(type, wide);
   const c = LOOKS[b],
     w = wide ? 7.6 : 2.2,
     q = seeded(b * 31 + type.length * 7 + (wide ? 5 : 2));
@@ -448,6 +457,7 @@ export function natureObstacle(b, type, wide) {
 }
 /* a dead trunk that topples, 3.9 m */
 export const naturePillar = (b) => {
+  if (b === JUNGLE) return junglePillar();
   const c = LOOKS[b];
   return merge([
     part(cyl(0.26, 0.46, 3.9, 11, 4), c.bark, M4(0, 1.95, 0), 0, 3),
@@ -467,6 +477,7 @@ export const naturePillar = (b) => {
   ]);
 };
 export const natureDrop = (b) => {
+  if (b === JUNGLE) return jungleDrop();
   const c = LOOKS[b];
   return b === SNOWS
     ? part(rock(0.98, 0.14, 780, 2), 0xf2f8fd, M4(0, 0.86, 0))
@@ -474,6 +485,7 @@ export const natureDrop = (b) => {
 };
 /* the arch between two lands: a natural bridge of stone, or two old trees leaning together */
 export function natureArch(b) {
+  if (b === JUNGLE) return jungleArch();
   const c = LOOKS[b],
     q = seeded(b * 13 + 1),
     a = [];

@@ -13,9 +13,9 @@ import { p } from '../game/state.js';
    music   one tune per kind of country, a second layer when the run heats up, and the duel */
 
 /* how much of the echo each land gives back */
-const ROOM = [0.3, 0.45, 0.6, 0.4, 0.45, 1.1, 0.45, 0.35, 0.3, 0.12, 0.85, 0.3];
+const ROOM = [0.3, 0.45, 0.6, 0.4, 0.45, 1.1, 0.45, 0.35, 0.3, 0.12, 0.85, 0.3, 0.6, 0.35];
 /* the tune of each land */
-const TUNE = ['warm', 'wood', 'cold', 'warm', 'warm', 'wood', 'cold', 'warm', 'wood', 'warm', 'cold', 'cold'];
+const TUNE = ['warm', 'wood', 'cold', 'warm', 'warm', 'wood', 'cold', 'warm', 'wood', 'warm', 'cold', 'cold', 'wood', 'warm'];
 /* layers; beat in seconds (a change of tune waits for it); root in semitones above C and the notes that fit */
 const TUNES = {
   menu: { files: ['music-menu'], beat: 0, root: 5, scale: [0, 3, 7, 10] },
@@ -73,9 +73,19 @@ const SPOTS = [
   [
     ['sp_gust', 3, 'sp_ice', 1],
     ['sp_wolf', 2, 'sp_gust', 1]
+  ],
+  [
+    ['sp_jungle', 5, 'sp_monkey', 2, 'sp_drip', 2, 'sp_leaf', 1],
+    ['sp_frog', 4, 'sp_owl', 1, 'sp_monkey', 1, 'sp_drip', 2]
+  ],
+  [
+    ['sp_song', 4, 'sp_gull', 1, 'sp_lark', 2],
+    ['sp_song', 1]
   ]
 ];
-const BIRD = new Set(['sp_song', 'sp_lark', 'sp_gull', 'sp_crow']);
+/* the lake of the races shares the birds and the water of the oasis */
+const BED = (b) => (b === 13 ? 4 : b);
+const BIRD = new Set(['sp_song', 'sp_lark', 'sp_gull', 'sp_crow', 'sp_jungle']);
 
 /* a loop that exists only while it can be heard */
 class Bed {
@@ -148,11 +158,11 @@ export const score = {
   },
   /* the files a land needs all the time */
   needs(b) {
-    return ['loop-land' + b, ...TUNES[TUNE[b]].files];
+    return ['loop-land' + BED(b), ...TUNES[TUNE[b]].files];
   },
   build(A) {
     const bed = (n, out, rise) => new Bed(A, n, out, rise);
-    this.land = ROOM.map((_, i) => bed('land' + i, A.nature, BIOME_FADE / 3.5));
+    this.land = ROOM.map((_, i) => bed('land' + BED(i), A.nature, BIOME_FADE / 3.5));
     this.beds = {
       rain: bed('rain', A.nature, 0.8),
       storm: bed('storm', A.nature, 0.4),

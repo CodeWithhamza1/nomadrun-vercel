@@ -18,6 +18,7 @@ import { profile } from '../player/profile.js';
 import { fit } from '../render/camera.js';
 import { stage } from '../render/stage.js';
 import { back } from './back.js';
+import { guide } from './guide.js';
 
 export const ui = {
   sheet: null,
@@ -108,11 +109,13 @@ export const ui = {
         if (v.target === e) this.closeSheet();
       });
     back.init();
+    guide.init();
     reward.init();
     purchase.init();
     this.initProfile();
     this.initAccount();
     this.initRanks();
+    this.initRace();
     for (const b of document.querySelectorAll('[data-tab]'))
       b.addEventListener('click', () => {
         audio.play('tap');
@@ -178,6 +181,7 @@ export const ui = {
     if (n === 'souk') this.souk();
     if (n === 'account') this.openAccount();
     if (n === 'ranks') this.openRanks();
+    if (n === 'race') this.openRace();
     if (n === 'profile') {
       this.sheet.dataset.preview = state === 'menu';
       stage.viewBack = 0;
@@ -186,10 +190,13 @@ export const ui = {
     back.sync();
   },
   closeSheet(swap) {
+    if (!swap && this.sheet && this.sheet.id === 'nrsw-sheet-race' && this.holdRoom()) return;
     purchase.shut();
     stage.viewBack = -1;
     document.body.dataset.sheet = '';
     if (!this.sheet) return;
+    /* the account that was played with is gone: start the page anew as a guest */
+    if (this.acct.gone) return location.reload();
     this.sheet.classList.remove('nrsw-on');
     this.sheet.inert = true;
     this.sheet = null;

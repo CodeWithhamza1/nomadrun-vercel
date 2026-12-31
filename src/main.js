@@ -6,7 +6,7 @@ import { SOUND } from './audio/bank.js';
 import { REDUCED, TOUCH, installed } from './core/device.js';
 import { $, clamp, damp, rand } from './core/helpers.js';
 import { COUNT, SAVE, persist } from './core/save.js';
-import { NB, SEA } from './data/biomes.js';
+import { LAKE, LANDS, SEA } from './data/biomes.js';
 import { SKINS } from './data/cloaks.js';
 import { HEROES, OUTFITS } from './data/heroes.js';
 import { GOALS, baseSpeed, levelOf, levelSpeed, tune } from './data/levels.js';
@@ -15,6 +15,7 @@ import { debris } from './game/debris.js';
 import { buildGear, carpet, coinMesh, falcon, gearFx, guardMesh, iconTex, pick3d, updateGear } from './game/gear-effects.js';
 import { mind } from './game/jinn-mind.js';
 import { warden } from './game/jinn.js';
+import { cobra } from './game/cobra.js';
 import { COIN } from './data/economy.js';
 import { hoard } from './game/hoard.js';
 import { finds } from './game/finds.js';
@@ -36,6 +37,13 @@ import { G, go, p, resetRun, state } from './game/state.js';
 import { simurgh } from './game/simurgh.js';
 import { HIT, track } from './game/track.js';
 import { twins } from './game/twins.js';
+import { mode } from './race/mode.js';
+import { room } from './race/room.js';
+import { voice } from './race/voice.js';
+import { clock, race } from './race/race.js';
+import { hud } from './race/hud.js';
+import { ghosts } from './race/ghosts.js';
+import { forLater, ready } from './race/ready.js';
 import { input } from './input/controls.js';
 import { motion } from './input/motion.js';
 import { session } from './account/session.js';
@@ -45,6 +53,7 @@ import { trove } from './player/trove.js';
 import { Burst } from './render/burst.js';
 import { fit, resize, updateCamera } from './render/camera.js';
 import { pace, perf } from './render/performance.js';
+import { mirror, reflects } from './render/mirror.js';
 import { post } from './render/post.js';
 import { U, stage } from './render/stage.js';
 import { weldAll } from './render/weld.js';
@@ -54,6 +63,7 @@ import { loadStones } from './render/stones.js';
 import { TEX, buildTextures } from './render/textures.js';
 import { vault } from './render/vault.js';
 import { app } from './ui/install.js';
+import { guide } from './ui/guide.js';
 import { reward } from './ui/reward.js';
 import { ui } from './ui/index.js';
 import { buildLife, flock, jellies } from './world/life.js';
@@ -76,7 +86,8 @@ import { buildLights, updateWorld } from './world/world.js';
 /* what the music was told last: it goes on while the road stands still behind the reward room */
 let heard = null;
 export function update(dt) {
-  if (state === 'paused') {
+  /* the guide card holds the run exactly as Pause does */
+  if (state === 'paused' || (guide.on && state === 'playing')) {
     updateCamera(dt);
     return;
   }
@@ -85,7 +96,8 @@ export function update(dt) {
   if (state === 'playing') dt *= G.slow * (powers.on('slow') ? 0.58 : 1) * powers.calm;
   U.uTime.value += dt;
   let dz = 0;
-  if (state === 'menu') {
+  if (mode.on) dz = race.update(dt);
+  else if (state === 'menu') {
     dz = 8.5 * dt;
     G.dist += dz;
     G.speed = 8.5;
@@ -142,10 +154,13 @@ export function update(dt) {
   }
   const near = state === 'menu' ? 0.25 : state === 'gameover' && G.cause === 'storm' ? 1 : clamp(1 - G.gap / 42, 0, 1);
   G.stormK = damp(G.stormK || 0, near, 2.5, dt);
-  events.update(dt);
-  track.update(dt, G.dist);
-  warden.update(dt);
-  blade.update(dt);
+  if (!mode.on) {
+    events.update(dt);
+    track.update(dt, G.dist);
+    warden.update(dt);
+    cobra.update(dt);
+    blade.update(dt);
+  }
   updateGear(dt);
   stage.nomad.update(dt, p, G.speed, state === 'gameover' && G.cause !== 'storm' ? 'dead' : 'run');
   stage.fx.update(dt, dz);
@@ -171,12 +186,12 @@ export function update(dt) {
   /* storm presentation: distance, lightning, thunder */
   const sz = state === 'menu' ? 16 : 6 + G.gap * 0.5;
   stage.stormWall.position.z = damp(stage.stormWall.position.z, sz, 2, dt);
-  stage.stormWall.visible = stage.camT < 0.98;
+  stage.stormWall.visible = stage.camT < 0.98 && !mode.on;
   stage.nextFlash -= dt;
   if (stage.nextFlash < 0) {
-    stage.nextFlash = rand(3, 9) * (1.3 - G.stormK);
+    stage.nextFlash = rand(3, 9) * (cobra.storm ? 0.6 : 1.3 - G.stormK);
     stage.flash = 1;
-    if ((G.stormK > 0.2 && state === 'playing') || state === 'menu')
+    if (((G.stormK > 0.2 || cobra.storm) && state === 'playing') || state === 'menu')
       audio.play('thunder', 0, { vol: state === 'menu' ? 0.3 : 0.45 + G.stormK * 0.5 });
   }
   stage.flash = Math.max(0, stage.flash - dt * 3.2);
@@ -220,7 +235,8 @@ export function update(dt) {
     })
   );
   updateCamera(real);
-  if (state === 'playing' || state === 'gameover') ui.hud();
+  if (mode.on) race.hud();
+  else if (state === 'playing' || state === 'gameover') ui.hud();
 }
 /* Milliseconds between pictures when nobody is steering. The road needs every frame; a menu does not, and a paused game
    needs a new picture only when something on it has changed. Counted in frames, this is most of what a phone's battery
@@ -274,9 +290,12 @@ export function frame(t) {
 /* Draws every single thing there is once, also what is hidden or out of sight: its shaders and shadows are then ready. A
    shader that is built when something first appears costs a phone several pictures in the middle of a run. */
 function warm() {
-  const was = [];
+  const was = [],
+    wait = new Set();
+  /* what belongs to the races is made ready when somebody wants to race */
+  forLater().forEach((top) => top.traverse((o) => wait.add(o)));
   stage.scene.traverse((o) => {
-    if (!o.isMesh && !o.isGroup) return;
+    if ((!o.isMesh && !o.isGroup) || wait.has(o)) return;
     was.push([o, o.visible, o.frustumCulled]);
     o.visible = true;
     o.frustumCulled = false;
@@ -363,15 +382,30 @@ export async function boot() {
   await breathe(0.88);
   buildTrack();
   warden.build();
+  cobra.build();
   blade.build();
   finds.build();
   forks.build();
   riddle.build();
   buildGear();
+  race.build();
   buildMood();
   debris.init();
   weldAll(stage.scene);
   stage.nomad = new Nomad();
+  /* what the lake of the races mirrors, besides what its scenery adds (world/lake.js) */
+  for (const o of [
+    stage.sky,
+    stage.hemi,
+    stage.sun,
+    stage.fill,
+    groundMesh,
+    stage.nomad.root,
+    stage.nomad.fused.group,
+    ...stage.nomad.loose()
+  ])
+    reflects(o);
+  silMeshes.forEach((m) => m.userData.b === LAKE && reflects(m));
   post.init();
   setBiome(G.order[0], true);
   audio.ambient(G.order[0]);
@@ -379,6 +413,7 @@ export async function boot() {
   track.clear(1e12);
   const healed = streak.heal();
   ui.init();
+  hud.init();
   if (healed) ui.toast(streak.news, 'relic');
   streak.gifts();
   input.init();
@@ -409,24 +444,26 @@ export async function boot() {
   /* compile every biome's shaders up front so transitions do not stall */
   update(0.016);
   scenery.forEach((m) => {
+    if (m.userData.b === LAKE) return;
     m.visible = true;
     m.count = m.userData.all = Math.max(1, m.count);
     m.userData.near = Math.max(1, m.userData.near);
   });
   stage.weather.forEach((m) => (m.visible = true));
-  silMeshes.forEach((m) => (m.visible = true));
+  silMeshes.forEach((m) => (m.visible = m.userData.b !== LAKE));
   riverParts().forEach((m) => (m.visible = true));
   jellies.visible = flock.visible = stage.wisps.visible = true;
   stage.stormSides.forEach((m) => (m.visible = true));
   for (const k in TEX) for (const q of ['map', 'normal', 'orm']) if (TEX[k][q]) stage.renderer.initTexture(TEX[k][q]);
   for (const k in iconTex) stage.renderer.initTexture(iconTex[k]);
-  for (const m of groundMats) {
+  for (const m of groundMats.slice(0, 4)) {
     groundMesh.material = m;
     post.render();
   }
   groundMesh.material = groundMats[0];
-  for (let b = 0; b < NB; b++) for (const t of ['topple', 'boulder', 'slider', 'swing', 'drop', 'geyser']) track.add(b, t, 1, G.dist + 20);
-  for (let b = 0; b < NB; b++) {
+  for (let b = 0; b < LANDS; b++)
+    for (const t of ['topple', 'boulder', 'slider', 'swing', 'drop', 'geyser']) track.add(b, t, 1, G.dist + 20);
+  for (let b = 0; b < LANDS; b++) {
     track.add(b, 'spire', 1, G.dist + 20);
     track.pit(b, 0, 2, G.dist + 20, 3);
     track.pit(b, 0, 2, G.dist + 20, 3, true);
@@ -435,7 +472,7 @@ export async function boot() {
   }
   for (const t of ['tentacle', 'wave']) track.add(SEA, t, 1, G.dist + 20);
   for (const t of ['log']) track.add(1, t, 1, G.dist + 20).a = 0.5;
-  for (let b = 0; b < NB; b++)
+  for (let b = 0; b < LANDS; b++)
     for (const t of ['low', 'over', 'block']) {
       track.add(b, t, 1, G.dist + 20);
       if (t !== 'block') track.add(b, t, 1, G.dist + 20, true);
@@ -448,7 +485,7 @@ export async function boot() {
   debris.spray(0, 1, -5, 2, 0xffffff, 0, 0, 0);
   debris.update(0.001, 0);
   track.update(0.001, G.dist);
-  for (let b = 0; b < NB; b++) {
+  for (let b = 0; b < LANDS; b++) {
     forks.warm(b);
     track.add(b, 'guard', 1, G.dist + 20);
   }
@@ -555,6 +592,9 @@ export async function boot() {
       blade,
       pace,
       warden,
+      cobra,
+      guide,
+      landmarks,
       mind,
       flock,
       jellies,
@@ -600,6 +640,14 @@ export async function boot() {
       trove,
       TEX,
       photos,
+      mirror,
+      race,
+      room,
+      voice,
+      ghosts,
+      raceClock: clock,
+      raceReady: ready,
+      mode,
       get state() {
         return state;
       },

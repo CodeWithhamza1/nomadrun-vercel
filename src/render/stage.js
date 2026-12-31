@@ -30,6 +30,7 @@ export const stage = {
   mist: null,
   nomad: null,
   viewBack: -1,
+  wide: 0, // 1: the camera stands back, so that everyone at the start of a race is in the picture
   camT: 0,
   shake: 0,
   flash: 0,
@@ -99,6 +100,12 @@ export const U = {
   /* photographs of the ground in both lands: trail, open ground and rock, each as colour and relief (render/photos.js) */
   ...Object.fromEntries(['A', 'B'].flatMap((l) => [1, 2, 3, 4, 5, 6].map((i) => ['uT' + l + i, { value: null }]))),
   uDim: { value: 1 },
+  /* the lake of the races: how high its water stands, the mist on it (how thick, how fast it thins out upwards), what it
+     mirrors, and for that picture: one over its size, how much of it counts, and 1 while it is being drawn */
+  uLake: { value: -1.35 },
+  uHaste: { value: new THREE.Vector2() },
+  uMir: { value: null },
+  uMirS: { value: new THREE.Vector4(1, 1, 0, 0) },
   /* holes in the road: track distance (mod 512), half length, centre x, half width */
   uPits: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, -1, 0, 0)) }
 };

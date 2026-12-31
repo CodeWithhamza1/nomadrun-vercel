@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { BIOME_LEN, LOOK_IN, LOOK_OUT } from '../core/constants.js';
 import { lerp, smooth } from '../core/helpers.js';
-import { BIOMES, biomeAt } from '../data/biomes.js';
+import { BIOMES, LAKE, biomeAt } from '../data/biomes.js';
 import { G, state } from '../game/state.js';
 import { U } from '../render/stage.js';
 import { bits } from './bits.js';
@@ -44,7 +44,7 @@ export function readLook(b) {
   o.stars = s.p[1];
   o.aurora = s.p[2];
   o.clouds = s.p[0];
-  o.air = new THREE.Vector4(0, 0, 0, 0).setComponent(s.air || 0, 1);
+  o.air = new THREE.Vector4(0, 0, 0, 0).setComponent(s.air || 0, s.airK === undefined ? 1 : s.airK);
   return o;
 }
 export function mixLook(a, b, t) {
@@ -60,7 +60,7 @@ export function syncZone(dist) {
   const r = dist - G.start,
     k = Math.max(0, Math.round((r - 75) / BIOME_LEN)),
     bd = k * BIOME_LEN,
-    on = k > 0 && r > bd - 285 && r < bd + 130,
+    on = G.order[0] !== LAKE && k > 0 && r > bd - 285 && r < bd + 130,
     a = on ? biomeAt(bd - 1) : biomeAt(r),
     b = on ? biomeAt(bd + 1) : a,
     key = a + '|' + b + '|' + on + '|' + (state === 'menu' ? 0 : G.start.toFixed(1) + G.order);

@@ -5,7 +5,10 @@ import { profile } from '../player/profile.js';
 import { SAVE } from '../core/save.js';
 import { purchase } from './purchase.js';
 import { reward } from './reward.js';
+import { guide } from './guide.js';
 import { ui } from './ui.js';
+import { mode } from '../race/mode.js';
+import { race } from '../race/race.js';
 
 /* The phone's Back button never throws the player out of the game. In a run it pauses, on a sheet it closes the sheet, and
    from the pause card or the menu it asks first.
@@ -24,7 +27,9 @@ const TEXT = {
     'Stay',
     'Leave the game'
   ],
-  run: () => ['End this run?', 'Coins you have picked up are yours to keep, but this run stops here.', 'Keep running', 'End run']
+  run: () => ['End this run?', 'Coins you have picked up are yours to keep, but this run stops here.', 'Keep running', 'End run'],
+  room: () => ['Leave the room?', 'The others stay. With the code you can come back.', 'Stay', 'Leave the room'],
+  race: () => ['Leave the race?', 'The others keep running. You get no points for this race.', 'Keep running', 'Leave the race']
 };
 let leaving = false,
   free = null;
@@ -76,15 +81,28 @@ export const back = {
   /* one press of Back */
   step() {
     if (this.open) this.shut();
+    else if (guide.on && state === 'playing') guide.shut();
     else if (purchase.shut()) return;
     else if (reward.back()) return;
     else if (ui.sheet) ui.closeSheet();
+    else if (mode.on && race.phase === 'done') ui.leaveRoom();
+    else if (mode.on) mode.go('paused');
     else if (state === 'playing') go('paused');
     else if (state === 'paused') this.ask('run');
     else if (state === 'gameover' || state === 'calibrating') go('menu');
     else if (state === 'menu') this.ask('menu');
   },
   leave() {
+    if (this.open === 'room') {
+      this.shut();
+      ui.leaveRoom();
+      return;
+    }
+    if (this.open === 'race') {
+      this.shut();
+      mode.quit();
+      return;
+    }
     if (this.open === 'run') {
       this.shut();
       go('menu');

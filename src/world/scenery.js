@@ -3,7 +3,7 @@ import { BIOME_LEN } from '../core/constants.js';
 import { clamp, lerp, rand, seeded } from '../core/helpers.js';
 import { perf } from '../render/performance.js';
 import { SAVE } from '../core/save.js';
-import { BIOMES, NB, SEA, natural } from '../data/biomes.js';
+import { BIOMES, LAKE, NB, SEA, natural } from '../data/biomes.js';
 import { G, ahead, state } from '../game/state.js';
 import { M4, merge, part, rock } from '../render/geometry.js';
 import { floraDepth, floraMat, shots, verge } from '../render/flora.js';
@@ -15,7 +15,8 @@ import { photos } from '../render/photos.js';
 import { stage } from '../render/stage.js';
 import { weld } from '../render/weld.js';
 import { archGeometry, coverGeometry, mushroom, sceneryGeometries } from './models.js';
-import { open, scenery, terrainAt, zoneAt } from './terrain.js';
+import { reflects } from '../render/mirror.js';
+import { clearing, open, scenery, terrainAt, zoneAt } from './terrain.js';
 
 export const CELL = 2,
   SNAP = 8;
@@ -84,8 +85,10 @@ export function pool(b, v, geo, mat, step, cast, spec) {
     l.frustumCulled = false;
     l.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     m.userData.lod = l;
+    if (spec.mirror) reflects(l);
     stage.scene.add(l);
   }
+  if (spec && spec.mirror) reflects(m);
   stage.scene.add(m);
   scenery.push(m);
 }
@@ -105,11 +108,12 @@ export function buildScenery() {
     (b) => stdMat('b_cedar', Object.assign({ base: 0x7a5c44 }, b)),
     (b) => stdMat('b_pine', Object.assign({ base: 0x9a7c58 }, b)),
     (b) => stdMat('r_cliff', Object.assign({ base: 0xbab4ac }, b)),
-    (b) => stdMat('r_granite', Object.assign({ base: 0xb8c4d0, top: 0xf4f8fc }, b))
+    (b) => stdMat('r_granite', Object.assign({ base: 0xb8c4d0, top: 0xf4f8fc }, b)),
+    (b) => stdMat('r_carve', Object.assign({ base: 0xa89f80 }, b))
   ];
   for (let b = 0; b < NB; b++) {
     if (natural(b)) {
-      pool(b, 8, natureArch(b), PROP_MATS[b](Object.assign({ side: THREE.DoubleSide, ao: 0 }, F(8))), 230, true);
+      if (b !== LAKE) pool(b, 8, natureArch(b), PROP_MATS[b](Object.assign({ side: THREE.DoubleSide, ao: 0 }, F(8))), 230, true);
       natureLayers(b).forEach((l, i) => {
         l.far0 = { value: l.reach };
         pool(b, 10 + i, l.geo, layerMat(b, l, l.far0), l.step, l.cast, l);
@@ -250,16 +254,36 @@ export function placeProp(m, i, s) {
       const o = open(d.b, s);
       x += side * o * l.tall * Math.max(0, 1 - Math.abs(x) / 60);
     }
+    /* cut stone set along the road: in line, one after the other, never by chance */
+    if (l.kerb) {
+      _m.makeRotationY(side > 0 ? 0 : Math.PI).setPosition(side * l.x[0], 0, -s);
+      _m.toArray(d.M, i * 16);
+      return;
+    }
     /* what grows low keeps off the trail; a crown high above it may meet the one across */
     if (l.r) x = side * Math.max(Math.abs(x), 4.8 + l.r * k * 0.8);
-    const y = terrainAt(x, s);
+    if (side === clearing.side && Math.abs(s - clearing.s) < clearing.r && Math.abs(x) < 26 && l.reach > 70) {
+      d.live[i] = 0;
+      return;
+    }
+    const water = BIOMES[d.b].level === undefined ? -1.35 : BIOMES[d.b].level,
+      y = l.y !== undefined ? l.y : l.float ? water + 0.02 : terrainAt(x, s);
+    /* some things do not stand in water, some stand here and not there, some lie only on it */
+    if ((l.dry && y < water + 0.15) || (l.float && terrainAt(x, s) > -1.5) || (l.miss && Math.random() < l.miss)) {
+      d.live[i] = 0;
+      return;
+    }
     /* nothing grows in a stream, and trees keep clear of its banks */
     if (river.of(s) && Math.abs(river.offset(x, s)) < river.of(s).hw * (l.reach > 100 ? 1.7 : 1.25) + (l.reach > 100 ? 2 : 0)) {
       d.live[i] = 0;
       return;
     }
-    _e.set(0, rand(6.28), 0);
-    _m.compose(_v.set(x, y - (l.low || 0) * k, -s), _q.setFromEuler(_e), _s.set(k, k * rand(0.86, 1.18), k)).toArray(d.M, i * 16);
+    /* what people built stands square to the road, its good side towards it */
+    _e.set(0, l.square ? (side > 0 ? Math.PI : 0) + rand(-l.square, l.square) : rand(6.28), 0);
+    _m.compose(_v.set(x, y - (l.low || 0) * k, -s), _q.setFromEuler(_e), _s.set(k, l.square ? k : k * rand(0.86, 1.18), k)).toArray(
+      d.M,
+      i * 16
+    );
     return;
   }
   if (d.v === 9) {

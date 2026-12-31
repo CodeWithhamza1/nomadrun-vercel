@@ -22,7 +22,11 @@ export const LAND = [
   ['g_litter', 'v_moss', 'r_moss', 'b_cedar'],
   ['g_trail', 'v_grass', 'r_granite', 'b_pine'],
   ['g_stones', 'v_rock', 'r_cliff', 'b_pine'],
-  ['g_snow', 'v_snow', 'r_granite', 'b_pine']
+  ['g_snow', 'v_snow', 'r_granite', 'b_pine'],
+  /* the jungle: the causeway, moss, mossy rock, bark, carved temple stone and the hide of its king */
+  ['g_temple', 'v_moss', 'r_moss', 'b_cedar', 'r_carve', 's_cobra'],
+  /* the lake: cut stone, the meadows on its shore, its mountains */
+  ['r_granite', 'v_grass', 'r_cliff', 'b_pine']
 ];
 /* the rock of a land on something that turns up in many of them; base = the colour in its shape that stands for the bare photograph */
 const _k = new THREE.Color();
@@ -58,7 +62,10 @@ const PAINT = {
   r_basalt: ['basalt', 4],
   b_pine: ['bark', 3.2],
   b_cedar: ['bark', 3.2],
-  b_palm: ['bark', 3.2]
+  b_palm: ['bark', 3.2],
+  g_temple: ['slate', 3.6],
+  r_carve: ['granite', 4],
+  s_cobra: ['basalt', 4]
 };
 const small = (navigator.deviceMemory || 4) <= 2,
   have = new Map(); // name -> 'coming' | 'here' | 'painted'
@@ -93,7 +100,10 @@ const MEAN = {
   g_snow: [185, 196, 211],
   g_stones: [104, 96, 86],
   g_trail: [109, 88, 60],
+  g_temple: [79, 74, 54],
   r_basalt: [43, 40, 38],
+  r_carve: [102, 96, 70],
+  s_cobra: [105, 89, 65],
   r_cliff: [120, 103, 86],
   r_granite: [117, 111, 102],
   r_moss: [82, 83, 56],
@@ -192,7 +202,7 @@ function hold(t, handle) {
    make a piece this large in the middle of a run stops some phones for a picture or two, because the browser has to wipe it first */
 const spare = { true: [], false: [] }, // [handle, width] free to be filled, for colour and for relief
   owned = new Map(), // handle -> [width, colour]
-  ENOUGH = 7; // pictures of each kind: what two lands that border each other need together
+  ENOUGH = small ? 7 : 9; // pictures of each kind: what two lands that border each other need together
 function storage(w, colour) {
   const free = spare[!!colour],
     i = free.findIndex((h) => owned.get(h)[0] === w);

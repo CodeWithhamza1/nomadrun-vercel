@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { audio } from '../audio/audio.js';
 import { LANE } from '../core/constants.js';
 import { buzz, clamp, damp, pick, rand, seeded } from '../core/helpers.js';
-import { NB } from '../data/biomes.js';
+import { LANDS } from '../data/biomes.js';
 import { levelOf, tune } from '../data/levels.js';
 import { coinValue } from './coin-value.js';
 import { director } from './director.js';
@@ -47,8 +47,10 @@ export const SIDES = {
     ['Open: dash through', 'rush']
   ]
 };
-const STONE = [0xb98a5c, 0x57457c, 0xa9c8dc, 0x5a4c48, 0xa08a5e, 0x8d74b0, 0x68727c, 0xb8a27c, 0x7d7a6c, 0xa89468, 0x8f8a84, 0xa3b2c0],
-  TOP = [0xd9b48c, 0x2fa89a, 0xf0f8ff, 0x8a3a24, 0x6f8a4a, 0xd8a8ff, 0x8a949e, 0x5fa08a, 0x5f8236, 0xb8a84a, 0xa8a49c, 0xf4f8fc];
+const STONE = [
+    0xb98a5c, 0x57457c, 0xa9c8dc, 0x5a4c48, 0xa08a5e, 0x8d74b0, 0x68727c, 0xb8a27c, 0x7d7a6c, 0xa89468, 0x8f8a84, 0xa3b2c0, 0x868268
+  ],
+  TOP = [0xd9b48c, 0x2fa89a, 0xf0f8ff, 0x8a3a24, 0x6f8a4a, 0xd8a8ff, 0x8a949e, 0x5fa08a, 0x5f8236, 0xb8a84a, 0xa8a49c, 0xf4f8fc, 0x4f7434];
 const LEN = 5.2, // one block of the ridge
   MAX = 60;
 /* a ridge that has always been there: one long outcrop of bedded rock, rubble at its foot, and whatever the land grows on top */
@@ -189,7 +191,7 @@ export const forks = {
     this.post.visible = water.visible = on;
   },
   warm(b) {
-    this.ridge(b % NB).visible = this.wall(b % NB).visible = false;
+    this.ridge(b % LANDS).visible = this.wall(b % LANDS).visible = false;
   },
   clear() {
     const q = this.cur;

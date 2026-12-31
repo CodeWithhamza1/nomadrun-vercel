@@ -2,13 +2,30 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <!-- Google tag. The first script is allowed by its fingerprint in vercel.json: whoever changes it has to change that too, and the build says how -->
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag() {
+        dataLayer.push(arguments);
+      }
+      gtag('consent', 'default', { ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' });
+      gtag('consent', 'default', {
+        analytics_storage: 'denied',
+        region: 'AT BE BG CH CY CZ DE DK EE ES FI FR GB GR HR HU IE IS IT LI LT LU LV MT NL NO PL PT RO SE SI SK'.split(' ')
+      });
+      gtag('js', new Date());
+    </script>
+    <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-KC7NSFZP"></script>
     <title>Nomad's Run: The Shifting Wilds</title>
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="theme-color" content="#11161c" />
-    <meta name="description" content="Outrun the storm through twelve shifting lands. Jump, slide, dash and face the jinn." />
+    <meta
+      name="description"
+      content="Outrun the storm through thirteen shifting lands. Jump, slide, dash, face the jinn and the King Cobra."
+    />
     <meta name="application-name" content="Nomad's Run" />
     <meta name="apple-mobile-web-app-title" content="Nomad's Run" />
     <link rel="manifest" href="/manifest.webmanifest" />
@@ -87,6 +104,24 @@
           stroke-width="2.2"
           stroke-linecap="round"
         />
+      </symbol>
+      <symbol id="nrrc-i-race" viewBox="0 0 24 24">
+        <path d="M5 21V4M5 5h14v9H5M9.7 5v9M14.3 5v9M5 9.5h14" />
+      </symbol>
+      <symbol id="nrrc-i-mic" viewBox="0 0 24 24">
+        <rect x="9" y="3.5" width="6" height="11" rx="3" />
+        <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3" />
+      </symbol>
+      <symbol id="nrrc-i-nomic" viewBox="0 0 24 24">
+        <path
+          d="M9 9.5V6.500a3 3 0 0 1 6 0v5M10 13.800a3 3 0 0 0 4 0M5.5 11.5a6.5 6.5 0 0 0 10.300 5.300M18.500 11.500c0 .9-.2 1.700-.5 2.500M12 18v3M4 4l16 16"
+        />
+      </symbol>
+      <symbol id="nrrc-i-loud" viewBox="0 0 24 24">
+        <path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500H4zM15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11" />
+      </symbol>
+      <symbol id="nrrc-i-quiet" viewBox="0 0 24 24">
+        <path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500H4zM16 9.500l5 5M21 9.500l-5 5" />
       </symbol>
       <symbol id="nrsw-i-dash" viewBox="0 0 24 24">
         <path d="M3.5 9h9.7a2.7 2.7 0 1 0-2.5-3.7M3.5 13h14.2a2.9 2.9 0 1 1-2.7 4M3.5 17h6.5" />
@@ -168,9 +203,54 @@
         ><span class="nrsw-foebar"><i id="nrsw-foehp"></i></span><span id="nrsw-foetip"></span>
       </div>
       <div class="nrsw-card" id="nrsw-card"></div>
+      <div class="nrkt-tray" id="nrkt-tray" aria-hidden="true" data-on="false"></div>
+      <div class="nrkn-note" id="nrkn-note" role="status" data-on="false"><b id="nrkn-title"></b><span id="nrkn-text"></span></div>
       <div class="nrsw-level" id="nrsw-level"><b></b><span></span></div>
       <div class="nrsw-toast" id="nrsw-toast" role="status"></div>
       <div class="nrsw-hint" id="nrsw-hint"></div>
+    </div>
+
+    <!-- a race with friends: what is on the screen while it lasts (src/race/hud.js) -->
+    <div class="nrrc-hud" id="nrrc-hud" hidden>
+      <div class="nrrc-names" id="nrrc-names" aria-hidden="true"></div>
+      <div class="nrrc-top">
+        <b class="nrrc-place" id="nrrc-place" role="status"></b>
+        <span class="nrrc-time" id="nrrc-time">0:00.0</span>
+        <button class="nrrc-out" id="nrrc-out" type="button" aria-label="Leave the race">
+          <svg class="nrsw-ic" aria-hidden="true"><use href="#nrsw-i-close" /></svg>
+        </button>
+      </div>
+      <div class="nrrc-line" id="nrrc-line" aria-hidden="true"></div>
+      <div class="nrrc-part" id="nrrc-part" role="status"><b></b><span></span></div>
+      <div class="nrrc-row" id="nrrc-row" data-on="false" aria-hidden="true"></div>
+      <div class="nrrc-count" id="nrrc-count" role="status"></div>
+      <div class="nrrc-energy" id="nrrc-energy"><span>Hold to sprint</span><i id="nrrc-fill"></i></div>
+      <div class="nrrc-voice nrrc-voicehud" data-voice hidden>
+        <button class="nrrc-vbtn" type="button" data-mic aria-pressed="false" aria-label="Microphone">
+          <svg class="nrsw-ic" aria-hidden="true"><use href="#nrrc-i-nomic" /></svg>
+        </button>
+        <button class="nrrc-vbtn" type="button" data-speaker aria-pressed="true" aria-label="Speaker">
+          <svg class="nrsw-ic" aria-hidden="true"><use href="#nrrc-i-loud" /></svg>
+        </button>
+      </div>
+    </div>
+    <div class="nrrc-end" id="nrrc-end" data-on="false" role="dialog" aria-modal="true" aria-labelledby="nrrc-endtitle" inert>
+      <div class="nrrc-endcard nrsw-scroll">
+        <h2 class="nrrc-endtitle" id="nrrc-endtitle"></h2>
+        <ol class="nrrc-list" id="nrrc-list"></ol>
+        <p class="nrrc-endnote" id="nrrc-endnote" role="status"></p>
+        <button class="nrsw-btn nrsw-btn-main" id="nrrc-again" type="button">Back to the room</button>
+        <button class="nrsw-btn" id="nrrc-home" type="button">Leave the room</button>
+      </div>
+    </div>
+
+    <div class="nrkc-card" id="nrkc-card" role="dialog" aria-modal="true" aria-labelledby="nrkc-title" data-on="false" inert>
+      <div class="nrkc-box nrsw-scroll">
+        <h2 class="nrkc-title" id="nrkc-title"></h2>
+        <p class="nrkc-text" id="nrkc-text"></p>
+        <ul class="nrkc-arms" id="nrkc-arms"></ul>
+        <button class="nrkc-go" id="nrkc-go" type="button"></button>
+      </div>
     </div>
 
     <div class="nrsw-screen nrsw-calib" data-screen="calibrating">
@@ -212,6 +292,9 @@
         <button class="nrsw-next" data-sheet="quests" id="nrsw-next" aria-label="Missions"></button>
         <button class="nrsw-btn nrsw-btn-main nrsw-go" id="nrsw-play">
           <svg class="nrsw-ic" aria-hidden="true"><use href="#nrsw-i-run" /></svg><span>Play</span><small id="nrsw-best"></small>
+        </button>
+        <button class="nrsw-btn nrrc-door" id="nrrc-door" data-sheet="race" hidden>
+          <svg class="nrsw-ic" aria-hidden="true"><use href="#nrrc-i-race" /></svg><span>Race with friends</span>
         </button>
         <nav class="nrsw-dock">
           <button data-sheet="cloaks">
@@ -441,6 +524,10 @@
             <div class="nrsw-syncrow" id="nrsw-syncrow" hidden>
               <span id="nrsw-syncnote" role="status"></span><button type="button" id="nrsw-syncnow">Sync now</button>
             </div>
+            <p class="nrsw-legalrow">
+              <a class="nrsw-legallink" href="/privacy" target="_blank" rel="noopener">Privacy policy</a
+              ><a class="nrsw-legallink" id="nrsw-setdelete" href="/delete-account" target="_blank" rel="noopener" hidden>Delete account</a>
+            </p>
           </div>
         </div>
       </div>
@@ -532,6 +619,10 @@
             <svg class="nrsw-ic" aria-hidden="true"><use href="#nrsw-i-close" /></svg>
           </button>
         </div>
+        <div class="nrrc-kinds" role="group" aria-label="Leaderboard">
+          <button type="button" data-kind="run" aria-pressed="true">Distance</button
+          ><button type="button" data-kind="race" aria-pressed="false">Races</button>
+        </div>
         <div class="nrsw-tabs">
           <button data-board="world">World</button><button data-board="country">Country</button><button data-board="week">This week</button
           ><button data-board="countries">Countries</button>
@@ -542,6 +633,60 @@
           <ol class="nrsw-ranklist" id="nrsw-ranklist"></ol>
         </div>
         <div class="nrsw-rankme" id="nrsw-rankme"><span id="nrsw-rankline"></span><button type="button" id="nrsw-rankbtn"></button></div>
+      </div>
+    </section>
+
+    <!-- races with friends (src/ui/race-sheet.js) -->
+    <section class="nrsw-sheet nrrc-sheet" id="nrsw-sheet-race" aria-label="Race with friends" data-view="door" inert>
+      <div class="nrsw-setbox nrrc-box">
+        <div class="nrsw-wardhead">
+          <h2 id="nrrc-title">Race with friends</h2>
+          <button class="nrsw-round nrsw-x" data-close aria-label="Close">
+            <svg class="nrsw-ic" aria-hidden="true"><use href="#nrsw-i-close" /></svg>
+          </button>
+        </div>
+        <div class="nrrc-view nrsw-scroll" data-roomview="door">
+          <p class="nrrc-lead">2 to 4 players on the same road, 2,000 metres. Every hero runs at the same speed.</p>
+          <button class="nrsw-btn nrsw-btn-main" id="nrrc-make" type="button">Create a room</button>
+          <form class="nrrc-enter" id="nrrc-enter" novalidate>
+            <label for="nrrc-code">Or enter the code of a friend's room</label>
+            <div class="nrrc-codeline">
+              <input
+                id="nrrc-code"
+                type="text"
+                inputmode="text"
+                autocapitalize="characters"
+                autocomplete="off"
+                autocorrect="off"
+                spellcheck="false"
+                maxlength="8"
+                placeholder="ABCDEF"
+              /><button class="nrsw-btn" id="nrrc-join" type="submit">Join</button>
+            </div>
+          </form>
+          <p class="nrrc-note" id="nrrc-doornote" role="status"></p>
+          <button class="nrsw-quiet nrrc-table" type="button" id="nrrc-table">
+            <svg class="nrsw-ic" aria-hidden="true"><use href="#nrsw-i-trophy" /></svg><span id="nrrc-mypoints">Race leaderboard</span>
+          </button>
+        </div>
+        <div class="nrrc-view nrsw-scroll" data-roomview="room">
+          <div class="nrrc-codebox">
+            <span class="nrrc-codelabel">Room code</span>
+            <b class="nrrc-bigcode" id="nrrc-bigcode"></b>
+            <button class="nrsw-btn nrrc-share" id="nrrc-share" type="button">Share</button>
+          </div>
+          <ul class="nrrc-people" id="nrrc-people"></ul>
+          <div class="nrrc-voice" data-voice hidden>
+            <button class="nrsw-btn nrrc-vwide" type="button" data-mic aria-pressed="false">
+              <svg class="nrsw-ic" aria-hidden="true"><use href="#nrrc-i-nomic" /></svg><span>Mic off</span>
+            </button>
+            <button class="nrsw-btn nrrc-vwide" type="button" data-speaker aria-pressed="true">
+              <svg class="nrsw-ic" aria-hidden="true"><use href="#nrrc-i-loud" /></svg><span>Speaker on</span>
+            </button>
+          </div>
+          <p class="nrrc-note" id="nrrc-roomnote" role="status"></p>
+          <button class="nrsw-btn nrsw-btn-main" id="nrrc-ready" type="button">Ready</button>
+        </div>
       </div>
     </section>
 
@@ -584,7 +729,10 @@
         </form>
         <form data-acct="up" novalidate hidden>
           <h2>Create account</h2>
-          <p class="nrsw-acctnote">Your username and country appear on the leaderboard. Your email never does.</p>
+          <p class="nrsw-acctnote">
+            Your username and country appear on the leaderboard. Your email never does. Accounts are for players aged 13 and over.
+            <a class="nrsw-legallink" href="/privacy" target="_blank" rel="noopener">Privacy policy</a>
+          </p>
           <label class="nrsw-acctfield"
             >Username<input
               name="username"
@@ -724,6 +872,41 @@
             <button type="button" class="nrsw-btn" id="nrsw-acctsave">Sync now</button
             ><button type="button" class="nrsw-btn" id="nrsw-acctout">Sign out</button>
           </div>
+          <button type="button" class="nrsw-acctlink nrsw-byelink" data-go="bye">Delete account</button>
+        </div>
+        <form data-acct="bye" novalidate hidden>
+          <h2>Delete account</h2>
+          <p class="nrsw-acctnote">The account of <b data-acctemail></b> will be deleted for good. This can not be undone. You lose:</p>
+          <ul class="nrsw-byelist">
+            <li>Your sign-in, username and country</li>
+            <li>Your coins, diamonds, characters and badges</li>
+            <li>Your runs and your places on the leaderboard</li>
+            <li>Everything the game keeps on this device</li>
+          </ul>
+          <p class="nrsw-accterr" role="alert"></p>
+          <button type="button" class="nrsw-btn nrsw-btn-main" data-go="me">Keep my account</button>
+          <button type="submit" class="nrsw-btn" data-busy="Sending">Email me a code to delete it</button>
+          <a class="nrsw-legallink" href="/delete-account" target="_blank" rel="noopener">What is deleted and what is kept</a>
+        </form>
+        <form data-acct="byecode" novalidate hidden>
+          <h2>Delete account</h2>
+          <p class="nrsw-acctnote">
+            Enter the code sent to <b data-acctemail></b>. Nothing there? Look in spam. Your account is deleted as soon as you confirm.
+          </p>
+          <label class="nrsw-acctfield" data-codefield
+            >Code<input class="nrsw-acctcode" name="code" autocomplete="one-time-code" inputmode="numeric" maxlength="12"
+          /></label>
+          <p class="nrsw-accterr" role="alert"></p>
+          <button type="submit" class="nrsw-btn nrsw-byebtn" data-busy="Deleting">Delete my account for good</button>
+          <button type="button" class="nrsw-btn" data-go="me">Keep my account</button>
+          <button type="button" class="nrsw-acctlink" data-resend>Send a new code</button>
+        </form>
+        <div data-acct="gone" hidden>
+          <h2>Account deleted</h2>
+          <p class="nrsw-acctnote" role="status">
+            Your account and everything saved with it are gone, also from this device. You can keep playing as a new guest.
+          </p>
+          <button type="button" class="nrsw-btn nrsw-btn-main" id="nrsw-byedone">Start again</button>
         </div>
       </div>
     </section>
@@ -750,7 +933,7 @@
         </div>
         <div class="nrsw-tabs" role="group" aria-label="Guide">
           <button data-page="powers">Powers</button><button data-page="combos">Combos</button
-          ><button data-page="artefacts">Treasures</button><button data-page="jinn">Jinn</button>
+          ><button data-page="artefacts">Treasures</button><button data-page="jinn">Enemies</button>
         </div>
         <div class="nrsw-panes nrsw-scroll" id="nrsw-codexscroll">
           <p class="nrsw-jinnnote" id="nrsw-codexnote"></p>

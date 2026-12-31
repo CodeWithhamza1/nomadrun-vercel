@@ -5,6 +5,7 @@ import { FOREST, PASS, STEPPE, journey } from '../data/biomes.js';
 import { charm } from './charm.js';
 import { director } from './director.js';
 import { events } from './events.js';
+import { cobra } from './cobra.js';
 import { warden } from './jinn.js';
 import { blade } from './khanjar.js';
 import { powers } from './powerups.js';
@@ -16,6 +17,7 @@ import { quests } from './quests.js';
 import { setGoal } from './rules.js';
 import { tickets } from './tickets.js';
 import { track } from './track.js';
+import { mode } from '../race/mode.js';
 import { motion } from '../input/motion.js';
 import { profile } from '../player/profile.js';
 import { stage } from '../render/stage.js';
@@ -122,7 +124,25 @@ export function resetRun(keep) {
 }
 /* the points of this run as the player and the leaderboard see them */
 export const points = () => Math.floor(Math.max(G.score, Math.min(G.score * (G.boost || 1), mostPoints(G.run) * 0.97)));
+/* A race with friends (src/race) keeps its own books. It only tells the rest of the game which of these states is nearest to
+   what is going on, so that input, camera, light and sound do the right thing. Coming home puts everything back. */
+export function lend(next) {
+  state = next;
+  if (next !== 'menu') {
+    ui.show(next);
+    ui.cine(0);
+    return;
+  }
+  ui.wipe();
+  resetRun();
+  setBiome(G.order[0], true);
+  audio.ambient(G.order[0]);
+  track.clear(1e12);
+  stage.camT = 0;
+  ui.show('menu');
+}
 export function go(next, data) {
+  if (mode.on) return mode.go(next);
   if (!FLOW[state].includes(next)) return false;
   const from = state;
   /* given up from the pause menu: what was reached in the last moment still counts */
@@ -173,6 +193,7 @@ export function go(next, data) {
   }
   if (next === 'gameover') endRun(data);
   if (next === 'calibrating' || next === 'menu') {
+    cobra.reset();
     warden.reset();
     blade.reset();
     powers.reset();

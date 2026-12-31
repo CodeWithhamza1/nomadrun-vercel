@@ -101,6 +101,53 @@ export function fuseRigid(root) {
   for (const [mat, geos] of byMat) add(geos, mat, true);
   stage.scene.add(group);
   return {
+    group,
+    bones: parts.length,
+    /* where every part is right now, one matrix after the other: the poses of the others in a race are made from these */
+    pose(out) {
+      parts.forEach((q, i) =>
+        out.set(shown(q.vis) ? (q.m ? _t.multiplyMatrices(q.j.matrixWorld, q.m) : q.j.matrixWorld).elements : zero, i * 16)
+      );
+      return out;
+    },
+    /* what is worn, as one shape with its colours painted on: a copy that hangs on bones of its own */
+    copy() {
+      const list = [];
+      for (const { m } of sets) {
+        const g = m.geometry,
+          n = m.visible ? g.drawRange.count : 0,
+          c = m.material.color;
+        if (!n || !Number.isFinite(n)) continue;
+        /* only the corners that are used */
+        const I = g.index.array,
+          to = new Map(),
+          idx = new Uint32Array(n),
+          q = new THREE.BufferGeometry();
+        for (let i = 0; i < n; i++) {
+          if (!to.has(I[i])) to.set(I[i], to.size);
+          idx[i] = to.get(I[i]);
+        }
+        for (const [k, size, T] of [
+          ['position', 3, Float32Array],
+          ['normal', 3, Float32Array],
+          ['skinIndex', 4, Uint16Array],
+          ['skinWeight', 4, Float32Array]
+        ]) {
+          const a = g.attributes[k].array,
+            b = new T(to.size * size);
+          for (const [from, at] of to) for (let j = 0; j < size; j++) b[at * size + j] = a[from * size + j];
+          q.setAttribute(k, new THREE.BufferAttribute(b, size));
+        }
+        const C = new Float32Array(to.size * 3);
+        for (let i = 0; i < to.size; i++) C.set([c.r, c.g, c.b], i * 3);
+        q.setAttribute('color', new THREE.BufferAttribute(C, 3));
+        q.setIndex(new THREE.BufferAttribute(idx, 1));
+        list.push(q);
+      }
+      const all = mergeGeometries(list);
+      list.forEach((q) => q.dispose());
+      return all;
+    },
     /* after a change of clothes: only what is worn is sent to the GPU at all */
     refresh() {
       for (const { m, list } of sets) {

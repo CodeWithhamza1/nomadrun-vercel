@@ -3,7 +3,8 @@ import { ServerError, rpc } from '../server/supabase.js';
 
 /* Seconds a board stays in Vercel's network. After that the old copy is still served while a new one is fetched,
    so no player ever waits for the database. */
-const FRESH = { world: 60, country: 60, week: 60, countries: 300 };
+const FRESH = { world: 60, country: 60, week: 60, countries: 300, races: 30, racesland: 30, racesnations: 300 };
+const BY_LAND = ['country', 'racesland'];
 const memory = new Map();
 
 export async function GET(request) {
@@ -12,8 +13,8 @@ export async function GET(request) {
     const board = query.get('board') || '';
     const land = query.get('country');
     /* anything unexpected in the address is refused, or it could be used to get around the cache */
-    const expected = board === 'country' ? 2 : 1;
-    if (!Object.hasOwn(FRESH, board) || [...query].length !== expected || (board === 'country' && !/^[A-Z]{2}$/.test(land || '')))
+    const expected = BY_LAND.includes(board) ? 2 : 1;
+    if (!Object.hasOwn(FRESH, board) || [...query].length !== expected || (expected === 2 && !/^[A-Z]{2}$/.test(land || '')))
       throw new ServerError('bad_request', 400);
 
     const name = board + (land || '');
