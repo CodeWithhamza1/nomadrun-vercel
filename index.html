@@ -521,6 +521,16 @@
           </div>
           <div data-pane="game">
             <div id="nrsw-pane-game"></div>
+            <div class="nrnt-box" id="nrnt-box" hidden>
+              <h3 class="nrnt-head">Notifications</h3>
+              <label class="nrsw-row nrsw-row-sw"
+                ><span>Reminders to play</span><input class="nrsw-switch" id="nrnt-reminders" type="checkbox"
+              /></label>
+              <label class="nrsw-row nrsw-row-sw"
+                ><span>Festivals and events</span><input class="nrsw-switch" id="nrnt-events" type="checkbox"
+              /></label>
+              <p class="nrsw-note" id="nrnt-note" role="status"></p>
+            </div>
             <div class="nrsw-syncrow" id="nrsw-syncrow" hidden>
               <span id="nrsw-syncnote" role="status"></span><button type="button" id="nrsw-syncnow">Sync now</button>
             </div>
@@ -683,6 +693,11 @@
             <button class="nrsw-btn nrrc-vwide" type="button" data-speaker aria-pressed="true">
               <svg class="nrsw-ic" aria-hidden="true"><use href="#nrrc-i-loud" /></svg><span>Speaker on</span>
             </button>
+            <div class="nrrc-hearby" id="nrrc-hearby" role="group" aria-label="You listen with" hidden>
+              <span>You listen with</span>
+              <button type="button" data-way="ears" aria-pressed="false">Earphones</button>
+              <button type="button" data-way="loud" aria-pressed="false">Phone speaker</button>
+            </div>
           </div>
           <p class="nrrc-note" id="nrrc-roomnote" role="status"></p>
           <button class="nrsw-btn nrsw-btn-main" id="nrrc-ready" type="button">Ready</button>

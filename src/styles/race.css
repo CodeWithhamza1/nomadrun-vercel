@@ -591,6 +591,9 @@ body[data-race='over'] .nrrc-energy {
   color: #c3c8cc;
   cursor: pointer;
 }
+.nrrc-mute[data-line='wait'] {
+  opacity: 0.45;
+}
 .nrrc-mute[data-off='true'] {
   color: #ef7a72;
 }
@@ -612,6 +615,36 @@ body[data-race='over'] .nrrc-energy {
 }
 .nrrc-vwide[data-speaker][aria-pressed='false'] {
   color: #ef9a94;
+}
+/* earphones or the phone's loudspeaker: found out by itself, and put right here if that went wrong */
+.nrrc-hearby {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  font-size: 14px;
+  color: #a9b2ba;
+}
+.nrrc-hearby[hidden] {
+  display: none;
+}
+.nrrc-hearby span {
+  margin-right: auto;
+}
+.nrrc-hearby button {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: #a9b2ba;
+  font: inherit;
+  cursor: pointer;
+}
+.nrrc-hearby button[aria-pressed='true'] {
+  background: #1f4a44;
+  color: #d9fff6;
 }
 /* in the race the two sit in the lower corners, where a thumb is anyway */
 .nrrc-voicehud {

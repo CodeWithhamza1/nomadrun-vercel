@@ -17,3 +17,12 @@ export function deviceAccount() {
     return '';
   }
 }
+/* this device gets no more notifications: the server forgets its address, and so does the browser */
+export async function forgetPush() {
+  const r = 'serviceWorker' in navigator && (await navigator.serviceWorker.getRegistration('/')),
+    s = r && r.pushManager && (await r.pushManager.getSubscription());
+  if (!s) return;
+  const body = JSON.stringify({ do: 'off', endpoint: s.endpoint });
+  await fetch('/api/push', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: true }).catch(() => {});
+  await s.unsubscribe();
+}

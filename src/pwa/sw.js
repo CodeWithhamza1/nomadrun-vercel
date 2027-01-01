@@ -54,6 +54,54 @@ self.addEventListener('fetch', (e) => {
   if (!FILES.includes(u.pathname) && !u.pathname.startsWith('/assets/')) return;
   e.respondWith(caches.match(u.pathname).then((hit) => hit || fetch(r)));
 });
+/* a notification from the game's server. While he is playing there is nothing to remind him of */
+self.addEventListener('push', (e) => {
+  let m = {};
+  try {
+    m = e.data.json();
+  } catch {
+    /* an empty one still has to be shown: browsers insist on it */
+  }
+  e.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((open) => {
+      if (m.tag !== 'hello' && open.some((c) => c.visibilityState === 'visible')) return;
+      return self.registration.showNotification(m.title || "Nomad's Run", {
+        body: m.body || 'The road is waiting.',
+        icon: '/icon-192.png',
+        badge: '/badge-96.png',
+        tag: m.tag || 'nomad',
+        lang: 'en'
+      });
+    })
+  );
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  e.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((open) => {
+      const game = open.find((c) => ['/', '/index.html'].includes(new URL(c.url).pathname));
+      return game ? game.focus() : self.clients.openWindow('/');
+    })
+  );
+});
+/* the browser gave this device a new address: the game says so to the server at its next start, and until then the worker does */
+self.addEventListener('pushsubscriptionchange', (e) => {
+  const old = e.oldSubscription;
+  if (!old) return;
+  e.waitUntil(
+    (async () => {
+      const s = e.newSubscription || (await self.registration.pushManager.subscribe(old.options)),
+        k = s.toJSON().keys,
+        tell = (body) =>
+          fetch('/api/push', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(
+            () => {}
+          ),
+        zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      await tell({ do: 'on', endpoint: s.endpoint, p256dh: k.p256dh, auth: k.auth, zone, land: zone === 'Asia/Karachi' ? 'PK' : '' });
+      await tell({ do: 'off', endpoint: old.endpoint });
+    })()
+  );
+});
 /* messages from the page (ui/install.js) */
 self.addEventListener('message', (e) => {
   const what = e.data && e.data.nomad;

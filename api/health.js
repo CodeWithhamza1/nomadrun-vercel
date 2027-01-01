@@ -1,5 +1,6 @@
 import { env, missing } from '../server/env.js';
 import { testMail } from '../server/mail.js';
+import { relayKeys } from '../server/relay.js';
 import { rpc } from '../server/supabase.js';
 
 /* Open /api/health after deploying: it says what is ready and what still needs a value. It never shows a value. */
@@ -53,12 +54,32 @@ async function check() {
       );
     }
   }
+  try {
+    const { devices, asked } = await rpc('push_state', {});
+    extra.push(
+      asked === null || asked > 3600
+        ? 'CHECK    Notifications: the clock in the database does not call. In Supabase open Database, Extensions, turn on pg_cron and pg_net, then run supabase/migrations/20270101000005_notifications.sql again (on a new setup wait 15 minutes first)'
+        : `OK       Notifications are ready: ${devices} ${devices === 1 ? 'device' : 'devices'}, last look ${Math.round(asked / 60)} min ago`
+    );
+  } catch {
+    extra.push('LATER    Notifications: run supabase/migrations/20270101000005_notifications.sql in the Supabase SQL editor');
+  }
   const ready = lines.filter((l) => l.startsWith('OK')).length === 2;
-  extra.push(
-    voice.id && voice.token
-      ? 'OK       Voice chat in races has its relay keys'
-      : 'LATER    Voice chat in races: add TURN_KEY_ID and TURN_KEY_API_TOKEN (Cloudflare, Realtime, TURN Server)'
-  );
+  if (!voice.id || !voice.token)
+    extra.push('LATER    Voice chat in races: add TURN_KEY_ID and TURN_KEY_API_TOKEN (Cloudflare, Realtime, TURN Server)');
+  else {
+    try {
+      /* a real key, good for a minute: only that shows that the two values are right */
+      await relayKeys(voice, 60);
+      extra.push('OK       Voice chat in races: the relay accepted the keys');
+    } catch (e) {
+      extra.push(
+        e.status
+          ? `CHECK    Voice chat cannot connect: Cloudflare refused TURN_KEY_ID or TURN_KEY_API_TOKEN (answer ${e.status}). Create a new TURN key under Realtime, TURN Server and put both of its values into Vercel`
+          : 'CHECK    Voice chat: the relay service did not answer. Open this page again in a minute'
+      );
+    }
+  }
   lines.push(...extra);
   lines.push('', ready ? 'Everything is ready.' : 'After changing a value in Vercel, redeploy and open this page again.');
   return lines.join('\n') + '\n';

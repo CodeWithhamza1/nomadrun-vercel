@@ -1,54 +1,32 @@
 import { request } from '../account/api.js';
 import { session } from '../account/session.js';
 import { audio } from '../audio/audio.js';
+import { Line } from './line.js';
+import { ANDROID, Mic, awake, deaf } from './mic.js';
 
-/* Talking to the others in a room, phone to phone (WebRTC), but always by way of a relay: it works on every mobile network, and
-   nobody ever learns where somebody else is. The room's live channel only carries the two letters with which a pair agrees on how
-   to talk. Nothing is recorded or kept anywhere.
+/* Talking to the others in a room, phone to phone, but always by way of a relay: it works on every mobile network, and nobody ever
+   learns where somebody else is. Nothing is recorded or kept anywhere. The microphone is off until he turns it on.
 
-   The microphone is off until he turns it on. From then on it opens by itself while he speaks and shuts again, so the others do
-   not hear his breath and his street all the time. */
-const OPEN = 0.014, // loudness that opens the microphone in a quiet room
-  HOLD = 550, // milliseconds it stays open after the last word
-  LIFE = 90 * 60e3; // the keys of the relay are good for two hours
+   While somebody in the room has his microphone on, there is a line between him and everybody else. tend() looks after the lines:
+   one that is missing is asked for, one that does not come about or falls silent is made anew, as often as it takes. */
+const LIFE = 90 * 60e3, // the keys of the relay are good for two hours
+  SLOW = 13000, // a line that is not up by then will not be
+  MUTE = 9000, // nothing at all has arrived for so long, though his microphone is on
+  LATE = 15000; // after that the players are told
 const can = () => 'RTCPeerConnection' in window && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
-
-/* an ear of its own, apart from the sound of the game: that one sleeps while the game's sound is off, and he may still want to talk */
-let hears = null;
-const listening = () => {
-  hears ||= new (window.AudioContext || window.webkitAudioContext)();
-  if (hears.state !== 'running') hears.resume().catch(() => {});
-  return hears;
-};
-/* how loud a stream is right now */
-class Ear {
-  constructor(stream) {
-    const c = listening();
-    this.from = c.createMediaStreamSource(stream);
-    this.an = c.createAnalyser();
-    this.an.fftSize = 512;
-    this.from.connect(this.an);
-    this.buf = new Float32Array(512);
-  }
-  get level() {
-    if (!this.an) return 0;
-    this.an.getFloatTimeDomainData(this.buf);
-    let s = 0;
-    for (const v of this.buf) s += v * v;
-    return Math.sqrt(s / 512);
-  }
-  close() {
-    if (this.from) this.from.disconnect();
-  }
-}
 
 export const voice = {
   ready: false, // the game's server has a relay
   mic: false,
+  opening: false,
   speaker: true,
-  talking: false, // his own microphone is open right now
+  talking: false, // he is speaking right now
+  way: '', // how he listens: ears (earphones) or loud (the phone's loudspeaker)
+  asks: ANDROID, // elsewhere the difference does not matter
   muted: new Set(),
-  pairs: new Map(), // id -> { pc, el, ear, out, loud }
+  lines: new Map(), // id -> Line
+  tries: new Map(), // id -> { n, at }: how often a line was begun, and when the next may be
+  loose: new Map(), // addresses whose letter has not come yet
   list: [],
   problem: '',
   change: () => {}, // set by the screen
@@ -68,7 +46,10 @@ export const voice = {
     this.room = room;
     this.me = room.id;
     this.muted.clear();
+    this.tries.clear();
+    this.loose.clear();
     this.problem = '';
+    this.refused = 0;
     this.ask();
     clearInterval(this.watch);
     this.watch = setInterval(() => this.listen(), 60);
@@ -76,99 +57,128 @@ export const voice = {
   leave() {
     clearInterval(this.watch);
     this.quiet();
-    for (const id of [...this.pairs.keys()]) this.part(id);
-    this.keys = null;
+    for (const id of [...this.lines.keys()]) this.part(id);
+    this.keys = this.making = null;
     this.list = [];
     audio.talk(false);
-    if (hears) hears.close().catch(() => {});
-    hears = null;
+    deaf();
   },
   people(list) {
     this.list = list.filter((q) => !q.me);
-    for (const id of [...this.pairs.keys()]) if (!this.list.some((q) => q.id === id)) this.part(id);
-    /* whoever has the microphone on needs a line to everyone */
-    if (this.mic) this.reach();
+    for (const id of [...this.lines.keys()]) if (!this.list.some((q) => q.id === id)) this.part(id);
+    this.tend(performance.now());
     this.change();
   },
 
   /* ---- his own microphone ---- */
   async toggleMic() {
+    if (this.opening) return;
     this.problem = '';
     if (this.mic) this.quiet();
-    else {
-      try {
-        const s = await navigator.mediaDevices.getUserMedia({
-          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
-          video: false
-        });
-        if (!this.room || !this.room.code) return s.getTracks().forEach((t) => t.stop());
-        this.own = s;
-        /* one copy listens for his voice, the other goes to the friends and is silent in between */
-        this.sent = s.getAudioTracks()[0].clone();
-        this.sent.enabled = false;
-        this.ear = new Ear(s);
-        this.floor = OPEN / 3;
-        this.mic = true;
-        s.getAudioTracks()[0].onended = () => {
-          this.quiet();
-          this.room.show();
-        };
-        for (const p of this.pairs.values()) p.out.replaceTrack(this.sent).catch(() => {});
-        this.reach();
-      } catch (e) {
-        this.problem = e.name === 'NotAllowedError' ? 'denied' : 'nomic';
-      }
-    }
+    else await this.open();
+    this.tell();
+  },
+  /* the other way of listening, when the two notes were wrong about it */
+  async listenBy(way) {
+    if (this.opening || !this.mic || way === this.way) return;
+    this.quiet();
+    await this.open(way);
+    this.tell();
+  },
+  tell() {
     if (this.room) this.room.show();
+    this.tend(performance.now());
     this.change();
   },
+  async open(way) {
+    const code = this.room && this.room.code,
+      here = () => code && this.room.code === code;
+    this.opening = true;
+    this.change();
+    let m = null;
+    try {
+      m = await Mic.open(way || (ANDROID ? 'ears' : 'loud'));
+      if (ANDROID && !way && here()) {
+        audio.talk(true);
+        const self = await m.hearsItself();
+        audio.talk(false);
+        if (self) {
+          m.close();
+          m = await Mic.open('loud');
+        }
+      }
+      /* the phone's own question about the microphone may still cover the game */
+      for (let i = 0; i < 20 && document.hidden; i++) await new Promise((r) => setTimeout(r, 100));
+      if (!here() || document.hidden) return m.close();
+      this.own = m;
+      this.way = m.way;
+      this.mic = true;
+      m.raw.onended = () => {
+        if (this.own !== m) return;
+        this.quiet();
+        this.tell();
+      };
+      /* trying again begins at once, whatever went wrong before */
+      this.tries.clear();
+      this.refused = 0;
+      for (const l of this.lines.values()) l.send(m.track).catch(() => {});
+    } catch (e) {
+      if (m) m.close();
+      this.problem =
+        e.name === 'NotAllowedError' || e.name === 'SecurityError' ? 'denied' : e.name === 'NotReadableError' ? 'busy' : 'nomic';
+    } finally {
+      this.opening = false;
+    }
+  },
   quiet() {
-    if (this.ear) this.ear.close();
-    for (const t of [...(this.own ? this.own.getTracks() : []), this.sent]) if (t) t.stop();
-    for (const p of this.pairs.values()) p.out.replaceTrack(null).catch(() => {});
-    this.ear = this.own = this.sent = null;
+    for (const l of this.lines.values()) l.send(null).catch(() => {});
+    if (this.own) this.own.close();
+    this.own = null;
     this.mic = this.talking = false;
+    if (this.problem === 'silent') this.problem = '';
   },
   toggleSpeaker() {
     this.speaker = !this.speaker;
-    for (const p of this.pairs.values()) this.volume(p);
+    for (const l of this.lines.values()) this.volume(l);
     this.change();
   },
   mute(id) {
     if (!this.muted.delete(id)) this.muted.add(id);
-    const p = this.pairs.get(id);
-    if (p) this.volume(p);
+    const l = this.lines.get(id);
+    if (l) this.volume(l);
     this.change();
   },
-  volume(p) {
-    p.el.muted = !this.speaker || this.muted.has(p.id);
+  volume(l) {
+    l.el.muted = !this.speaker || this.muted.has(l.id);
   },
   /* sixteen times a second: is he speaking, is anybody else */
   listen() {
     const now = performance.now();
-    if (this.ear) {
-      const l = this.ear.level;
-      /* what is always there, a fan or a street, is learnt and has to be spoken over */
-      this.floor = l < this.floor ? l * 0.3 + this.floor * 0.7 : this.floor * 1.002 + 1e-6;
-      if (l > Math.max(OPEN, this.floor * 2.6)) this.until = now + HOLD;
-      const on = now < (this.until || 0);
-      if (on !== this.talking) {
-        this.talking = on;
-        if (this.sent) this.sent.enabled = on;
+    if (this.own) {
+      if (this.own.tend(now)) {
+        this.talking = this.own.talking;
+        this.change();
+      }
+      if (this.own.silent !== (this.problem === 'silent') && (!this.problem || this.problem === 'silent')) {
+        this.problem = this.own.silent ? 'silent' : '';
         this.change();
       }
     }
     let any = false;
-    for (const p of this.pairs.values()) {
-      if (p.ear && p.ear.level > 0.008) p.until = now + 400;
-      const on = now < (p.until || 0) && !p.el.muted;
+    for (const l of this.lines.values()) {
+      if (l.ear && l.ear.level > 0.008) l.until = now + 400;
+      const on = now < l.until && !l.el.muted;
       any = any || on;
-      if (on !== p.loud) {
-        p.loud = on;
+      if (on !== l.loud) {
+        l.loud = on;
         this.change();
       }
     }
-    audio.talk(any);
+    if (!this.opening) audio.talk(any);
+    if (now - (this.looked || 0) > 1000) {
+      this.looked = now;
+      this.tend(now);
+    }
   },
 
   /* ---- the lines ---- */
@@ -182,127 +192,130 @@ export const voice = {
     })().finally(() => (this.fetching = null));
     return this.fetching;
   },
-  /* of two, the one with the lower id writes the first letter; the other can only ask for it */
-  reach() {
-    for (const { id } of this.list) {
-      if (this.pairs.has(id)) continue;
-      if (this.me < id) this.call(id);
-      else this.room.wire && this.room.wire.say('s', { to: id, from: this.me, k: 'call' });
+  /* how it stands with one friend: '' nobody has a microphone on, wait, on */
+  state(id) {
+    const q = this.list.find((o) => o.id === id),
+      l = this.lines.get(id);
+    if (l && l.state === 'connected') return 'on';
+    return q && (this.mic || q.mic) ? 'wait' : '';
+  },
+  tend(now) {
+    if (!this.room || !this.room.code || !this.ready) return;
+    let late = false;
+    for (const q of this.list) {
+      const l = this.lines.get(q.id),
+        t = this.tries.get(q.id) || { n: 0, at: 0, since: 0 };
+      if (l) {
+        if (l.state === 'connected') {
+          t.n = t.since = 0;
+          if (q.mic) {
+            l.feed(now).catch(() => {});
+            if (!l.micOn) l.fed = now;
+          }
+          l.micOn = q.mic;
+          if (!q.mic || now - l.fed < MUTE) continue;
+        } else if (l.state !== 'failed' && now - l.born < SLOW && !(l.state === 'disconnected' && now - l.shaky > 5000)) {
+          if (l.unanswered > 4000) l.repeat();
+          late = late || (t.since && now - t.since > LATE);
+          continue;
+        }
+        this.part(q.id);
+      }
+      if (!this.mic && !q.mic) {
+        this.tries.delete(q.id);
+        continue;
+      }
+      t.since ||= now;
+      this.tries.set(q.id, t);
+      late = late || now - t.since > LATE;
+      if (now < t.at || now < this.refused || (this.making && this.making.has(q.id))) continue;
+      t.n++;
+      t.at = now + Math.min(20000, 2500 * t.n);
+      /* of two, the one with the lower id writes the letter; the other can only ask for it */
+      if (this.me < q.id) this.make(q.id, (line) => line.offer(this.track));
+      else this.say(q.id, { k: 'call' });
+    }
+    late = !!late || now < this.refused;
+    if (late !== (this.problem === 'relay') && (!this.problem || this.problem === 'relay')) {
+      this.problem = late ? 'relay' : '';
+      this.change();
     }
   },
-  async pair(id) {
+  get track() {
+    return this.own ? this.own.track : null;
+  },
+  say(to, letter) {
+    return this.room.wire && this.room.wire.say('s', { to, from: this.me, ...letter });
+  },
+  /* one line at a time for each friend: whatever was begun before is dropped */
+  async make(id, go) {
     this.part(id);
-    const mine = (this.making ||= new Map()),
-      token = {};
-    mine.set(id, token);
-    const servers = await this.relay();
-    if (mine.get(id) !== token || !this.room || !this.room.code) return null;
-    mine.delete(id);
-    const pc = new RTCPeerConnection({ iceServers: servers, iceTransportPolicy: 'relay', bundlePolicy: 'max-bundle' }),
-      el = document.createElement('audio');
-    el.autoplay = true;
-    el.setAttribute('playsinline', '');
-    const p = { id, pc, el, ear: null, out: null, loud: false };
-    this.volume(p);
-    this.pairs.set(id, p);
-    pc.ontrack = (e) => {
-      const s = new MediaStream([e.track]);
-      el.srcObject = s;
-      el.play().catch(() => {});
-      if (p.ear) p.ear.close();
-      p.ear = new Ear(s);
-    };
-    pc.onconnectionstatechange = () => {
-      if (pc.connectionState === 'connected') p.tries = 0;
-      if (pc.connectionState === 'failed') this.broken(id, pc);
-      if (pc.connectionState === 'disconnected') setTimeout(() => pc.connectionState === 'disconnected' && this.broken(id, pc), 6000);
-      this.change();
-    };
-    return p;
+    const token = {};
+    (this.making ||= new Map()).set(id, token);
+    try {
+      const servers = await this.relay();
+      if (!this.making || this.making.get(id) !== token || !this.room.code) return;
+      const l = new Line(id, servers, {
+        say: (letter) => this.lines.get(id) === l && this.say(id, letter),
+        change: () => this.change()
+      });
+      this.volume(l);
+      this.lines.set(id, l);
+      this.making.delete(id);
+      await go(l);
+      /* the microphone may have been turned on or off in the meantime */
+      await l.send(this.track);
+    } catch (e) {
+      if (this.making && this.making.get(id) === token) this.making.delete(id);
+      /* the server has no working relay: asking again at once would not help */
+      if (e.code === 'relay' || e.code === 'setup') {
+        this.refused = performance.now() + 30000;
+        this.problem ||= 'relay';
+      }
+      if (!this.lines.has(id)) this.change();
+      else this.part(id);
+    }
   },
   part(id) {
     if (this.making) this.making.delete(id);
-    const p = this.pairs.get(id);
-    if (!p) return;
-    this.pairs.delete(id);
-    p.pc.onconnectionstatechange = p.pc.ontrack = null;
-    p.pc.close();
-    if (p.ear) p.ear.close();
-    p.el.srcObject = null;
+    const l = this.lines.get(id);
+    if (!l) return;
+    this.lines.delete(id);
+    l.close();
   },
-  /* a line that broke is tied again, not too often */
-  broken(id, pc) {
-    const p = this.pairs.get(id);
-    if (!p || p.pc !== pc) return;
-    this.part(id);
-    this.again = (this.again || 0) + 1;
-    if (this.again < 12) setTimeout(() => (this.mic || this.list.some((q) => q.id === id && q.mic)) && this.reach(), 1500);
-  },
-  /* everything the relay has to offer goes into the letter itself: one message there, one back */
-  async letter(pc) {
-    if (pc.iceGatheringState !== 'complete')
-      await new Promise((r) => {
-        const t = setTimeout(r, 3500);
-        pc.addEventListener('icegatheringstatechange', () => pc.iceGatheringState === 'complete' && (clearTimeout(t), r()));
-        /* a relay answers with one or two addresses; the first is enough to begin with */
-        pc.addEventListener('icecandidate', (e) => e.candidate && setTimeout(r, 400));
-      });
-    return pc.localDescription.sdp;
-  },
-  lean(sdp) {
-    /* speech needs little: 20 kbit/s, one channel, and next to nothing while nobody speaks */
-    return sdp.replace(/(a=fmtp:\d+ [^\r\n]*useinbandfec=1)/g, '$1;usedtx=1;stereo=0;maxaveragebitrate=20000');
-  },
-  async call(id) {
-    try {
-      const p = await this.pair(id);
-      if (!p) return;
-      const t = p.pc.addTransceiver('audio', { direction: 'sendrecv' });
-      p.out = t.sender;
-      if (this.sent) await p.out.replaceTrack(this.sent);
-      const offer = await p.pc.createOffer();
-      await p.pc.setLocalDescription({ type: 'offer', sdp: this.lean(offer.sdp) });
-      const sdp = await this.letter(p.pc);
-      if (this.pairs.get(id) === p) this.room.wire.say('s', { to: id, from: this.me, k: 'offer', sdp });
-      /* no answer: the letter may have been lost */
-      setTimeout(() => this.pairs.get(id) === p && p.pc.signalingState === 'have-local-offer' && this.broken(id, p.pc), 9000);
-    } catch {
-      this.part(id);
-      this.problem = 'relay';
-      this.change();
-    }
-  },
+  /* a letter from a friend */
   async hear(q) {
     if (!q || q.to !== this.me || !this.list.some((o) => o.id === q.from) || !can()) return;
-    const id = q.from;
-    try {
-      if (q.k === 'call' && this.me < id) {
-        const p = this.pairs.get(id);
-        if (!p || !['connected', 'connecting', 'new'].includes(p.pc.connectionState)) await this.call(id);
-      } else if (q.k === 'offer' && id < this.me && typeof q.sdp === 'string') {
-        const p = await this.pair(id);
-        if (!p) return;
-        await p.pc.setRemoteDescription({ type: 'offer', sdp: q.sdp });
-        const t = p.pc.getTransceivers()[0];
-        t.direction = 'sendrecv';
-        p.out = t.sender;
-        if (this.sent) await p.out.replaceTrack(this.sent);
-        const answer = await p.pc.createAnswer();
-        await p.pc.setLocalDescription({ type: 'answer', sdp: this.lean(answer.sdp) });
-        const sdp = await this.letter(p.pc);
-        if (this.pairs.get(id) === p) this.room.wire.say('s', { to: id, from: this.me, k: 'answer', sdp });
-      } else if (q.k === 'answer' && typeof q.sdp === 'string') {
-        const p = this.pairs.get(id);
-        if (p && p.pc.signalingState === 'have-local-offer') await p.pc.setRemoteDescription({ type: 'answer', sdp: q.sdp });
-      }
-    } catch {
-      this.part(id);
+    const id = q.from,
+      l = this.lines.get(id),
+      now = performance.now();
+    if (q.k === 'call' && this.me < id) {
+      /* he asks only when he has no line: an old one on this side is of no use any more */
+      if (now < this.refused || (this.making && this.making.has(id)) || (l && l.state !== 'connected' && now - l.born < 4000)) return;
+      this.make(id, (line) => line.offer(this.track));
+    } else if (q.k === 'offer' && id < this.me && typeof q.sdp === 'string') {
+      /* the same letter once more: then it was the answer that did not arrive */
+      if (l && q.n && l.n === q.n) return l.letter && l.repeat();
+      this.make(id, (line) => {
+        line.early = this.loose.get(id + q.n) || [];
+        this.loose.clear();
+        return line.answer(q, this.track);
+      });
+    } else if (q.k === 'answer' && typeof q.sdp === 'string') {
+      if (l) l.accept(q).catch(() => this.part(id));
+    } else if (q.k === 'ice' && q.n && q.c) {
+      if (l && l.n === q.n) return l.address(q);
+      const k = id + q.n;
+      if (this.loose.size < 8) this.loose.set(k, [...(this.loose.get(k) || []), q.c].slice(0, 20));
     }
   }
 };
 /* nobody is listened to behind his back: with the game out of sight the microphone is off */
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && hears) listening();
+  if (!document.hidden) {
+    awake();
+    for (const l of voice.lines.values()) l.play();
+  }
   if (!document.hidden || !voice.mic) return;
   voice.quiet();
   if (voice.room) voice.room.show();

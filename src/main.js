@@ -63,6 +63,8 @@ import { loadStones } from './render/stones.js';
 import { TEX, buildTextures } from './render/textures.js';
 import { vault } from './render/vault.js';
 import { app } from './ui/install.js';
+import { notify } from './ui/notify.js';
+import { push } from './pwa/push.js';
 import { guide } from './ui/guide.js';
 import { reward } from './ui/reward.js';
 import { ui } from './ui/index.js';
@@ -416,6 +418,7 @@ export async function boot() {
   hud.init();
   if (healed) ui.toast(streak.news, 'relic');
   streak.gifts();
+  notify.init();
   input.init();
   resize();
   addEventListener('resize', resize);
@@ -644,6 +647,7 @@ export async function boot() {
       race,
       room,
       voice,
+      push,
       ghosts,
       raceClock: clock,
       raceReady: ready,

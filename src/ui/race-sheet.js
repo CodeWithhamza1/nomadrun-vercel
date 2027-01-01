@@ -24,7 +24,9 @@ const WORDS = {
 const TROUBLE = {
   denied: 'The microphone is blocked. Allow it for this page in your browser settings.',
   nomic: 'No microphone was found.',
-  relay: 'Voice chat did not connect. Turn the mic off and on to try again.'
+  busy: 'Another app is using the microphone. Close it and try again.',
+  silent: 'Your microphone gives no sound. Check that it is not turned off in the phone settings.',
+  relay: 'Voice chat is not connected yet. Still trying.'
 };
 const el = (tag, cls, text) => {
   const e = document.createElement(tag);
@@ -93,6 +95,7 @@ export const raceUi = {
         audio.init();
         voice.toggleSpeaker();
       });
+    for (const b of $('nrrc-hearby').querySelectorAll('[data-way]')) b.addEventListener('click', () => voice.listenBy(b.dataset.way));
     room.change = () => this.drawRoom();
     room.back = () => this.toRoom();
     voice.change = () => this.drawVoice();
@@ -233,8 +236,12 @@ export const raceUi = {
       b.setAttribute('aria-pressed', voice.mic);
       b.dataset.live = voice.talking;
       b.querySelector('use').setAttribute('href', voice.mic ? '#nrrc-i-mic' : '#nrrc-i-nomic');
-      if (b.lastElementChild.tagName === 'SPAN') b.lastElementChild.textContent = voice.mic ? 'Mic on' : 'Mic off';
+      b.disabled = voice.opening;
+      if (b.lastElementChild.tagName === 'SPAN')
+        b.lastElementChild.textContent = voice.opening ? 'Starting' : voice.mic ? 'Mic on' : 'Mic off';
     }
+    $('nrrc-hearby').hidden = !voice.asks || !voice.mic;
+    for (const b of $('nrrc-hearby').querySelectorAll('[data-way]')) b.setAttribute('aria-pressed', b.dataset.way === voice.way);
     for (const b of document.querySelectorAll('[data-speaker]')) {
       b.setAttribute('aria-pressed', voice.speaker);
       b.querySelector('use').setAttribute('href', voice.speaker ? '#nrrc-i-loud' : '#nrrc-i-quiet');
@@ -243,20 +250,24 @@ export const raceUi = {
     for (const li of $('nrrc-people').querySelectorAll('[data-id]')) {
       const id = li.dataset.id,
         q = room.people.find((o) => o.id === id),
-        p = voice.pairs.get(id),
+        p = voice.lines.get(id),
         b = li.querySelector('.nrrc-mute');
       li.dataset.loud = q && q.me ? voice.talking : !!(p && p.loud);
       if (!b || !q) continue;
       const off = voice.muted.has(id);
       b.dataset.off = off;
+      b.dataset.line = voice.state(id);
       b.setAttribute('aria-label', (off ? 'Hear ' : 'Mute ') + q.name);
       b.replaceChildren(icon(off ? 'nrrc-i-quiet' : q.mic ? 'nrrc-i-mic' : 'nrrc-i-loud'));
     }
-    $('nrrc-roomnote').textContent = TROUBLE[voice.problem] || this.roomNote || '';
+    $('nrrc-roomnote').textContent =
+      TROUBLE[voice.problem] ||
+      (voice.mic && voice.list.some((q) => voice.state(q.id) === 'wait') ? 'Connecting voice' : this.roomNote) ||
+      '';
     /* on the road the names light up when somebody speaks */
     if (room.state === 'racing' && hud.names)
       race.rivals.forEach((r, i) => {
-        const p = voice.pairs.get(r.id);
+        const p = voice.lines.get(r.id);
         if (hud.names[i]) hud.names[i].dataset.loud = !!(p && p.loud);
       });
   },
