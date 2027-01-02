@@ -1,5 +1,5 @@
 import { config } from '../account/config.js';
-import { deviceAccount, forgetDevice } from '../account/device.js';
+import { deviceAccount, forgetDevice, forgetPush } from '../account/device.js';
 import { session } from '../account/session.js';
 
 /* /delete-account: the same two steps as in the game, for someone who no longer has it */
@@ -92,7 +92,10 @@ submit(confirm, async (v) => {
     }
     throw e;
   }
-  if (proof.user && deviceAccount() === proof.user.id) forgetDevice();
+  if (proof.user && deviceAccount() === proof.user.id) {
+    forgetDevice();
+    forgetPush().catch(() => {});
+  }
   proof = null;
   clearInterval(tick);
   confirm.hidden = true;

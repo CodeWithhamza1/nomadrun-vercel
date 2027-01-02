@@ -19,6 +19,8 @@ export function env() {
     url: read('VITE_SUPABASE_URL').replace(/\/+$/, ''),
     key: read('VITE_SUPABASE_KEY'),
     secret: read('SUPABASE_SECRET_KEY'),
+    /* the relay for voice chat in races: a TURN key made at Cloudflare, Realtime, TURN Server. Without it there is no voice chat */
+    voice: { id: read('TURN_KEY_ID'), token: read('TURN_KEY_API_TOKEN') },
     mail: {
       service,
       host: read('MAIL_HOST') || known.host || '',

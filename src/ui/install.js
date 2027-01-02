@@ -8,7 +8,7 @@ import { reward } from './reward.js';
 import { ui } from './ui.js';
 
 const LOOK = 3600e3; // milliseconds between two looks for a new version
-const idle = () => state === 'menu' && !ui.sheet && !back.open && !vault.on && !reward.busy;
+export const idle = () => state === 'menu' && !ui.sheet && !back.open && !vault.on && !reward.busy;
 
 /* Install to home screen or desktop. Chrome, Edge and Samsung Internet hand over a real install prompt; Safari has none,
    so it gets the two or three taps written out. The button never shows where installing cannot work. */

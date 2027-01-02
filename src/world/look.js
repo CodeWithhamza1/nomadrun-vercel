@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { BIOME_LEN, LOOK_IN, LOOK_OUT } from '../core/constants.js';
 import { lerp, smooth } from '../core/helpers.js';
-import { BIOMES, biomeAt } from '../data/biomes.js';
+import { BIOMES, LAKE, biomeAt } from '../data/biomes.js';
 import { G, state } from '../game/state.js';
 import { U } from '../render/stage.js';
 import { bits } from './bits.js';

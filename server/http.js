@@ -14,3 +14,6 @@ export function failed(e) {
   console.error(e);
   return json({ code: 'server' }, 500);
 }
+
+/* the address players know; the push services want to see it with https */
+export const siteOf = (request) => 'https://' + new URL(request.url).host;

@@ -115,6 +115,7 @@ export const ui = {
     this.initProfile();
     this.initAccount();
     this.initRanks();
+    this.initRace();
     for (const b of document.querySelectorAll('[data-tab]'))
       b.addEventListener('click', () => {
         audio.play('tap');
@@ -180,6 +181,7 @@ export const ui = {
     if (n === 'souk') this.souk();
     if (n === 'account') this.openAccount();
     if (n === 'ranks') this.openRanks();
+    if (n === 'race') this.openRace();
     if (n === 'profile') {
       this.sheet.dataset.preview = state === 'menu';
       stage.viewBack = 0;
@@ -188,6 +190,7 @@ export const ui = {
     back.sync();
   },
   closeSheet(swap) {
+    if (!swap && this.sheet && this.sheet.id === 'nrsw-sheet-race' && this.holdRoom()) return;
     purchase.shut();
     stage.viewBack = -1;
     document.body.dataset.sheet = '';

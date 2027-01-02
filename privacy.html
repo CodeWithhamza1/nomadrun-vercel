@@ -14,7 +14,7 @@
     <main class="nrsw-legal-page">
       <a class="nrsw-legal-home" href="/">Nomad's Run</a>
       <h1 class="nrsw-legal-title">Privacy policy</h1>
-      <p class="nrsw-legal-date">In force from 30 December 2026</p>
+      <p class="nrsw-legal-date">In force from 1 January 2027</p>
 
       <p>
         This policy covers the game Nomad's Run: The Shifting Wilds, on the web at nomadsrun.vercel.app and as an Android app. The game is
@@ -90,6 +90,31 @@
         leaderboard, open it in the game and choose "Hide me". You can change your username and country in your profile.
       </p>
 
+      <h2 class="nrsw-legal-head">When you race with friends</h2>
+      <p>
+        A race needs an account. The players in a room see each other's username, country, character and place on the road while the room is
+        open. The result of each race (time, hits, tokens, points) is saved; your race points, best time and wins appear on the Races
+        leaderboard under the same rule as the rest of it. Rooms and single results are deleted two days later, the next time anybody opens
+        a room.
+      </p>
+      <p>
+        <b>Voice chat.</b> The microphone is off until you turn it on in a room, and your browser asks you first. From then on your voice
+        goes live to the players in that room and to nobody else, until you turn it off again. It is not recorded, stored or written down
+        anywhere. It travels encrypted through a relay run by Cloudflare, so the other players do not learn your network address. You can
+        turn the microphone or the speaker off at any time, and silence single players. Leaving the room or putting the game out of sight
+        turns the microphone off.
+      </p>
+
+      <h2 class="nrsw-legal-head">When you turn on notifications</h2>
+      <p>
+        The game sends notifications only after you have said yes, and your browser asks you as well. They are reminders when you have not
+        played for a while, and greetings on festivals. For this the game's server keeps, for that device: the address your browser maker
+        gives out for sending notifications to it, the keys they are encrypted with, your time zone, your country, which of the two kinds
+        you want, the length of your streak, and when you last opened the game and were last notified. It is not linked to your account.
+        Turn notifications off under Settings, Game, and all of it is deleted at once. It is also deleted when your browser withdraws the
+        address, or when the game has not been opened on that device for 200 days.
+      </p>
+
       <h2 class="nrsw-legal-head">What stays on your device</h2>
       <p>
         The browser's storage holds your progress and settings and, if you have an account, your sign-in. An installed game also keeps its
@@ -97,15 +122,23 @@
         If you switch on tilt steering, the motion sensor is read on your device only and never sent.
       </p>
       <p>
-        The game does not ask your device for its location, and does not ask for contacts, photos, camera or microphone, and does not read
-        an advertising ID.
+        The game does not ask your device for its location, and does not ask for contacts, photos or the camera, and does not read an
+        advertising ID. It asks for the microphone only when you turn on voice chat in a race room.
       </p>
 
       <h2 class="nrsw-legal-head">Who receives data</h2>
       <p>These services work for the game and handle the data only to run it:</p>
       <ul class="nrsw-legal-list">
-        <li><b>Supabase:</b> sign-in and database. Holds everything listed under "When you create an account".</li>
+        <li>
+          <b>Supabase:</b> sign-in, database and the live connection of a race room. Holds everything listed under "When you create an
+          account" and your race results.
+        </li>
         <li><b>Vercel:</b> hosts the game and its server functions. Handles every request, including your network address.</li>
+        <li><b>Cloudflare:</b> passes on the sound of voice chat, encrypted, and your network address while you use it. Keeps no sound.</li>
+        <li>
+          <b>Your browser's maker</b> (for example Google, Mozilla, Microsoft or Apple): delivers the notifications, if you turned them on.
+          It receives them encrypted and cannot read them.
+        </li>
         <li><b>Resend:</b> sends the emails with codes. Receives your email address and the email.</li>
         <li><b>Google:</b> counts visits with Google Analytics. Receives what is listed under "How visits are counted".</li>
       </ul>

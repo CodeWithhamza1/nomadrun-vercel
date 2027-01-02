@@ -14,21 +14,23 @@ const W = [6.28318 / 610, 6.28318 / 236, 6.28318 / 97],
   Y = [8.5, 1.7, 0.2],
   PX = [0.4, 2.1, 4.4],
   PY = [1.2, 0.3, 5.1];
-const DROOP = 0.00007;
+/* the land falls away a little with distance, as it would on a small planet. A mirror turns that round (render/mirror.js) */
+export const DROOP = 0.00007;
 
 export const bend = {
   uBendW: { value: new THREE.Vector3(...W) },
   uBendXS: { value: new THREE.Vector3() },
   uBendXC: { value: new THREE.Vector3() },
   uBendYS: { value: new THREE.Vector3() },
-  uBendYC: { value: new THREE.Vector3() }
+  uBendYC: { value: new THREE.Vector3() },
+  uBendD: { value: DROOP }
 };
 export const BEND_GLSL = `
-uniform vec3 uBendW,uBendXS,uBendXC,uBendYS,uBendYC;
+uniform vec3 uBendW,uBendXS,uBendXC,uBendYS,uBendYC; uniform float uBendD;
 vec4 bendView(vec4 mv){
   float d=-dot(viewMatrix[2].xyz,mv.xyz-viewMatrix[3].xyz);
   vec3 t=uBendW*d, c=cos(t)-1.0, s=sin(t)-t;
-  mv.xyz+=viewMatrix[0].xyz*(dot(uBendXS,c)+dot(uBendXC,s))+viewMatrix[1].xyz*(dot(uBendYS,c)+dot(uBendYC,s)-${DROOP}*d*d);
+  mv.xyz+=viewMatrix[0].xyz*(dot(uBendXS,c)+dot(uBendXC,s))+viewMatrix[1].xyz*(dot(uBendYS,c)+dot(uBendYC,s)-uBendD*d*d);
   return mv;
 }`;
 

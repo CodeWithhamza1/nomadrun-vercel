@@ -566,3 +566,19 @@ body[data-tilt='true'] .nrsw-stamlabel {
     margin: 0;
   }
 }
+
+/* ---- notifications, in the settings ---- */
+.nrnt-box {
+  margin-top: 22px;
+}
+.nrnt-box[hidden] {
+  display: none;
+}
+.nrnt-head {
+  margin: 0 0 2px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.nrnt-box .nrsw-note:empty {
+  display: none;
+}

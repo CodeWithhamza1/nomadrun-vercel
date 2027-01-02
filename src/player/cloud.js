@@ -1,6 +1,6 @@
 import { ApiError, rpc } from '../account/api.js';
 import { config } from '../account/config.js';
-import { forgetDevice } from '../account/device.js';
+import { forgetDevice, forgetPush } from '../account/device.js';
 import { session } from '../account/session.js';
 import { DEFAULTS, SAVE, guard, persist } from '../core/save.js';
 import { state } from '../game/state.js';
@@ -327,6 +327,7 @@ export const cloud = {
     this.link = null;
     session.now = null;
     ranks.forget();
+    forgetPush().catch(() => {});
     forgetDevice();
   },
 

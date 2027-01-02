@@ -6,11 +6,13 @@ import { cloud } from './cloud.js';
    minute is not asked for again. The player's own place is always live. */
 const FRESH = 60e3;
 const boards = new Map();
-const address = (board, land) => `/api/leaderboard?board=${board}${board === 'country' ? '&country=' + land : ''}`;
+const address = (board, land) => `/api/leaderboard?board=${board}${board === 'country' || board === 'racesland' ? '&country=' + land : ''}`;
 
 export const ranks = {
   me: null,
   meAt: 0,
+  race: null,
+  raceAt: 0,
 
   /* what is known now, however old */
   known(board, land) {
@@ -39,7 +41,22 @@ export const ranks = {
     this.meAt = 0;
     boards.clear();
   },
+  /* a race has just given out points */
+  stale() {
+    this.raceAt = 0;
+    for (const k of [...boards.keys()]) if (k.includes('races')) boards.delete(k);
+  },
+  /* his place among the racers */
+  async racer() {
+    if (!cloud.signedIn || cloud.expired) return (this.race = null);
+    if (this.race && Date.now() - this.raceAt < FRESH) return this.race;
+    this.race = await rpc('my_race_rank', {}, { token: await session.token() });
+    this.raceAt = Date.now();
+    return this.race;
+  },
   forget() {
+    this.race = null;
+    this.raceAt = 0;
     this.me = null;
     this.meAt = 0;
   }

@@ -15,7 +15,8 @@
   },
   "dependencies": {
     "nodemailer": "^11.1.0",
-    "three": "0.160.1"
+    "three": "0.160.1",
+    "web-push": "^4.0.0"
   },
   "devDependencies": {
     "prettier": "^3.10.3",
