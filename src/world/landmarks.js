@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { BIOME_LEN } from '../core/constants.js';
 import { pick, rand, seeded } from '../core/helpers.js';
+import { mode } from '../race/mode.js';
 import { biomeAt } from '../data/biomes.js';
+import { of } from '../data/realms.js';
 import { G } from '../game/state.js';
 import { M4, boxUV, cliff, cone, cyl, merge, part, rock } from '../render/geometry.js';
 import { stdMat } from '../render/shaders.js';
@@ -9,7 +11,7 @@ import { wearRock } from '../render/photos.js';
 import { stage } from '../render/stage.js';
 import { block, horn } from './models.js';
 import { sheet, terrace } from './jungle.js';
-import { fallenLog } from './nature.js';
+import { fallenLog } from './heaps.js';
 import { river } from './rivers.js';
 import { clearing, terrainAt } from './terrain.js';
 
@@ -259,19 +261,32 @@ function gateway() {
   ]);
 }
 const KINDS = {
-  giant: { make: giant, x: 0, tex: 'bark', lands: [8, 11, 1, 12] },
-  bones: { make: bones, x: 0, tex: 'rock', base: 0xb8a88c, lands: [0, 2, 3, 5] },
-  tower: { make: tower, x: 17, tex: 'rock', base: STONE, lands: [6, 9, 10, 11, 4] },
-  ruin: { make: ruin, x: 9.6, tex: 'rock', base: STONE, lands: [0, 3, 4, 5, 9, 12] },
-  camp: { make: camp, x: 6.6, tex: null, lands: [0, 4, 6, 8, 9, 10, 11] },
-  wreck: { make: wreck, x: 17, tex: 'bark', lands: [7, 0, 2] },
-  colossus: { make: colossus, x: 15, tex: 'rock', base: STONE, lands: [0, 1, 3, 4, 5, 6, 12] },
-  gateway: { make: gateway, x: 0, tex: 'rock', base: STONE, lands: [2, 5, 6, 10, 0] },
+  giant: { make: giant, x: 0, tex: 'bark', lands: [8, 11, 1, 12, 17] },
+  bones: { make: bones, x: 0, tex: 'rock', base: 0xb8a88c, lands: [0, 2, 3, 5, 13] },
+  tower: { make: tower, x: 17, tex: 'rock', base: STONE, lands: [6, 9, 10, 11, 4, 13, 15] },
+  ruin: { make: ruin, x: 9.6, tex: 'rock', base: STONE, lands: [0, 3, 4, 5, 9, 12, 14, 16] },
+  camp: { make: camp, x: 6.6, tex: null, lands: [0, 4, 6, 8, 9, 10, 11, 13, 15, 16, 17] },
+  wreck: { make: wreck, x: 17, tex: 'bark', lands: [7, 0, 2, 14] },
+  colossus: { make: colossus, x: 15, tex: 'rock', base: STONE, lands: [0, 1, 3, 4, 5, 6, 12, 14, 16] },
+  gateway: { make: gateway, x: 0, tex: 'rock', base: STONE, lands: [2, 5, 6, 10, 0, 15] },
   /* `own`: cut stone that brings its picture along; `flow`: what moves on it */
   falls: { make: terrace, x: 17, tex: 'rock', own: 'r_carve', flow: sheet, lands: [12] }
 };
 const TINT = [
-  0xffe0b8, 0x9a94c8, 0xd4e8f8, 0x9a7a70, 0xe6ecc8, 0xd8b8f8, 0xa8b4c4, 0xffffff, 0xe4ecd4, 0xf4ead0, 0xf0ece6, 0xeef4fa, 0xc8d4b0
+  0xffe0b8,
+  0x9a94c8,
+  0xd4e8f8,
+  0x9a7a70,
+  0xe6ecc8,
+  0xd8b8f8,
+  0xa8b4c4,
+  0xffffff,
+  0xe4ecd4,
+  0xf4ead0,
+  0xf0ece6,
+  0xeef4fa,
+  0xc8d4b0,
+  ...of('tint')
 ];
 
 export const landmarks = {
@@ -318,7 +333,7 @@ export const landmarks = {
     const wet = river.of(s);
     if (wet && Math.abs(wet.s - s) < 55) return;
     const b = biomeAt(run),
-      c = this.list.filter((q) => !q.on && q.k !== this.last && KINDS[q.k].lands.includes(b));
+      c = this.list.filter((q) => !q.on && q.k !== this.last && KINDS[q.k].lands.includes(b) && (KINDS[q.k].x || !mode.on));
     if (!c.length) return;
     const q = pick(c),
       K = KINDS[q.k],

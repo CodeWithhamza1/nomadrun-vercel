@@ -1,5 +1,6 @@
-import { missing } from '../server/env.js';
+import { env, missing } from '../server/env.js';
 import { testMail } from '../server/mail.js';
+import { relayKeys } from '../server/relay.js';
 import { rpc } from '../server/supabase.js';
 
 /* Open /api/health after deploying: it says what is ready and what still needs a value. It never shows a value. */
@@ -13,14 +14,23 @@ export async function GET(request) {
 }
 
 async function check() {
-  const lines = ["Nomad's Run setup", ''];
+  const lines = ["Nomad's Run setup", ''],
+    extra = [],
+    { voice } = env();
   const todo = missing();
   for (const m of todo) lines.push('MISSING  ' + m);
   if (!todo.some((m) => !m.startsWith('MAIL_'))) {
     try {
       const rows = await rpc('leaderboard', { board: 'world', land: null });
       lines.push(
-        Array.isArray(rows) ? 'OK       Supabase answers and both SQL files are in place' : 'CHECK    Supabase gave an unexpected answer'
+        Array.isArray(rows) ? 'OK       Supabase answers and the SQL files are in place' : 'CHECK    Supabase gave an unexpected answer'
+      );
+      /* the older version of this function answers with nothing when it is asked for races */
+      const races = await rpc('leaderboard', { board: 'races', land: null }).catch(() => null);
+      extra.push(
+        Array.isArray(races)
+          ? 'OK       Races with friends are ready'
+          : 'LATER    Races with friends: run supabase/migrations/20261231000004_races.sql in the Supabase SQL editor'
       );
     } catch (e) {
       lines.push(
@@ -44,7 +54,39 @@ async function check() {
       );
     }
   }
+  try {
+    const { devices, asked } = await rpc('push_state', {});
+    extra.push(
+      asked === null || asked > 3600
+        ? 'CHECK    Notifications: the clock in the database does not call. In Supabase open Database, Extensions, turn on pg_cron and pg_net, then run supabase/migrations/20270101000005_notifications.sql again (on a new setup wait 15 minutes first)'
+        : `OK       Notifications are ready: ${devices} ${devices === 1 ? 'device' : 'devices'}, last look ${Math.round(asked / 60)} min ago`
+    );
+  } catch {
+    extra.push('LATER    Notifications: run supabase/migrations/20270101000005_notifications.sql in the Supabase SQL editor');
+  }
   const ready = lines.filter((l) => l.startsWith('OK')).length === 2;
-  lines.push('', ready ? 'Everything is ready.' : 'After changing a value in Vercel, redeploy and open this page again.');
+  if (!voice.id || !voice.token)
+    extra.push('LATER    Voice chat in races: add TURN_KEY_ID and TURN_KEY_API_TOKEN (Cloudflare, Realtime, TURN Server)');
+  else {
+    try {
+      /* a real key, good for a minute: only that shows that the two values are right */
+      await relayKeys(voice, 60);
+      extra.push('OK       Voice chat in races: the relay accepted the keys');
+    } catch (e) {
+      /* 404: no TURN key has this ID. 401: the ID was not even looked up, because the token is not one */
+      const wrong = {
+        404: 'Cloudflare has no TURN key with this TURN_KEY_ID',
+        401: 'Cloudflare refused TURN_KEY_API_TOKEN'
+      };
+      extra.push(
+        e.status
+          ? `CHECK    Voice chat cannot connect: ${wrong[e.status] || 'Cloudflare refused the TURN key'} (answer ${e.status}). Create a TURN key under Realtime, TURN Server (not an SFU app), put its ID and its secret into Vercel and redeploy`
+          : 'CHECK    Voice chat: the relay service did not answer. Open this page again in a minute'
+      );
+    }
+  }
+  lines.push(...extra);
+  const open = lines.some((l) => l.startsWith('CHECK'));
+  lines.push('', ready && !open ? 'Everything is ready.' : 'After changing a value in Vercel, redeploy and open this page again.');
   return lines.join('\n') + '\n';
 }

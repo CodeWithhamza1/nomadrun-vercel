@@ -5,6 +5,7 @@ import { clamp, damp, lerp, smooth } from '../core/helpers.js';
 import { SAVE } from '../core/save.js';
 import { SKINS } from '../data/cloaks.js';
 import { HEROES, OUTFITS } from '../data/heroes.js';
+import { of } from '../data/realms.js';
 import { Cloth, Shapes, Skirt } from './cloth.js';
 import {
   hairShape,
@@ -27,6 +28,7 @@ import { Hang, ankle, hips, reach } from './gait.js';
 import { blade } from './khanjar.js';
 import { events } from './events.js';
 import { G, p, state } from './state.js';
+import { mode } from '../race/mode.js';
 import { lathe } from '../render/geometry.js';
 import { U, _white, stage } from '../render/stage.js';
 import { TEX, brocadeTexture, canvasOf, cloakTexture } from '../render/textures.js';
@@ -34,6 +36,9 @@ import { biome, look } from '../world/look.js';
 import { trail } from '../world/path.js';
 import { river } from '../world/rivers.js';
 import { gust } from '../world/world.js';
+/* what each land leaves on his cloak */
+const CAKE = [0, 0, 0.7, 0, 0, 0, 0, 0, 0, 0, 0.3, 1, 0, ...of('snow'), 0],
+  DUST = [0.7, 0, 0, 0.6, 0, 0, 0, 0.2, 0, 0.35, 0.2, 0, 0, ...of('dust'), 0];
 
 const _foot = [0, 0, 0],
   _leg = [0, 0],
@@ -1619,6 +1624,10 @@ export class Nomad {
     fuse(this.root);
     this.fused = fuseRigid(this.root);
   }
+  /* the cloths that hang free of him are drawn on their own */
+  loose() {
+    return [this.cloak.mesh, this.scarf.mesh];
+  }
   /* put on a hero: colours, headwear, gear */
   become(hi, oi) {
     this.worn = hi + '/' + oi;
@@ -1683,8 +1692,8 @@ export class Nomad {
       to = (k, v, up, down) => (w[k] = out ? 0 : w[k] + clamp(v - w[k], -down * h, up * h));
     w.t = 0;
     to('wet', Math.max(events.rain, river.wade(G.dist) ? 0.8 : 0), 0.22, 0.035);
-    to('snow', [0, 0, 0.7, 0, 0, 0, 0, 0, 0, 0, 0.3, 1, 0][biome] * (1 - events.rain), 0.03, 0.05);
-    to('dust', Math.max([0.7, 0, 0, 0.6, 0, 0, 0, 0.2, 0, 0.35, 0.2, 0, 0][biome], events.dust) * (1 - w.wet), 0.02, 0.05);
+    to('snow', CAKE[biome] * (1 - events.rain), 0.03, 0.05);
+    to('dust', Math.max(DUST[biome], events.dust) * (1 - w.wet), 0.02, 0.05);
     const tint = (c, base) =>
       c
         .copy(base)
@@ -1701,7 +1710,7 @@ export class Nomad {
       .multiplyScalar(1 - 0.36 * w.wet);
     this.cm.roughness = 0.9 - 0.42 * w.wet;
     /* breath in the cold */
-    if (!out && [2, 10, 11].includes(biome) && (this.puff = (this.puff || 0) - h) < 0 && p.y < 0.1) {
+    if (!out && [2, 10, 11, 13, 15].includes(biome) && (this.puff = (this.puff || 0) - h) < 0 && p.y < 0.1) {
       this.puff = 0.95;
       for (let i = 0; i < 4; i++)
         stage.fx.add(
@@ -2127,6 +2136,8 @@ export class Nomad {
     this.lantern.rotation.set(this.lampSwing.x, 0, 0.3 + this.lampSwing.z);
     this.orrery.rotation.set(t * 0.5, t * 0.9, 0);
     this.orrery.position.y = 0.68 + Math.sin(t * 2.1) * 0.03;
+    /* waiting for the start of a race he runs on the spot */
+    const stand0 = mode.on ? lerp(0.12, 1, clamp(speed / 7, 0, 1)) : 1;
     const leg = (l, ph, side) => {
       /* on the ground: from the foot up */
       const out = side ? 1 : -1;
@@ -2134,7 +2145,7 @@ export class Nomad {
       const small = this.robe ? 0.72 : 1,
         lift = 1 + Math.max(0, this.slope) * 2.2;
       reach(
-        _foot[0] * small * (1 - P.trip * 0.35) - this.body.position.z,
+        _foot[0] * small * stand0 * (1 - P.trip * 0.35) - this.body.position.z,
         this.body.position.y - 0.066 - (_foot[1] - 0.066) * (this.robe ? 0.75 : lift),
         _leg
       );

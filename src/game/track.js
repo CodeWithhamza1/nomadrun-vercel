@@ -3,12 +3,14 @@ import { river } from '../world/rivers.js';
 import { audio } from '../audio/audio.js';
 import { BIOME_LEN, LANE, LEVEL_LEN, SETTLE } from '../core/constants.js';
 import { clamp, damp, lerp, pick, rand, smooth } from '../core/helpers.js';
-import { BIOMES, SEA, biomeAt } from '../data/biomes.js';
+import { BIOMES, SEA, biomeAt, realm } from '../data/biomes.js';
 import { hero } from '../data/heroes.js';
 import { BEAT, LEVELS, NATIVE, REST, baseSpeed, levelOf, since, tune } from '../data/levels.js';
+import { of } from '../data/realms.js';
 import { debris } from './debris.js';
 import { GEM_EVERY, GEM_LANDS } from '../data/economy.js';
-import { cobra } from './cobra.js';
+import { errands } from './errands.js';
+import { taken } from './foes.js';
 import { finds } from './finds.js';
 import { forks } from './forks.js';
 import { coinMesh } from './gear-effects.js';
@@ -80,6 +82,23 @@ export const HW = {
 /* bronze, silver and gold differ in colour and in size, so they can be told apart far off and without colour */
 const COIN_TINT = [null, new THREE.Color(0.86, 0.4, 0.17), new THREE.Color(0.95, 1.3, 2.4), new THREE.Color(1.5, 1.12, 0.62)],
   COIN_SIZE = [0, 0.98, 1.2, 1.5];
+/* hazards whose place in a land's own list stands for a whole pattern (see row()) */
+const WHOLE = {
+    press: 'press',
+    rotor: 'rotor',
+    spike: 'spikes',
+    topple: 'topple',
+    fissure: 'crumble',
+    avalanche: 1,
+    bolt: 1,
+    gale: 1,
+    swoop: 1,
+    darts: 1,
+    timber: 1,
+    pounce: 1,
+    flood: 1
+  },
+  ALONE = ['mire', 'wave', 'tentacle', ...Object.keys(WHOLE)];
 /* what stands on the road by its own weight rocks when it is struck, and settles again */
 const LOOSE = { low: 1, over: 1, block: 1, spire: 1 };
 export function knock(o, side, k, ahead = 0) {
@@ -106,6 +125,7 @@ export const track = {
     this.next = start;
     this.relicAt = start + rand(220, 380);
     this.last = '';
+    this.own = '';
     this.seen = {};
     this.counter = '';
     this.chestAt = start + rand(420, 620);
@@ -118,10 +138,29 @@ export const track = {
   },
   add(b, type, lane, s, wide) {
     const hz = type in HW,
-      shared = ['tumble', 'spore', 'shard', 'beam', 'twister', 'snap', 'log', 'mire', 'tentacle', 'wave'].includes(type),
+      shared = [
+        'tumble',
+        'spore',
+        'shard',
+        'beam',
+        'twister',
+        'snap',
+        'log',
+        'mire',
+        'tentacle',
+        'wave',
+        'avalanche',
+        'bolt',
+        'gale',
+        'swoop',
+        'darts',
+        'timber',
+        'pounce',
+        'flood'
+      ].includes(type),
       key = hz ? (shared ? '' : b) + type + '*' : b + type + (wide ? 1 : 0),
       mesh = take(key, type === 'pit' ? () => pitMesh(b, OBMAT.soft) : hz ? () => hazardMesh(type, b) : solid(GEO[key], OBMAT[b]));
-    const x = wide || ['beam', 'log', 'rotor', 'wave'].includes(type) ? 0 : (lane - 1) * LANE,
+    const x = wide || ['beam', 'log', 'rotor', 'wave', 'gale', 'darts', 'timber', 'pounce', 'flood'].includes(type) ? 0 : (lane - 1) * LANE,
       o = {
         b,
         type,
@@ -220,7 +259,7 @@ export const track = {
     const intro = LEVELS[n] && LEVELS[n].k;
     let kinds = [
       ['one', Math.max(0.6, 3.4 - n * 0.35)],
-      ['native', run > 90 ? (biomeAt(run) === SEA ? 5 : 2.2) : 0], // the sea is known for its beasts
+      ['native', run > 90 ? (b === SEA ? 5 : realm(b) ? 4.4 : 2.2) : 0], // the sea and the outer realms are known for theirs
       ['two', at(2, 1.8)],
       ['lowAll', at(2, 1.1)],
       ['overAll', at(2, 1.1)],
@@ -252,7 +291,9 @@ export const track = {
       from('ambush', 1.2)
     ]
       .map((k) => [k[0], k[0] === intro ? k[1] * 3.2 : k[1]])
-      .filter((k) => k[0] !== this.last && (!this.duel || ['one', 'native', 'lowAll', 'overAll', 'two'].includes(k[0])))
+      .filter((k) => k[0] !== this.last && (!this.busy || ['one', 'native', 'lowAll', 'overAll', 'two'].includes(k[0])))
+      /* while a monster fights, its land keeps still: one thing at a time */
+      .filter((k) => !(this.busy && realm(b) && k[0] === 'native'))
       /* an earthquake only opens the ground and shakes things loose; right after a mistake the road stays simple */
       .filter((k) => !quake || ['gap', 'crumble', 'broken', 'rain', 'topple', 'one'].includes(k[0]))
       .filter((k) => director.calm <= 0 || ['one', 'native', 'lowAll', 'overAll', 'two', 'gate', 'gap', 'mix'].includes(k[0]));
@@ -263,18 +304,26 @@ export const track = {
         kind = k[0];
         break;
       }
-    if (intro && !this.seen[n] && !this.duel && !quake) {
+    if (intro && !this.seen[n] && !this.busy && !quake) {
       this.seen[n] = 1;
       kind = intro;
     }
     this.last = kind; // the headline hazard always opens its level
+    let own = '';
+    if (kind === 'native' && realm(b)) {
+      /* never the same one twice in a row */
+      const list = NATIVE[b].filter((k) => k !== this.own && !(quake && k !== 'fissure'));
+      own = this.own = pick(list.length ? list : ['drop']);
+      if (typeof WHOLE[own] === 'string') kind = WHOLE[own];
+      else if (WHOLE[own]) kind = own;
+    }
     switch (kind) {
       case 'one':
         this.add(b, pick(['low', 'over', 'block']), L, s);
         free = others;
         break;
       case 'native': {
-        const h = pick(n < 2 ? NATIVE[b].filter((k) => k !== 'twister') : NATIVE[b]);
+        const h = own || pick(n < 2 ? NATIVE[b].filter((k) => k !== 'twister') : NATIVE[b]);
         if (h === 'wave') {
           this.add(b, h, 1, s);
           arc = true;
@@ -293,6 +342,80 @@ export const track = {
         }
         this.add(b, h, L, s);
         free = others;
+        break;
+      }
+      /* ---- the outer realms (game/realm-traps.js) ---- */
+      case 'avalanche':
+        this.add(b, 'avalanche', 2 - side, s);
+        if (n > 9) this.add(b, pick(['low', 'over']), side, s);
+        free = [side];
+        break;
+      case 'bolt': {
+        others.forEach((l) => this.add(b, 'bolt', l, s));
+        if (n > 5) {
+          const next = L === 1 ? pick([0, 2]) : 1;
+          [0, 1, 2].filter((l) => l !== next).forEach((l) => this.add(b, 'bolt', l, s + (extra = beat(1.1))));
+          free = [next];
+        }
+        break;
+      }
+      case 'swoop':
+        this.add(b, 'swoop', L, s);
+        if (n > 4) this.add(b, 'swoop', others[0], s + (extra = beat(0.75)));
+        free = [others[1]];
+        break;
+      case 'darts':
+        this.add(b, 'darts', 1, s);
+        if (n > 7) {
+          this.add(b, 'low', 1, s + (extra = beat(1)), true);
+          arc = true;
+        }
+        break;
+      case 'timber': {
+        const o = this.add(b, 'timber', 1, s);
+        if (n > 6) this.add(b, 'timber', 1, s + (extra = beat(1.15))).high = !o.high;
+        arc = !o.high;
+        break;
+      }
+      case 'pounce':
+        this.add(b, 'pounce', 1, s);
+        if (n > 8) {
+          this.add(b, 'low', 1, s + (extra = beat(1.05)), true);
+          arc = true;
+        }
+        break;
+      case 'gale': {
+        /* wind across the whole road for two and a half seconds. At its end the way is open only on the side it blows from */
+        const hd = v * 1.25,
+          dir = side ? -1 : 1,
+          o = this.add(b, 'gale', 1, s + hd);
+        o.hd = hd;
+        o.dir = dir;
+        extra = hd * 2 + v * 1.15;
+        [0, 1, 2].filter((l) => l !== 1 - dir).forEach((l) => this.add(b, 'block', l, s + extra));
+        for (let i = 0; i < 4; i++) this.motes.push({ s: s + v * (0.5 + i * 0.5), x: 0, y: 0.85, c: coinValue(run) });
+        free = [1 - dir];
+        break;
+      }
+      case 'flood': {
+        /* the sea comes over the road; a way of slabs stays dry, one lane further at every step */
+        const steps = n > 10 ? 5 : 4,
+          len = v * Math.max(0.95, lerp(1.25, 0.95, deep)),
+          keep = v * 0.34, // for so long both the old slab and the new one are there
+          hd = (steps * len) / 2,
+          way = [];
+        let l = L;
+        for (let i = 0; i < steps; i++) {
+          way.push([i * len - hd, Math.min(hd, (i + 1) * len + keep - hd), l]);
+          this.motes.push({ s: s + (i + 0.55) * len, x: (l - 1) * LANE, y: 0.85, c: coinValue(run) });
+          if (i < steps - 1) l = l === 1 ? pick([0, 2]) : 1;
+        }
+        const o = this.add(b, 'flood', 1, s + hd);
+        o.hd = hd;
+        o.way = way;
+        TRAPS.flood.dress(o);
+        free = [l];
+        extra = hd * 2;
         break;
       }
       case 'two':
@@ -435,7 +558,7 @@ export const track = {
         break;
       }
       case 'twin': {
-        const h = NATIVE[b].filter((k) => !['mire', 'wave', 'tentacle'].includes(k));
+        const h = NATIVE[b].filter((k) => !ALONE.includes(k)).concat(realm(b) ? 'drop' : []);
         this.add(b, pick(h), L, s);
         this.add(b, pick(h), others[0], s + (extra = beat(0.6)));
         free = [others[1]];
@@ -514,8 +637,8 @@ export const track = {
     while (this.next < dist + 185) {
       const s = this.next,
         run = s - start,
-        /* the King Cobra is on this stretch of road, or about to be */
-        held = cobra.holds(run),
+        /* the King Cobra or a monster is on this stretch of road, or about to be */
+        held = (this.busy = this.duel || taken(run)),
         v = baseSpeed(run),
         n = levelOf(run) + tune.lift,
         gap =
@@ -609,7 +732,8 @@ export const track = {
       if (o && !this.duel && !o.solid && Math.abs(o.x) <= LANE && o.hw < 1.2 && o.type !== 'pit') {
         const at = o.s + v * 0.36,
           l = Math.round(o.x / LANE) + 1;
-        if (s > this.gemAt && GEM_LANDS.includes(biomeAt(run))) {
+        if (errands.wants(run)) finds.add('token' + biomeAt(run), at, l);
+        else if (s > this.gemAt && GEM_LANDS.includes(biomeAt(run))) {
           finds.add('gem', at, l);
           this.gemAt = s + rand(...GEM_EVERY) * (1 - 0.1 * train('grit'));
         } else if (s > this.keyAt) {
@@ -935,8 +1059,20 @@ export const track = {
                 z,
                 6,
                 [
-                  0xd9925f, 0xb5487f, 0x4f9bea, 0x4a3a38, 0xdfd5b4, 0xc48aff, 0x8896a4, 0x3a3f4e, 0x8a8478, 0xc4ae84, 0xa09a90, 0xf0f6fc,
-                  0x8f8a74
+                  0xd9925f,
+                  0xb5487f,
+                  0x4f9bea,
+                  0x4a3a38,
+                  0xdfd5b4,
+                  0xc48aff,
+                  0x8896a4,
+                  0x3a3f4e,
+                  0x8a8478,
+                  0xc4ae84,
+                  0xa09a90,
+                  0xf0f6fc,
+                  0x8f8a74,
+                  ...of('bit')
                 ][o.b],
                 0,
                 3,

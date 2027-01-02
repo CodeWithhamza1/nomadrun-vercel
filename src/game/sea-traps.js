@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { weld } from '../render/weld.js';
 import { bend } from '../world/path.js';
 import { audio } from '../audio/audio.js';
 import { LANE, SETTLE } from '../core/constants.js';
@@ -9,7 +10,7 @@ import { BEND_GLSL, stdMat } from '../render/shaders.js';
 import { U, stage } from '../render/stage.js';
 import { armGeometry } from '../world/sealife.js';
 
-const geo = (k, f) => GEO[k] || (GEO[k] = f());
+const geo = (k, f) => GEO[k] || (GEO[k] = weld(f()));
 const mats = {};
 const mat = (k, f) => mats[k] || (mats[k] = f());
 const SPRAY = 0xeafcff;

@@ -48,10 +48,10 @@ export const POWERS = [
     sec: 14,
     col: 0x2fb7c9,
     w: 0.5,
-    home: [4, 7, 12]
+    home: [4, 7, 12, 14]
   },
-  { k: 'ember', name: 'Ember heart', tip: 'Melts whatever blocks your lane', sec: 9, col: 0xff7a3c, w: 0.5, home: [2, 3, 10, 11] },
-  { k: 'cedar', name: 'Cedar ward', tip: 'A shield that grows back', sec: 22, col: 0x6fae5a, w: 0.5, home: [1, 8, 9, 12] },
+  { k: 'ember', name: 'Ember heart', tip: 'Melts whatever blocks your lane', sec: 9, col: 0xff7a3c, w: 0.5, home: [2, 3, 10, 11, 13] },
+  { k: 'cedar', name: 'Cedar ward', tip: 'A shield that grows back', sec: 22, col: 0x6fae5a, w: 0.5, home: [1, 8, 9, 12, 17] },
   { k: 'chest', name: 'Caravan chest', tip: 'A surprise inside', sec: 0, col: 0xe0a060, w: 0.7 },
   /* signature powers: only their own hero ever finds these */
   { k: 'veil', name: 'Rose veil', tip: 'Pass through anything', sec: 7, col: 0xff7fa6, w: 2.6, only: 1 },

@@ -1,9 +1,13 @@
 import * as THREE from 'three';
 import { LANE } from '../core/constants.js';
+import { HIGHLANDS } from '../data/biomes.js';
+import { REALMS } from '../data/realms.js';
+import { errands } from './errands.js';
 import { hoard } from './hoard.js';
 import { OBMAT, give, take } from './obstacles.js';
 import { G, p } from './state.js';
 import { M4, cyl, merge, part } from '../render/geometry.js';
+import { tokens } from '../world/realms/tokens.js';
 import { stdMat } from '../render/shaders.js';
 import { U, stage } from '../render/stage.js';
 
@@ -61,6 +65,10 @@ const BUILD = {
   wood: () => [chest(false), wood, 0],
   iron: () => [chest(true), gold, 0]
 };
+/* the tokens of the outer realms, one kind for each (data/realms.js) */
+REALMS.forEach((r, i) => {
+  BUILD['token' + (HIGHLANDS + i)] = () => [tokens[r.id](), ice, 1.2];
+});
 const _to = new THREE.Vector3();
 export const finds = {
   list: [],
@@ -78,7 +86,7 @@ export const finds = {
       const [geo, mat, y] = BUILD[k](),
         g = new THREE.Group(),
         m = new THREE.Mesh(geo, mat),
-        b = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 7).translate(0, 3.2, 0), k === 'gem' ? iceBeam : beam);
+        b = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 7).translate(0, 3.2, 0), k === 'gem' || k.startsWith('token') ? iceBeam : beam);
       m.castShadow = true;
       m.position.y = y;
       m.frustumCulled = b.frustumCulled = false;
@@ -117,7 +125,7 @@ export const finds = {
       f.o.visible = z > -170;
       f.o.position.set(f.x, 0, z);
       if (k) f.o.position.lerp(_to.set(p.x, p.y, 0), Math.min(1, k));
-      if (f.k === 'key' || f.k === 'gem') {
+      if (f.k === 'key' || f.k === 'gem' || f.k.startsWith('token')) {
         f.o.userData.m.rotation.y = t * 2.4;
         f.o.userData.m.position.y = 1.15 + Math.sin(t * 2.6) * 0.1;
       }
@@ -140,6 +148,7 @@ export const finds = {
       stage.fx.burst(f.x, 1, 0, 24, f.k === 'gem' ? 0xa8ecff : 0xffd27a, 4, 0.1, 1, -2);
       if (f.k === 'key') hoard.key();
       else if (f.k === 'gem') hoard.gem();
+      else if (f.k.startsWith('token')) errands.token();
       else hoard.open(f.k === 'iron');
     }
   }

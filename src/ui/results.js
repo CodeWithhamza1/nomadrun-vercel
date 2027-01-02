@@ -1,7 +1,9 @@
+import { TITANS } from '../data/titans.js';
 import { REDUCED } from '../core/device.js';
 import { $, clamp } from '../core/helpers.js';
 import { SAVE } from '../core/save.js';
 import { BIOMES, JUNGLE, SEA } from '../data/biomes.js';
+import { of } from '../data/realms.js';
 import { hoard } from '../game/hoard.js';
 import { warden } from '../game/jinn.js';
 import { revive } from '../game/powerups.js';
@@ -37,7 +39,8 @@ export const resultsUi = {
         'Hit by a falling rock',
         'Hit by a falling rock',
         'Hit by a snowball',
-        'Hit by a falling temple stone'
+        'Hit by a falling temple stone',
+        ...of('drop')
       ][biome],
       beam: 'Cut by a crystal beam',
       snap: 'Bitten by a snapper',
@@ -49,7 +52,14 @@ export const resultsUi = {
       press: 'Crushed by a closing wall',
       rotor: 'Caught by spinning blades',
       tentacle: 'Struck by the kraken',
-      cobra: 'Bitten by the King Cobra'
+      avalanche: 'Buried by an avalanche',
+      bolt: 'Struck by lightning',
+      swoop: 'Carried off by a young roc',
+      darts: 'Hit by a dart',
+      timber: 'Flattened by bamboo',
+      pounce: 'Brought down by a panther',
+      cobra: 'Bitten by the King Cobra',
+      ...Object.fromEntries(TITANS.map((t) => [t.id, t.ends]))
     };
     if (biome === SEA) c.geyser = 'Caught by a water jet';
     if (biome === 6) c.geyser = 'Struck by lightning';

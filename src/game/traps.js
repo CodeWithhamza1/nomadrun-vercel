@@ -1,10 +1,13 @@
 import * as THREE from 'three';
+import { weld } from '../render/weld.js';
 import { audio } from '../audio/audio.js';
 import { LANE, SETTLE } from '../core/constants.js';
 import { clamp, damp, lerp, rand, smooth } from '../core/helpers.js';
 import { BIOMES, SEA } from '../data/biomes.js';
+import { of } from '../data/realms.js';
 import { debris } from './debris.js';
 import { GEO, OBMAT } from './obstacles.js';
+import { REALM_TRAPS } from './realm-traps.js';
 import { SEA_TRAPS } from './sea-traps.js';
 import { p } from './state.js';
 import { M4, cone, cyl, merge, part, rock } from '../render/geometry.js';
@@ -19,10 +22,36 @@ import { canvasOf } from '../render/textures.js';
    The rule for all of them: a clear sign from far away, and everything decided SETTLE seconds before arrival.
    Things that come towards the runner only look nearer sooner; their place in the pattern never moves. */
 const STONE = [
-  0xc98556, 0x8f7a9e, 0xbfdcf0, 0x8a7a76, 0xb9a06c, 0xb79ae0, 0x9aa6b2, 0xd8bf92, 0x9a968a, 0xcab48a, 0xb0aaa0, 0xc4d0dc, 0x9a947a
+  0xc98556,
+  0x8f7a9e,
+  0xbfdcf0,
+  0x8a7a76,
+  0xb9a06c,
+  0xb79ae0,
+  0x9aa6b2,
+  0xd8bf92,
+  0x9a968a,
+  0xcab48a,
+  0xb0aaa0,
+  0xc4d0dc,
+  0x9a947a,
+  ...of('stone')
 ];
 const MIRE = [
-  0x7a4a1e, 0x3f4a2a, 0x9cc4dc, 0x55413c, 0x6a5a34, 0x8a5fc0, 0x5a6a78, 0x9a8a5a, 0x3a3222, 0x6a5430, 0x5a5650, 0xa8bccc, 0x34402a
+  0x7a4a1e,
+  0x3f4a2a,
+  0x9cc4dc,
+  0x55413c,
+  0x6a5a34,
+  0x8a5fc0,
+  0x5a6a78,
+  0x9a8a5a,
+  0x3a3222,
+  0x6a5430,
+  0x5a5650,
+  0xa8bccc,
+  0x34402a,
+  ...of('mire')
 ];
 const IRON = 0x3a3f4e;
 const EMBER = 0xff5a24;
@@ -33,7 +62,7 @@ const _v = new THREE.Vector3();
 const _s = new THREE.Vector3();
 const _e = new THREE.Euler();
 const _d = new THREE.Vector3();
-const geo = (k, f) => GEO[k] || (GEO[k] = f());
+const geo = (k, f) => GEO[k] || (GEO[k] = weld(f()));
 const shared = {};
 const mat = (k, f) => shared[k] || (shared[k] = f());
 const here = (o, z) => ({ at: [o.x, z] });
@@ -434,5 +463,5 @@ export function crumble(o, dt, z, eta) {
   D.crack.position.y = -o.open * 0.4;
   D.shaft.visible = o.open > 0;
 }
-Object.assign(TRAPS, SEA_TRAPS);
+Object.assign(TRAPS, SEA_TRAPS, REALM_TRAPS);
 export const trapNames = Object.keys(TRAPS);

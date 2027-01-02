@@ -384,7 +384,9 @@ function beast(o) {
     a.push(
       ball(hw * 0.098, 0x0b0705, ox, oy, oz),
       ball(hw * 0.12, shade(o.coat, 0.58), ox - hw * 0.012, oy + hw * 0.03, oz, 0.82),
-      ball(hw * 0.02, 0xffffff, ox + hw * 0.058, oy + hw * 0.025, oz - hw * 0.035, 1, 0.5)
+      o.lamp
+        ? ball(hw * 0.085, o.lamp, ox + hw * 0.035, oy, oz - hw * 0.02, 0.7, 2.4)
+        : ball(hw * 0.02, 0xffffff, ox + hw * 0.058, oy + hw * 0.025, oz - hw * 0.035, 1, 0.5)
     );
     const [mz, my] = at(0.955, hw * 0.1);
     a.push(ball(hw * 0.055, 0x0c0807, hw * 0.17, my, mz, 0.7));
@@ -594,7 +596,7 @@ function beast(o) {
       TJ
     )
   );
-  if (o.load) a.push(...o.load(H, D, W, L));
+  if (o.load) a.push(...o.load(H, D, W, L, { body: (g) => tag(g, BODY), head: (g) => tag(g, J), at, hw }));
   return finish(a, o.size || 1);
 }
 function solid(g, col) {
@@ -1117,6 +1119,146 @@ export const SPECIES = {
       graze: 1.2,
       seed: 15,
       mark: { face: (t, up, side) => (up < -0.15 || (side > 0.55 && t > 0.3) ? [0xf8f2ea, 0.9] : null) }
+    }),
+  /* the Shadow Panther of the bamboo: black on black, and two lamps for eyes */
+  panther: () =>
+    beast({
+      H: 0.44,
+      L: 1.2,
+      D: 0.36,
+      W: 0.3,
+      neck: [0.28, 0.42],
+      head: 0.27,
+      skull: 0.2,
+      dip: 0.3,
+      coat: 0x24222e,
+      belly: 0x1a1820,
+      throat: 0x1e1c26,
+      sock: 0x131218,
+      nose: 0x0a090c,
+      spine: 0.3,
+      ear: 0.085,
+      flop: 0.55,
+      tail: [0.92, 0.055, 0x1c1a24],
+      thick: 1.35,
+      leg: 1.4,
+      knee: 1.05,
+      pad: 1.25,
+      hoof: 0x0e0d12,
+      lean: 1.25,
+      withers: 0.05,
+      graze: 1.2,
+      lamp: 0xffd23a,
+      fine: true,
+      seed: 31,
+      mark: {
+        /* rosettes that only show where light lies on them */
+        body: (s, h, up) => {
+          const a = s * 15 + Math.sin(h * 9) * 0.6,
+            b = h * 6 + (Math.round(a) % 2) * 0.5,
+            d = Math.hypot(a - Math.round(a), b - Math.round(b));
+          return up > -0.7 && h > 0.2 && d > 0.2 && d < 0.4 ? [0x0c0b10, 0.85] : d <= 0.2 ? [0x3a3548, 0.5] : null;
+        },
+        shank: (k) => (Math.sin(k * 40) > 0.5 ? [0x0c0b10, 0.5] : null)
+      },
+      load: (H, D, W, L, { head, at, hw }) => {
+        /* whiskers, and teeth that show */
+        const a = [];
+        for (const k of [-1, 1]) {
+          for (let i = 0; i < 3; i++) {
+            const [z, y] = at(0.88 - i * 0.05, -hw * 0.04),
+              g = new THREE.CylinderGeometry(0.0012, 0.003, 0.17, 3).toNonIndexed();
+            g.rotateZ((Math.PI / 2) * 0.92 + i * 0.09);
+            if (k > 0) g.scale(-1, 1, 1);
+            g.translate(k * (hw * 0.25 + 0.085), y - i * 0.006, z + 0.02);
+            a.push(head(solid(g, 0xc8c4d8)));
+          }
+          const [z, y] = at(0.93, -hw * 0.3),
+            f = new THREE.ConeGeometry(0.0085, 0.05, 5).rotateX(Math.PI).toNonIndexed();
+          f.translate(k * hw * 0.16, y, z);
+          a.push(head(solid(f, 0xf4ecd8)));
+        }
+        return a;
+      }
+    }),
+  /* the Ancient Frost Beast: something between an aurochs and a mammoth, older than the ice that has grown on it */
+  frost: () =>
+    beast({
+      H: 0.92,
+      L: 1.95,
+      D: 1.08,
+      W: 0.98,
+      neck: [0.62, 0.16],
+      head: 0.78,
+      skull: 0.46,
+      dip: 0.72,
+      coat: 0xb4c8de,
+      belly: 0x5f7a9a,
+      throat: 0x6f8aaa,
+      sock: 0x4a6080,
+      nose: 0x26303e,
+      spine: 0.15,
+      hump: 0.55,
+      withers: 0.14,
+      ear: 0.2,
+      flop: 1.1,
+      horn: {
+        r: 0.13,
+        col: 0x4a5a74,
+        end: 0xdcf2ff,
+        ring: 0.14,
+        rings: 60,
+        pts: [
+          [0.06, -0.02, 0.05],
+          [0.46, 0.12, 0.12],
+          [0.78, 0.02, -0.14],
+          [0.82, -0.28, -0.46],
+          [0.56, -0.36, -0.74],
+          [0.4, -0.18, -0.86]
+        ]
+      },
+      tail: [0.6, 0.12, 0x8fa8c4],
+      thick: 1.12,
+      leg: 2.1,
+      knee: 1.1,
+      pad: 1.2,
+      hoof: 0x2c3a4e,
+      lean: 0.4,
+      beard: 0.5,
+      mane: 0xa8bcd4,
+      graze: 1.1,
+      lamp: 0x7ff0ff,
+      seed: 41,
+      mark: {
+        body: (s, h) => (h > 0.86 ? [0xf2f9ff, 0.8] : Math.sin(s * 60 + h * 9) > 0.72 && h < 0.55 ? [0x46607e, 0.55] : null),
+        face: (t, up) => (up > 0.45 && t < 0.5 ? [0xeef7ff, 0.75] : null)
+      },
+      load: (H, D, W, L, { body }) => {
+        /* blades of ice along its back, and a fringe of frozen hair under it */
+        const a = [],
+          q = seeded(43);
+        for (let i = 0; i < 19; i++) {
+          const t = i / 18,
+            h = 0.28 + 0.5 * Math.sin(t * 3.1) * (0.7 + q() * 0.5),
+            g = new THREE.ConeGeometry(0.07 + q() * 0.06, h, 5).toNonIndexed();
+          g.computeVertexNormals();
+          g.rotateX(0.55 + q() * 0.3);
+          g.rotateZ((q() - 0.5) * 0.8);
+          g.translate((q() - 0.5) * W * 0.5, H + D * (1.02 + 0.2 * Math.sin((1 - t) * 2.4)) + h * 0.22, (-0.42 + t * 0.84) * L);
+          const s = solid(g, i % 3 ? 0xbfe6ff : 0x7fc4ff);
+          s.attributes.aGlow.array.fill(0.28);
+          a.push(body(s));
+        }
+        for (let i = 0; i < 40; i++) {
+          const k = i % 2 ? 1 : -1,
+            t = i / 39,
+            h = 0.3 + q() * 0.36,
+            g = new THREE.ConeGeometry(0.05, h, 4).rotateX(Math.PI).toNonIndexed();
+          g.translate(k * W * (0.36 + q() * 0.1), H + D * 0.12 - h * 0.35, (-0.4 + t * 0.8) * L);
+          a.push(body(solid(g, i % 3 ? 0x8fa8c4 : 0xdcecfa)));
+        }
+        return a;
+      }
     }),
   walkerA: () => walker(0xd8ccb4, 0xa33a2c, 0x5a3a26, 0x9a6846, 21),
   walkerB: () => walker(0x3f5568, 0xe8e0cc, 0xb07a3a, 0x7a4e34, 23)

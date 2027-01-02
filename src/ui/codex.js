@@ -7,6 +7,7 @@ import { COMBOS, FEARS } from '../data/combos.js';
 import { GEM_LANDS } from '../data/economy.js';
 import { JINN } from '../data/jinn.js';
 import { ICON, POWERS, powerOf } from '../data/powers.js';
+import { TITANS } from '../data/titans.js';
 import { hoard } from '../game/hoard.js';
 import { profile } from '../player/profile.js';
 
@@ -94,6 +95,23 @@ export const codexUi = {
         el('p', 'nrsw-jinnref', n ? `Defeated ${n} ${n === 1 ? 'time' : 'times'}. It sleeps now.` : 'Not defeated yet. It will be waiting.')
       );
       box.append(d);
+      /* the monsters of the outer realms: a name and a land, and the rest once they have been met */
+      for (const t of TITANS) {
+        const met = profile.data.maps.met[t.id],
+          won = profile.data.maps.beaten[t.id],
+          d = el('article', 'nrsw-jinn'),
+          h = el('h3', '', t.name + ' '),
+          a = el('span', '', t.ar);
+        d.style.borderColor = '#' + new THREE.Color(t.hot).getHexString();
+        a.lang = 'ar';
+        h.append(a);
+        d.append(
+          h,
+          el('p', '', met ? t.about : `Lives in the ${BIOMES[t.land].name}. Seldom seen, and never twice in one run.`),
+          el('p', 'nrsw-jinnref', won ? `Defeated ${won} ${won === 1 ? 'time' : 'times'}` : met ? 'Met, not defeated yet' : 'Not met yet')
+        );
+        box.append(d);
+      }
       for (const j of JINN) {
         const d = el('article', 'nrsw-jinn'),
           h = el('h3', '', j.name + ' '),

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { clamp, pick, rand } from '../core/helpers.js';
 import { biomeAt } from '../data/biomes.js';
+import { of } from '../data/realms.js';
 import { audio } from '../audio/audio.js';
 import { G, p, state } from '../game/state.js';
 import { part, rock } from '../render/geometry.js';
@@ -27,7 +28,9 @@ const LAND = [
   [[0xb09a78, 0x8a7a60], 0.7, [0xd0922c, 0xb86a24, 0xe0b84a, 0x9a8a3a], 1],
   [[0x9a948c, 0x74706a, 0xb8b0a4], 1, [0x9a7a44, 0x7a6a3a], 0.3],
   [[0xf4f8fc, 0xd4e0ec], 0.7, [0x5a4a30, 0x7a5a34], 0.2],
-  [[0x9a927c, 0x6f6a58], 0.8, [0xd8b02c, 0x6f8a2c, 0xb8862a, 0x4f7a2a], 1]
+  [[0x9a927c, 0x6f6a58], 0.8, [0xd8b02c, 0x6f8a2c, 0xb8862a, 0x4f7a2a], 1],
+  ...of('bag'),
+  [[0xffffff], 0, [0xffffff], 0] // nothing lies on a road that is raced on
 ];
 const _m = new THREE.Matrix4(),
   _q = new THREE.Quaternion(),

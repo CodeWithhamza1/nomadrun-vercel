@@ -5,6 +5,8 @@ import { SAVE } from '../core/save.js';
 import { perf } from '../render/performance.js';
 import { U, stage } from '../render/stage.js';
 import { G, p } from '../game/state.js';
+import { BIOMES, LAKE, PEAKS } from '../data/biomes.js';
+import { mirror } from '../render/mirror.js';
 import { updateLife } from './life.js';
 import { trail, updatePath } from './path.js';
 import { river, updateRivers } from './rivers.js';
@@ -18,6 +20,7 @@ import { updateMood } from './mood.js';
 import { groundMats, groundMesh, silMeshes, zone } from './terrain.js';
 import { BOX, updateCards } from './weather.js';
 
+const NONE = [0, 0];
 export function buildLights() {
   stage.hemi = new THREE.HemisphereLight(0xffffff, 0x888888, 1);
   stage.scene.add(stage.hemi);
@@ -76,7 +79,7 @@ export function updateWorld(dt, dist, dz, fogMul, stormK) {
   );
   stage.hemi.color.copy(look.hemiS);
   stage.hemi.groundColor.copy(look.hemiG);
-  stage.hemi.intensity = look.hemiI * (1 + (REDUCED ? 0 : stage.flash * stage.flash * 1.6 * wt(6)));
+  stage.hemi.intensity = look.hemiI * (1 + (REDUCED ? 0 : stage.flash * stage.flash * 1.6 * (wt(6) + wt(PEAKS))));
   stage.sun.color.copy(look.sun);
   stage.sun.intensity = look.sunI;
   stage.sun.position
@@ -86,7 +89,14 @@ export function updateWorld(dt, dist, dz, fogMul, stormK) {
   stage.sun.target.position.set(0, 0, -20);
   U.uRefl.value.copy(look.refl);
   U.uIce.value = look.ice;
-  groundMesh.material = groundMats[(zone.on ? 1 : 0) + (stage.pits ? 2 : 0)];
+  const lake = zone.a === LAKE;
+  groundMesh.material = groundMats[lake ? 4 : (zone.on ? 1 : 0) + (stage.pits ? 2 : 0)];
+  mirror.on = lake;
+  U.uLake.value = lake ? BIOMES[LAKE].level : -1.35;
+  /* mist that lies in low places: on the lake, over the clouds below the peaks, between the canes */
+  const ha = BIOMES[zone.a].haste || NONE,
+    hb = BIOMES[zone.b].haste || NONE;
+  U.uHaste.value.set(lerp(ha[0], hb[0], zone.t), ha[0] && hb[0] ? lerp(ha[1], hb[1], zone.t) : ha[1] || hb[1]);
   /* the trail: where it bends and climbs, and how the sky answers */
   updatePath(dt, dist, G.speed, look.wild);
   heading = trail.heading;

@@ -3,7 +3,7 @@ import { BIOME_LEN } from '../core/constants.js';
 import { clamp, lerp, rand, seeded } from '../core/helpers.js';
 import { perf } from '../render/performance.js';
 import { SAVE } from '../core/save.js';
-import { BIOMES, NB, SEA, natural } from '../data/biomes.js';
+import { BIOMES, LAKE, NB, SEA, natural } from '../data/biomes.js';
 import { G, ahead, state } from '../game/state.js';
 import { M4, merge, part, rock } from '../render/geometry.js';
 import { floraDepth, floraMat, shots, verge } from '../render/flora.js';
@@ -15,6 +15,7 @@ import { photos } from '../render/photos.js';
 import { stage } from '../render/stage.js';
 import { weld } from '../render/weld.js';
 import { archGeometry, coverGeometry, mushroom, sceneryGeometries } from './models.js';
+import { reflects } from '../render/mirror.js';
 import { clearing, open, scenery, terrainAt, zoneAt } from './terrain.js';
 
 export const CELL = 2,
@@ -41,6 +42,23 @@ function bulk(geo, spec) {
   const { min, max } = geo.boundingBox;
   return { wide: Math.max(-min.x, max.x, -min.z, max.z) * spec.k[1], high: max.y * spec.k[1] };
 }
+/* how far a thing of size 1 reaches towards the trail at the height of a runner, whichever way it is turned. Plants give way, and what
+   hangs higher than his head may hang there */
+function girth(geo, l) {
+  if (!l || l.flora || l.kerb || l.float || l.r) return 0;
+  const p = geo.attributes.position,
+    low = l.low || 0,
+    big = (l.k[0] + l.k[1]) / 2;
+  let w = 0;
+  for (let i = 0; i < p.count; i++) {
+    const y = (p.getY(i) - low) * big;
+    if (y < 0.3 || y > 2.6) continue;
+    const x = Math.abs(p.getX(i)),
+      z = Math.abs(p.getZ(i));
+    w = Math.max(w, l.square ? x + z * Math.sin(l.square) : Math.hypot(x, z));
+  }
+  return w;
+}
 export function pool(b, v, geo, mat, step, cast, spec) {
   const reach = spec ? spec.reach : REACH[v],
     n = Math.ceil((reach + 44) / step),
@@ -61,6 +79,7 @@ export function pool(b, v, geo, mat, step, cast, spec) {
     live: new Uint8Array(k),
     on: new Uint8Array(k).fill(1), // planted at this level of detail
     ...bulk(geo, spec),
+    girth: girth(geo, spec),
     M: new Float32Array(k * 16),
     at: -1e9,
     near: 0
@@ -84,8 +103,10 @@ export function pool(b, v, geo, mat, step, cast, spec) {
     l.frustumCulled = false;
     l.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     m.userData.lod = l;
+    if (spec.mirror) reflects(l);
     stage.scene.add(l);
   }
+  if (spec && spec.mirror) reflects(m);
   stage.scene.add(m);
   scenery.push(m);
 }
@@ -106,11 +127,16 @@ export function buildScenery() {
     (b) => stdMat('b_pine', Object.assign({ base: 0x9a7c58 }, b)),
     (b) => stdMat('r_cliff', Object.assign({ base: 0xbab4ac }, b)),
     (b) => stdMat('r_granite', Object.assign({ base: 0xb8c4d0, top: 0xf4f8fc }, b)),
-    (b) => stdMat('r_carve', Object.assign({ base: 0xa89f80 }, b))
+    (b) => stdMat('r_carve', Object.assign({ base: 0xa89f80 }, b)),
+    (b) => stdMat('r_cliff', Object.assign({ base: 0x8494a8, top: 0xf0f7ff }, b)),
+    (b) => stdMat('r_carve', Object.assign({ base: 0xa89f80, tint: 0xe4f4ec }, b)),
+    (b) => stdMat('r_basalt', Object.assign({ base: 0x8c8294 }, b)),
+    (b) => stdMat('r_carve', Object.assign({ base: 0xa89f80, tint: 0xffe6c4 }, b)),
+    (b) => stdMat('b_palm', Object.assign({ base: 0xa8b070 }, b))
   ];
   for (let b = 0; b < NB; b++) {
     if (natural(b)) {
-      pool(b, 8, natureArch(b), PROP_MATS[b](Object.assign({ side: THREE.DoubleSide, ao: 0 }, F(8))), 230, true);
+      if (b !== LAKE) pool(b, 8, natureArch(b), PROP_MATS[b](Object.assign({ side: THREE.DoubleSide, ao: 0 }, F(8))), 230, true);
       natureLayers(b).forEach((l, i) => {
         l.far0 = { value: l.reach };
         pool(b, 10 + i, l.geo, layerMat(b, l, l.far0), l.step, l.cast, l);
@@ -251,15 +277,23 @@ export function placeProp(m, i, s) {
       const o = open(d.b, s);
       x += side * o * l.tall * Math.max(0, 1 - Math.abs(x) / 60);
     }
+    /* cut stone set along the road: in line, one after the other, never by chance */
+    if (l.kerb) {
+      _m.makeRotationY(side > 0 ? 0 : Math.PI).setPosition(side * l.x[0], 0, -s);
+      _m.toArray(d.M, i * 16);
+      return;
+    }
     /* what grows low keeps off the trail; a crown high above it may meet the one across */
     if (l.r) x = side * Math.max(Math.abs(x), 4.8 + l.r * k * 0.8);
+    else if (d.girth) x = side * Math.max(Math.abs(x), 4.5 + d.girth * k);
     if (side === clearing.side && Math.abs(s - clearing.s) < clearing.r && Math.abs(x) < 26 && l.reach > 70) {
       d.live[i] = 0;
       return;
     }
-    const y = l.float ? -1.33 : terrainAt(x, s);
+    const water = BIOMES[d.b].level === undefined ? -1.35 : BIOMES[d.b].level,
+      y = l.y !== undefined ? l.y : l.float ? water + 0.02 : terrainAt(x, s);
     /* some things do not stand in water, some stand here and not there, some lie only on it */
-    if ((l.dry && y < -1.2) || (l.float && terrainAt(x, s) > -1.5) || (l.miss && Math.random() < l.miss)) {
+    if ((l.dry && y < water + 0.15) || (l.float && terrainAt(x, s) > -1.5) || (l.miss && Math.random() < l.miss)) {
       d.live[i] = 0;
       return;
     }
@@ -355,10 +389,11 @@ function lands(dist) {
   }
   /* once he is down, the first land of the next journey can start loading */
   const next = state === 'gameover' && ahead ? [...awake, ahead[0]] : [...awake],
-    key = next.join();
+    race = G.order.length === 1, // its walls and planks are the same in every land
+    key = next.join() + race;
   if (key !== wanted) {
     wanted = key;
-    photos.want(next);
+    photos.want(next, race ? ['r_granite', 'b_pine'] : []);
   }
 }
 let wanted = '';

@@ -39,6 +39,15 @@ Made with ElevenLabs on the Starter plan (30 December 2026), which includes comm
 - nw_talwar, nw_aegis, nw_wind: the three powers
 - jg_bird, jg_monkey, amb_jungle: the jungle itself
 
+## ElevenLabs, the five outer realms and their monsters
+
+Made with ElevenLabs on the Starter plan (2 January 2027), which includes commercial use. In `realms.mp3`, `titan-*.mp3` and `loop-land13` to `loop-land17`:
+
+- amb_highlands, amb_kingdom, amb_peaks, amb_citadel, amb_bamboo: the lands themselves, cut to loops without a seam
+- frost, leviathan, roc, guardian, panther: each with a growl, a roar, a strike and its end; frost_land is its landing
+- avalanche, bolt, gale, tide, pillar, dart, timber: the dangers of these lands
+- bell, knock: the temple bells of the Thunder Peaks, bamboo in the wind
+
 ## Moodist collection
 
 Pixabay Content License or CC0 (free in games, also commercial; not to be sold or offered as separate sound files)

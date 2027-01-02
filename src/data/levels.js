@@ -1,6 +1,7 @@
 import { LEVEL_LEN } from '../core/constants.js';
 import { diff } from '../core/quality.js';
 import { SAVE } from '../core/save.js';
+import { of } from './realms.js';
 
 /* what each 250 m level adds; the new hazard is favoured in the level that introduces it */
 export const LEVELS = [
@@ -83,7 +84,8 @@ export const NATIVE = [
   ['tumble', 'twister', 'mire', 'snap'],
   ['drop', 'boulder', 'topple', 'swing'],
   ['drop', 'tumble', 'twister', 'topple'],
-  ['snap', 'topple', 'drop', 'geyser']
+  ['snap', 'topple', 'drop', 'geyser'],
+  ...of('hazards')
 ];
 export const baseSpeed = (run) => {
   const r = Math.max(0, run);

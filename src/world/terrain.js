@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { BAND, BIOME_LEN } from '../core/constants.js';
 import { clamp, lerp, smooth } from '../core/helpers.js';
-import { BIOMES, biomeAt } from '../data/biomes.js';
+import { BIOMES, LAKE, biomeAt } from '../data/biomes.js';
 import { G } from '../game/state.js';
 import { AIR, BEND_GLSL, CINE_GLSL, TERRAIN_GLSL, THREE_PROJECT, WATER_GLSL } from '../render/shaders.js';
 import { U, stage } from '../render/stage.js';
@@ -9,6 +9,7 @@ import { LAND } from '../render/photos.js';
 import { TEX, fbm, noiseTexture } from '../render/textures.js';
 import { river } from './rivers.js';
 import { ROWS } from './scenery.js';
+import { causeway } from './causeway.js';
 
 /* the same terrain on the CPU: scenery stores its own height once instead of the GPU working it out for every vertex */
 export const _th = (x, y) => {
@@ -40,7 +41,8 @@ export function groundAt(b, x, s) {
     m = smooth((ax - 4.7) / k[2]);
   let n = _tn(x * k[1] + 7, s * k[1] + 7) * 0.68 + _tn(x * k[1] * 2.9, s * k[1] * 2.9) * 0.32;
   n = lerp(n, 1 - Math.abs(2 * n - 1), k[3]);
-  const berm = smooth((ax - 4.3) / 0.9) * (1 - smooth((ax - 5.4) / 2.6)) * (0.18 + 0.35 * _tn(x * 0.7, s * 0.7));
+  /* no bank beside the causeway: its kerb goes straight down into the lake */
+  const berm = b === LAKE ? 0 : smooth((ax - 4.3) / 0.9) * (1 - smooth((ax - 5.4) / 2.6)) * (0.18 + 0.35 * _tn(x * 0.7, s * 0.7));
   let j = 0;
   if (o[2]) {
     const a = 1 - Math.abs(2 * _tn(x * 0.36 + 19, s * 0.21 + 19) - 1);
@@ -259,7 +261,7 @@ void ground(sampler2D m,sampler2D n,vec2 g,vec2 dx,vec2 dy,float k,float w,vec3 
         /* slow cloud shadows sweep over the land */
         float cs=smoothstep(0.38,0.66,texture2D(uNoise,vG*0.03125+vec2(uTime*0.004,uTime*0.009)).g); gc*=mix(0.6,1.06,cs);
         /* feet have packed the three lanes a little darker; the trail lies a hand deeper than the land beside it */
-        gc*=1.0-0.1*(0.5+0.5*cos(vT.x*2.5133))*wP; gc*=1.0-0.22*smoothstep(0.8,0.0,abs(ax-4.2));
+        gc=mix(gc,max(gc,vec3(0.11,0.18,0.27)*(0.8+0.5*nf.g)),uIce*0.85*wP); /* thick ice scatters light: it is never black */ gc*=1.0-0.1*(0.5+0.5*cos(vT.x*2.5133))*wP; gc*=1.0-0.22*smoothstep(0.8,0.0,abs(ax-4.2));
         /* damp ground, and in its hollows standing water */
         float wet=uWet*smoothstep(0.5,0.68,nz.r)*smoothstep(0.93,0.985,vSl)*mix(1.0,0.75,pm);
         float pool=smoothstep(0.7,0.755,texture2D(uNoise,vG*0.3125+0.37).g+(nf.r-0.5)*0.16+(nf.b-0.5)*0.06)*smoothstep(0.42,0.6,nz.r)*smoothstep(0.2,0.5,uWet)*smoothstep(0.95,0.99,vSl);
@@ -289,6 +291,7 @@ normal=normalize(normal+(viewMatrix*vec4(mapN.x,0.0,-mapN.y,0.0)).xyz);`
     };
     return gm;
   });
+  groundMats.push(causeway());
   groundMesh = new THREE.Mesh(g, groundMats[0]);
   groundMesh.frustumCulled = false;
   groundMesh.renderOrder = 1;

@@ -8,11 +8,12 @@ import { ARMS, BITES, COBRA, HEART, PRIZE, armOf } from '../data/cobra.js';
 import { hero } from '../data/heroes.js';
 import { tune } from '../data/levels.js';
 import { debris } from './debris.js';
-import { events } from './events.js';
+
 import { forks } from './forks.js';
 import { hoard } from './hoard.js';
 import { mind } from './jinn-mind.js';
 import { warden } from './jinn.js';
+import { crossMark, laneMark, pulse } from './marks.js';
 import { GEO, OBMAT, give, take } from './obstacles.js';
 import { coins, powers } from './powerups.js';
 import { riddle } from './riddle.js';
@@ -26,7 +27,7 @@ import { U, stage } from '../render/stage.js';
 import { guide } from '../ui/guide.js';
 import { ui } from '../ui/ui.js';
 import { BEND_GLSL, bend } from '../world/path.js';
-import { Hide, buildHead, looseCrown, serpentSkin } from '../world/serpent.js';
+import { Hide, bodyLine, buildHead, looseCrown, point as set, rearing, serpentSkin } from '../world/serpent.js';
 
 /* The King Cobra.
 
@@ -44,21 +45,9 @@ const BIG = 1.28, // the model against the metres it was drawn in
   FARZ = -80,
   LONG = 2 * BIOME_LEN; // the jungle is two lands long
 const FX = { teal: 0x7ff0e6, gold: 0xffc65a, venom: 0x9be03a, water: 0xdff4f0 };
-const _v = new THREE.Vector3(),
-  _f = new THREE.Vector3(),
-  _u = new THREE.Vector3(),
-  _q = new THREE.Quaternion(),
-  _e = new THREE.Euler();
+const _v = new THREE.Vector3();
 const beatenBefore = () => (profile.data.maps.beaten.cobra || 0) + ((profile.run && profile.run.m.beaten.cobra) || 0) > 0;
-const line = Array.from({ length: 15 }, () => [0, 0, 0, 0, 1, 0]);
-const set = (a, x, y, z, ux, uy, uz) => {
-  a[0] = x;
-  a[1] = y;
-  a[2] = z;
-  a[3] = ux;
-  a[4] = uy;
-  a[5] = uz;
-};
+const line = bodyLine();
 /* where the jungle that holds `run` begins, or -1 */
 export function jungleStart(run) {
   const n = Math.floor(run / BIOME_LEN);
@@ -119,41 +108,8 @@ export const cobra = {
     this.coil.castShadow = true;
     this.coil.visible = false;
     stage.scene.add(this.coil);
-    /* marks on the road: the lane it will strike, the line it will sweep */
-    const strip = new THREE.PlaneGeometry(2.2, 8).applyMatrix4(M4(0, 0.05, 0, -Math.PI / 2)),
-      chevron = new THREE.PlaneGeometry(1.1, 0.24),
-      arrows = merge(
-        [0, 1, 2, 3].flatMap((i) =>
-          [-1, 1].map((k) => part(chevron.clone(), 0xffffff, M4(k * 0.36, 0.075, -2.6 + i * 1.5, -Math.PI / 2, 0, k * 0.65)))
-        )
-      ),
-      mark = () => {
-        const g = new THREE.Group(),
-          mk = (geo, m) => {
-            const o = new THREE.Mesh(geo, m);
-            o.frustumCulled = false;
-            o.renderOrder = 4;
-            g.add(o);
-            return o;
-          };
-        g.userData = {
-          fill: mk(strip, OBMAT.soft(0xff5a24, 0.5, true)),
-          ring: mk(GEO.ring, OBMAT.soft(0xffc04a, 0.95, true, null)),
-          arrows: mk(arrows, OBMAT.soft(0xffd070, 0.9, true, null))
-        };
-        g.visible = false;
-        stage.scene.add(g);
-        return g;
-      };
-    this.marks = [mark(), mark()];
-    const across = new THREE.Mesh(
-      new THREE.PlaneGeometry(8.8, 1.7).applyMatrix4(M4(0, 0.06, 0, -Math.PI / 2)),
-      OBMAT.soft(0xff7a24, 0.55, true)
-    );
-    across.frustumCulled = false;
-    across.renderOrder = 4;
-    across.visible = false;
-    stage.scene.add((this.across = across));
+    this.marks = [laneMark(), laneMark()];
+    this.across = crossMark();
     /* venom: what flies, and what it leaves on the road */
     const wet = stdMat(null, { rough: 0.15, ao: 0, glowK: 1 }),
       /* a puddle runs out unevenly: dark and deep in the middle, a bright skin at its edge */
@@ -501,6 +457,7 @@ export const cobra = {
     this.hood = this.jaw = 0;
     this.look = this.side * -1.15;
     this.set('far');
+    G.metSnake = true;
     this.hear2 = performance.now() + 5200;
     if (SAVE.jinn) {
       audio.meet('cobra', true);
@@ -538,6 +495,7 @@ export const cobra = {
     this.met++;
     this.start = jungleStart(G.run);
     audio.meet('cobra');
+    G.metSnake = true;
     profile.tally('met', 'cobra');
     this.lack = ARMS.filter((q) => !this.kit[q.k]).length;
     this.hpMax = this.hp = Math.round(HEART[J] * (1 + 0.12 * Math.min(4, (profile.data.maps.beaten.cobra || 0) + this.met - 1)));
@@ -870,7 +828,7 @@ export const cobra = {
   /* ---- each frame ---- */
   update(dt) {
     const playing = state === 'playing';
-    stage.gloom = damp(stage.gloom || 0, this.storm, 1.1, dt);
+    stage.gloom = damp(stage.gloom || 0, Math.max(this.storm, stage.dusk || 0), 1.1, dt);
     if (!playing && state !== 'gameover') {
       if (this.st !== 'away' && (state === 'menu' || state === 'calibrating')) this.reset();
       this.wear();
@@ -1222,61 +1180,8 @@ export const cobra = {
       (this.st === 'open' || this.st === 'down' ? 0.42 + 0.14 * Math.sin(t * 12) : 0.26 + 0.08 * Math.sin(t * 3)) *
       (this.st === 'far' ? 1.5 : 1);
     this.shine.scale.setScalar(this.st === 'open' ? 1.12 : this.st === 'far' ? 1.5 : 0.9);
-    /* the line of the body, head first */
-    _q.setFromEuler(_e.copy(h.rotation));
-    _f.set(0, 0, 1).applyQuaternion(_q);
-    _u.set(0, 1, 0).applyQuaternion(_q);
-    const L = line,
-      R = clamp(H.y / 4, 0.25, 1.4);
-    set(L[0], H.x - _f.x * 0.3, H.y - 0.02 - _f.y * 0.3, H.z - _f.z * 0.3, _u.x, _u.y, _u.z);
-    set(L[1], H.x - _f.x * 1.3, H.y - 0.14 - _f.y * 1.1, H.z - _f.z * 1.3, _u.x, _u.y, _u.z);
-    const px = (a, b, k) => lerp(a, b, k);
-    /* reared: straight down behind the head. Striking: a long bow from the base to where the head has gone */
-    set(
-      L[2],
-      px(px(H.x, B.x, 0.08), px(B.x, H.x, 0.82), reach),
-      px(H.y - 0.95 * R, Math.max(H.y + 0.5, 1.6), reach),
-      px(H.z - 1.85, px(B.z, H.z, 0.72), reach),
-      0,
-      px(0.5, 1, reach),
-      px(-1, -0.15, reach)
-    );
-    set(
-      L[3],
-      px(px(H.x, B.x, 0.24), px(B.x, H.x, 0.5), reach),
-      px(H.y * 0.5 + 0.15, Math.max(2.6, H.y * 0.6 + 1.9), reach),
-      px(H.z - 2.05, px(B.z, H.z, 0.42), reach),
-      0,
-      px(0.15, 1, reach),
-      px(-1, -0.4, reach)
-    );
-    set(
-      L[4],
-      px(px(H.x, B.x, 0.62), px(B.x, H.x, 0.14), reach),
-      px(H.y * 0.14, 1.7, reach),
-      px(H.z - 2.5, B.z + 0.4, reach),
-      0,
-      px(0.55, 0.5, reach),
-      -1
-    );
-    set(L[5], B.x, -0.55, Math.min(H.z - 3.6, B.z - 1.2), 0, 1, -0.45);
-    /* from here on it lies in the water beside the road and swims: every place on it goes the way the head went */
-    for (let i = 6; i < L.length; i++) {
-      const z = L[5][2] - (i - 5) * 4.3,
-        s = G.dist - z * S,
-        k = smooth((i - 5) / 2),
-        o = this.side / S;
-      set(
-        L[i],
-        lerp(B.x, o * (7.6 + (S > 1 ? 9 : 0)) + Math.sin(s * 0.17) * 1.5 + this.side * (i - 6) * 0.35, k),
-        -0.95 / S + (Math.sin(s * 0.26 + i * 0.2) * 0.5 + 0.35) * 1.5 * (S > 1 ? 1.5 : 1),
-        z,
-        0,
-        1,
-        0
-      );
-    }
-    this.hide.shape(L, this.hood, 0, BIG);
+    rearing(line, h.rotation, H, B, reach, this.side, S, G.dist);
+    this.hide.shape(line, this.hood, 0, BIG);
     /* water runs off it, and is thrown up where the body goes in */
     if (S === 1 && dt && Math.random() < dt * 26) {
       stage.fx.add(H.x + rand(-0.7, 0.7), H.y - 0.4, H.z + rand(-0.4, 1), 0, -1, 2, 0.045, 0.9, FX.water, -11, 0.7, 0.2);
@@ -1299,12 +1204,7 @@ export const cobra = {
       }
       if (a.k === 'bite') {
         /* the mark comes to him with the road */
-        const D = a.m.userData;
-        a.m.position.set(a.x, 0, Math.min(z, 0.2));
-        D.fill.scale.z = 0.3 + q * 0.9;
-        D.fill.material.opacity = 0.2 + q * 0.55;
-        D.ring.scale.setScalar(lerp(1.9, 1.05, q) + Math.sin(t * 22) * 0.05);
-        D.arrows.material.opacity = 0.35 + 0.6 * Math.abs(Math.sin(t * 9));
+        pulse(a.m, a.x, z, q, t);
         if (a.eta > 0) return true;
         a.m.visible = false;
         const hit = Math.abs(p.x - a.x) < 1.15;

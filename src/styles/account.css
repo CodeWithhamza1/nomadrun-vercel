@@ -81,19 +81,6 @@
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
-.nrsw-accthint {
-  min-height: 21px;
-  font-size: 13px;
-  font-weight: 500;
-  color: #9aa3ab;
-}
-.nrsw-accthint[data-state='free'] {
-  color: #6fd3c0;
-}
-.nrsw-accthint[data-state='taken'],
-.nrsw-accthint[data-state='blocked'] {
-  color: #ffb3a8;
-}
 .nrsw-acctpw {
   position: relative;
   display: block;

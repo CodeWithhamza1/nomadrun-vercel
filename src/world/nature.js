@@ -1,9 +1,12 @@
 import * as THREE from 'three';
 import { seeded } from '../core/helpers.js';
-import { FOREST, JUNGLE, PASS, SNOWS, STEPPE } from '../data/biomes.js';
+import { FOREST, JUNGLE, LAKE, PASS, SNOWS, STEPPE } from '../data/biomes.js';
 import { bareTree, broadleaf, bush, clump, conifer, floraMat, flowers, shots } from '../render/flora.js';
 import { M4, cliff, cone, cyl, merge, part, rock } from '../render/geometry.js';
 import { stdMat } from '../render/shaders.js';
+import { lakeLayers } from './lake.js';
+import { crag, boulders, fallenLog, pebbles } from './heaps.js';
+import { REALM, realmTrees } from './realms/index.js';
 import { jungleArch, jungleDrop, jungleLayers, jungleObstacle, junglePillar, jungleTrees } from './jungle.js';
 
 /* The natural lands (the jungle has a file of its own: world/jungle.js). Each is a list of layers, from giants on the slopes down to blades at the runner's feet.
@@ -19,79 +22,6 @@ import { jungleArch, jungleDrop, jungleLayers, jungleObstacle, junglePillar, jun
    flora  true for painted plants, else the name of a stone texture                                             */
 const STONE = { [FOREST]: 0x8f8e84, [STEPPE]: 0xb9a888, [PASS]: 0xa39f99, [SNOWS]: 0xaab4be };
 
-/* a great standing rock: two or three faces of one cliff, stepping back as they rise */
-function crag(seed, h, r, colour, n = 3) {
-  const q = seeded(seed * 53 + 7);
-  return merge(
-    Array.from({ length: n }, (_, i) =>
-      part(
-        cliff(r * (i ? 1.2 + q() * 0.5 : 1.9), h * (i ? 0.45 + q() * 0.35 : 1), r * (1 + q() * 0.4), seed * 9 + i, {
-          taper: 0.22 + q() * 0.25
-        }),
-        new THREE.Color(colour).multiplyScalar(0.84 + q() * 0.3),
-        M4(i ? (i % 2 ? 1 : -1) * r * (0.7 + q() * 0.4) : 0, 0, i ? (q() - 0.3) * r * 0.9 : 0, 0, (q() - 0.5) * 1.1, 0)
-      )
-    )
-  );
-}
-const boulders = (seed, colour, n = 3) => {
-  const q = seeded(seed * 71 + 5);
-  return merge(
-    Array.from({ length: n }, (_, i) =>
-      part(
-        rock(i ? 0.5 + q() * 0.4 : 1.1, 0.26, seed * 11 + i, i ? 0 : 1),
-        new THREE.Color(colour).multiplyScalar(0.85 + q() * 0.3),
-        M4(i ? (q() - 0.5) * 3 : 0, i ? 0.1 : 0.35, i ? (q() - 0.5) * 3 : 0, 0, q() * 6, 0, 1, 0.8, 1)
-      )
-    )
-  );
-};
-const pebbles = (seed, colour) => {
-  const q = seeded(seed * 37 + 3);
-  return merge(
-    Array.from({ length: 9 }, () => {
-      const k = 0.05 + q() * q() * 0.22;
-      return part(
-        new THREE.IcosahedronGeometry(k, 0),
-        new THREE.Color(colour).multiplyScalar(0.7 + q() * 0.6),
-        M4((q() - 0.5) * 2, k * 0.25, (q() - 0.5) * 2, q() * 3, q() * 3, 0, 1, 0.65, 1),
-        0,
-        1,
-        true
-      );
-    })
-  );
-};
-/* a trunk that came down in some old storm, with stubs of branches and shelf fungus */
-export function fallenLog(seed, len, r, bark, moss) {
-  const q = seeded(seed * 19 + 1),
-    a = [part(cyl(r * 0.86, r, len, 12, 4).rotateZ(Math.PI / 2), bark, M4(), 0, 3)];
-  for (const k of [-1, 1]) {
-    a.push(part(cyl(r * 0.8, r * 0.8, 0.03, 12).rotateZ(Math.PI / 2), 0xc9a26e, M4(k * (len / 2 + 0.01), 0, 0)));
-    a.push(part(cyl(r * 0.42, r * 0.42, 0.04, 10).rotateZ(Math.PI / 2), 0xa67c4c, M4(k * (len / 2 + 0.02), 0, 0)));
-  }
-  for (let i = 0; i < len * 1.3; i++) {
-    const t = q() * 3.6 - 0.3;
-    a.push(
-      part(
-        cyl(r * 0.1, r * 0.2, r * (0.9 + q()), 6),
-        bark,
-        M4((q() - 0.5) * len * 0.85, Math.sin(t) * r * 1.1, Math.cos(t) * r * 1.1, 1.57 - t, 0, (q() - 0.5) * 0.7)
-      )
-    );
-  }
-  if (moss)
-    for (let i = 0; i < len * 2.4; i++)
-      a.push(
-        part(
-          new THREE.SphereGeometry(r * (0.4 + q() * 0.4), 9, 6),
-          new THREE.Color(moss).multiplyScalar(0.8 + q() * 0.4),
-          M4((q() - 0.5) * len * 0.94, r * 0.74, (q() - 0.5) * r * 0.8, 0, 0, 0, 1.25, 0.5, 1)
-        )
-      );
-  return a;
-}
-
 let kit = null;
 export function natureLayers(b) {
   if (!kit) {
@@ -106,12 +36,15 @@ export function natureLayers(b) {
       birch: tree(broadleaf(5, 17, 4, { fork: 0.34, thick: 0.6, n: 28, bark: 0xe4e0d6, dark: 0x7a6a1e, light: 0xe0b83a }), 20, 13.4),
       juniper: tree(conifer(6, 8, 2.5, { base: 0.05, tiers: 8, light: 0x5d7a55, dark: 0x22382a }), 8.3, 6.6),
       snowpine: tree(conifer(7, 34, 7.6, { snow: 0.85, light: 0x4a6f58, dark: 0x17342c, base: 0.2, tiers: 12, thick: 1.1 }), 34.8, 19),
-      ...jungleTrees(tree)
+      ...jungleTrees(tree),
+      ...realmTrees(tree)
     };
   }
   const s = STONE[b],
     T = (t, o) => Object.assign({ flora: true, stiff: true, sway: '0.045', swap: 58, cast: true, low: 0.3 }, t, o);
   if (b === JUNGLE) return jungleLayers(kit, T);
+  if (b === LAKE) return lakeLayers(kit, T);
+  if (REALM[b]) return REALM[b].layers(kit, T);
   if (b === FOREST)
     return [
       T(kit.deodar, { step: 1.5, r: 1.6, tall: 13, x: [6.9, 84], pw: 1.7, k: [0.72, 1.3], reach: 235 }),
@@ -367,7 +300,9 @@ export const layerMat = (b, l, far) =>
         base: l.base || (l.tex === 'granite' ? STONE[b] : 0xffffff),
         far,
         top: l.top || 0,
-        ao: l.reach > 100 ? undefined : 0
+        ao: l.reach > 100 && !l.kerb ? undefined : 0,
+        ...(l.glow ? { glow: l.glow, glowK: l.glowK } : {}),
+        ...l.mat
       });
 
 /* ---- what stands in the road ---- */
@@ -379,6 +314,7 @@ const LOOKS = {
 };
 export function natureObstacle(b, type, wide) {
   if (b === JUNGLE) return jungleObstacle(type, wide);
+  if (REALM[b]) return REALM[b].obstacle(type, wide);
   const c = LOOKS[b],
     w = wide ? 7.6 : 2.2,
     q = seeded(b * 31 + type.length * 7 + (wide ? 5 : 2));
@@ -455,6 +391,7 @@ export function natureObstacle(b, type, wide) {
 /* a dead trunk that topples, 3.9 m */
 export const naturePillar = (b) => {
   if (b === JUNGLE) return junglePillar();
+  if (REALM[b]) return REALM[b].pillar();
   const c = LOOKS[b];
   return merge([
     part(cyl(0.26, 0.46, 3.9, 11, 4), c.bark, M4(0, 1.95, 0), 0, 3),
@@ -475,6 +412,7 @@ export const naturePillar = (b) => {
 };
 export const natureDrop = (b) => {
   if (b === JUNGLE) return jungleDrop();
+  if (REALM[b]) return REALM[b].drop();
   const c = LOOKS[b];
   return b === SNOWS
     ? part(rock(0.98, 0.14, 780, 2), 0xf2f8fd, M4(0, 0.86, 0))
@@ -483,6 +421,7 @@ export const natureDrop = (b) => {
 /* the arch between two lands: a natural bridge of stone, or two old trees leaning together */
 export function natureArch(b) {
   if (b === JUNGLE) return jungleArch();
+  if (REALM[b]) return REALM[b].arch();
   const c = LOOKS[b],
     q = seeded(b * 13 + 1),
     a = [];

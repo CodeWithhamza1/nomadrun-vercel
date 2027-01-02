@@ -7,6 +7,7 @@ import { countryName, fillCountries } from '../data/countries.js';
 import { cloud } from '../player/cloud.js';
 import { profile } from '../player/profile.js';
 import { trove } from '../player/trove.js';
+import { check, checkAll, clearNotes, note, point, watch, watchKeyboard } from './fields.js';
 
 /* a code request survives the phone closing the game while the player looks at their email */
 const STEP_KEY = 'nomads-run.step.v1';
@@ -41,7 +42,22 @@ const MESSAGES = {
 const words = (e) => MESSAGES[e.code] || 'Something went wrong on the server. Try again soon.';
 /* screens that ask for the code from an email */
 const WITH_CODE = ['code', 'reset', 'byecode'];
-const NAME_OK = /^[A-Za-z0-9_]{3,16}$/;
+/* an answer of the server that is about one field stands under that field */
+const ABOUT = {
+  email_exists: ['email'],
+  user_already_exists: ['email'],
+  email_address_invalid: ['email'],
+  validation_failed: ['email'],
+  weak_password: ['fresh'],
+  otp_expired: ['code'],
+  confirm_first: ['code'],
+  signed_out: ['code'],
+  invalid_credentials: ['password'],
+  taken: ['username'],
+  blocked: ['username'],
+  bad: ['username'],
+  country: ['country']
+};
 
 export const accountUi = {
   acct: { view: 'in', email: '', proof: null, fresh: '', again: 0, tick: 0, gone: false },
@@ -63,12 +79,14 @@ export const accountUi = {
         b.textContent = show ? 'Hide' : 'Show';
         b.setAttribute('aria-pressed', show);
       });
-    for (const form of document.querySelectorAll('form[data-acct]'))
+    for (const form of document.querySelectorAll('form[data-acct]')) {
+      watch(form);
       form.addEventListener('submit', (e) => {
         e.preventDefault();
         audio.play('tap');
         this.submitAccount(form);
       });
+    }
     for (const b of document.querySelectorAll('[data-resend]')) b.addEventListener('click', () => this.resendCode(b.closest('form')));
     for (const input of document.querySelectorAll('[data-username]')) input.addEventListener('input', () => this.checkName(input));
     $('nrsw-acctsave').addEventListener('click', () => {
@@ -98,19 +116,12 @@ export const accountUi = {
       this.openSheet('account');
       this.accountView('bye');
     });
-    /* keep the form above the on-screen keyboard */
-    if (window.visualViewport)
-      visualViewport.addEventListener('resize', () => {
-        if (this.sheet !== $('nrsw-sheet-account')) return;
-        this.sheet.style.height = visualViewport.height < innerHeight - 80 ? visualViewport.height + 'px' : '';
-        if (document.activeElement && document.activeElement.form) document.activeElement.scrollIntoView({ block: 'center' });
-      });
+    watchKeyboard();
     this.sync();
   },
 
   /* what to show first when the sheet opens */
   openAccount() {
-    this.sheet.style.height = '';
     const inside = cloud.signedIn && !cloud.expired;
     let step = null;
     try {
@@ -150,6 +161,7 @@ export const accountUi = {
     }
     this.sheet.querySelector('.nrsw-acctbox').scrollTop = 0;
     for (const e of document.querySelectorAll('form .nrsw-accterr')) e.textContent = '';
+    if (shown.tagName === 'FORM') clearNotes(shown);
     for (const e of document.querySelectorAll('[data-acctemail]')) e.textContent = A.email;
     /* a typed email follows the player from screen to screen; passwords do not */
     const again = cloud.expired;
@@ -181,8 +193,14 @@ export const accountUi = {
     if (view === 'code') this.askPassword();
     this.countdown();
   },
-  accountError(form, text) {
-    form.querySelector('.nrsw-accterr').textContent = text;
+  /* what the server objected to: under the field it is about, or above the button if it is about none */
+  accountError(form, text, code) {
+    const input = ABOUT[code] && form.querySelector(`[name=${ABOUT[code][0]}]`),
+      here = input && !input.disabled && !input.closest('[hidden]');
+    form.querySelector('.nrsw-accterr').textContent = here ? '' : text;
+    if (!here) return;
+    note(input, text, 'bad');
+    point(input);
   },
 
   async submitAccount(form) {
@@ -193,8 +211,7 @@ export const accountUi = {
     if (v.email !== undefined) A.email = v.email = v.email.trim().toLowerCase();
     if (v.code !== undefined) v.code = v.code.replace(/\D/g, '');
     this.accountError(form, '');
-    const wrong = this.checkForm(v);
-    if (wrong) return this.accountError(form, wrong);
+    if (!checkAll(form)) return;
     const button = form.querySelector('[type=submit]');
     const label = button.textContent;
     A.busy = true;
@@ -203,23 +220,13 @@ export const accountUi = {
     try {
       await this.accountSteps[view].call(this, v);
     } catch (e) {
-      if (A.view === view) this.accountError(form, words(e));
+      if (A.view === view) this.accountError(form, words(e), e.code);
     } finally {
       A.busy = false;
       button.disabled = false;
       button.textContent = label;
     }
   },
-  checkForm(v) {
-    if (v.username !== undefined && !NAME_OK.test(v.username.trim())) return MESSAGES.bad;
-    if (v.country === '') return MESSAGES.country;
-    if (v.email !== undefined && !/^\S+@\S+\.\S+$/.test(v.email)) return 'Enter your email address.';
-    if (v.code !== undefined && !/^\d{6,10}$/.test(v.code) && !this.acct.proof) return 'Enter the code from the email.';
-    if (v.password !== undefined && !v.password) return 'Enter your password.';
-    if (v.fresh !== undefined && v.fresh.length < 8) return 'Use at least 8 characters for the password.';
-    return '';
-  },
-
   accountSteps: {
     async in(v) {
       await this.enter(await session.signIn(v.email, v.password));
@@ -336,17 +343,14 @@ export const accountUi = {
     }
     if (left > 0 && this.sheet) this.acct.tick = setTimeout(() => this.countdown(), 1000);
   },
-  /* says whether a name is free while it is typed; the server decides again when it is saved */
+  /* says what is wrong with a name, or whether it is free, while it is typed; the server decides again when it is saved */
   checkName(input) {
-    const hint = input.closest('label').querySelector('.nrsw-accthint');
-    const name = input.value.trim();
+    const name = input.value;
     clearTimeout(this.acct.nameTimer);
-    hint.dataset.state = '';
-    if (!NAME_OK.test(name)) {
-      hint.textContent = MESSAGES.bad;
-      return;
-    }
-    hint.textContent = 'Checking';
+    /* the first two letters are not a mistake yet */
+    if (/^\w{0,2}$/.test(name) && !input.getAttribute('aria-invalid')) return note(input, '3 to 16 letters, numbers or _');
+    if (!check(input)) return;
+    note(input, 'Checking');
     this.acct.nameTimer = setTimeout(async () => {
       let r = '';
       try {
@@ -355,9 +359,8 @@ export const accountUi = {
       } catch {
         /* no answer: the server checks again on save */
       }
-      if (input.value.trim() !== name) return;
-      hint.textContent = r === 'free' ? 'This name is free' : MESSAGES[r] || '';
-      hint.dataset.state = r;
+      if (input.value !== name) return;
+      note(input, r === 'free' ? 'This name is free' : MESSAGES[r] || '', r === 'free' ? 'free' : r ? 'bad' : '');
     }, 400);
   },
 

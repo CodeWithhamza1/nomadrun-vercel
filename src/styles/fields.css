@@ -1,0 +1,62 @@
+/* Fields of the forms: the message under each of them, and the sheet while the keyboard is open */
+.nrnf-note {
+  display: block;
+  min-height: 20px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+  color: #9aa3ab;
+  overflow-wrap: anywhere;
+  transition: color 0.18s;
+}
+.nrnf-note:empty {
+  min-height: 0;
+}
+.nrnf-note:not(:empty) {
+  animation: nrnf-in 0.2s ease-out;
+}
+.nrnf-note[data-state='free'] {
+  color: #6fd3c0;
+}
+.nrnf-note[data-state='bad'] {
+  color: #ffb3a8;
+}
+.nrnf-use {
+  margin: -8px 0;
+  padding: 8px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 700;
+  color: #ffdcd6;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.nrsw-acctfield input,
+.nrsw-acctfield select {
+  transition: border-color 0.18s;
+}
+.nrsw-acctfield input[aria-invalid='true'],
+.nrsw-acctfield select[aria-invalid='true'] {
+  border-color: #e2705f;
+}
+@keyframes nrnf-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+/* the panel reaches the bottom of the page behind the keyboard and only gets longer inside, so the game never shows below it */
+.nrsw-sheet > .nrsw-scroll {
+  overscroll-behavior: contain;
+}
+.nrsw-sheet > .nrsw-scroll[data-keys='1'] {
+  height: 100%;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nrnf-note:not(:empty) {
+    animation: none;
+  }
+}

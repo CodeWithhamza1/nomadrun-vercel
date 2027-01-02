@@ -2,8 +2,9 @@ import * as THREE from 'three';
 import { audio } from '../audio/audio.js';
 import { LANE } from '../core/constants.js';
 import { buzz, clamp, damp, pick, rand, seeded } from '../core/helpers.js';
-import { NB } from '../data/biomes.js';
+import { LANDS } from '../data/biomes.js';
 import { levelOf, tune } from '../data/levels.js';
+import { of } from '../data/realms.js';
 import { coinValue } from './coin-value.js';
 import { director } from './director.js';
 import { finds } from './finds.js';
@@ -13,9 +14,9 @@ import { powers } from './powerups.js';
 import { satchel } from './satchel.js';
 import { G, p } from './state.js';
 import { profile } from '../player/profile.js';
-import { M4, boxUV, cliff, cone, cyl, merge, part, rock } from '../render/geometry.js';
+import { M4, boxUV, cliff, cone, cyl, merge, part, rock, vn3 } from '../render/geometry.js';
 import { stdMat } from '../render/shaders.js';
-import { wearRock } from '../render/photos.js';
+import { toned, wearRock } from '../render/photos.js';
 import { stage } from '../render/stage.js';
 import { landmarks } from '../world/landmarks.js';
 import { ui } from '../ui/ui.js';
@@ -48,41 +49,97 @@ export const SIDES = {
   ]
 };
 const STONE = [
-    0xb98a5c, 0x57457c, 0xa9c8dc, 0x5a4c48, 0xa08a5e, 0x8d74b0, 0x68727c, 0xb8a27c, 0x7d7a6c, 0xa89468, 0x8f8a84, 0xa3b2c0, 0x868268
+    0xb98a5c,
+    0x57457c,
+    0xa9c8dc,
+    0x5a4c48,
+    0xa08a5e,
+    0x8d74b0,
+    0x68727c,
+    0xb8a27c,
+    0x7d7a6c,
+    0xa89468,
+    0x8f8a84,
+    0xa3b2c0,
+    0x868268,
+    ...of('stone')
   ],
-  TOP = [0xd9b48c, 0x2fa89a, 0xf0f8ff, 0x8a3a24, 0x6f8a4a, 0xd8a8ff, 0x8a949e, 0x5fa08a, 0x5f8236, 0xb8a84a, 0xa8a49c, 0xf4f8fc, 0x4f7434];
+  TOP = [
+    0xd9b48c,
+    0x2fa89a,
+    0xf0f8ff,
+    0x8a3a24,
+    0x6f8a4a,
+    0xd8a8ff,
+    0x8a949e,
+    0x5fa08a,
+    0x5f8236,
+    0xb8a84a,
+    0xa8a49c,
+    0xf4f8fc,
+    0x4f7434,
+    ...of('top')
+  ];
 const LEN = 5.2, // one block of the ridge
   MAX = 60;
+/* what has settled on a stone: moss, snow or ash, wherever it lies flat enough, thinner towards the edges */
+function settled(g, b) {
+  const p = g.attributes.position,
+    n = g.attributes.normal,
+    c = g.attributes.color,
+    t = new THREE.Color(TOP[b]).multiplyScalar(SNOWY.includes(b) ? 1.9 : 1.1),
+    v = new THREE.Color();
+  for (let i = 0; i < p.count; i++) {
+    const k = clamp((n.getY(i) - 0.42 + (vn3(p.getX(i) * 2.3, p.getY(i) * 1.7, p.getZ(i) * 1.9 + b) - 0.5) * 0.7) * 2.6, 0, 1);
+    if (!k) continue;
+    v.fromBufferAttribute(c, i).lerp(t, k * 0.88);
+    c.setXYZ(i, v.r, v.g, v.b);
+  }
+  return g;
+}
+const SNOWY = [2, 11, 13],
+  GRASSY = [4, 8, 9, 12, 14, 17];
 /* a ridge that has always been there: one long outcrop of bedded rock, rubble at its foot, and whatever the land grows on top */
 function ridge(b) {
   const q = seeded(b * 97 + 3),
+    stone = (k) => new THREE.Color(STONE[b]).multiplyScalar(k),
     a = [
-      part(
-        cliff(1.9, 1.75, LEN * 1.12, 900 + b * 9, { sx: 3, sy: 5, sz: 8, taper: 0.42, fine: true }),
-        new THREE.Color(STONE[b]).multiplyScalar(0.95)
-      ),
+      part(cliff(1.9, 1.75, LEN * 1.12, 900 + b * 9, { sx: 3, sy: 5, sz: 8, taper: 0.42, fine: true }), stone(0.95)),
       part(cliff(1.35, 2.5, LEN * 0.4, 903 + b * 9, { sx: 3, sy: 5, sz: 4, taper: 0.4 }), STONE[b], M4(0.1, 0, LEN * 0.22, 0, 0.2))
     ];
-  for (let i = 0; i < 7; i++)
+  for (let i = 0; i < 9; i++)
     a.push(
       part(
-        rock(0.2 + q() * 0.2, 0.26, 930 + i, 0),
-        new THREE.Color(STONE[b]).multiplyScalar(0.8 + q() * 0.35),
-        M4((i % 2 ? 1 : -1) * (0.75 + q() * 0.3), 0.06, (q() - 0.5) * LEN, 0, q() * 6)
+        rock(0.2 + q() * 0.22, 0.26, 930 + i, 0),
+        stone(0.8 + q() * 0.35),
+        M4((i % 2 ? 1 : -1) * (0.72 + q() * 0.3), 0.06, (q() - 0.5) * LEN, 0, q() * 6)
       )
     );
-  for (let i = 0; i < 12; i++) {
-    const k = 0.13 + q() * 0.2;
+  /* loose stones that lie half sunk on its back */
+  for (let i = 0; i < 6; i++)
     a.push(
       part(
-        new THREE.IcosahedronGeometry(k, 1),
-        new THREE.Color(TOP[b]).multiplyScalar(0.75 + q() * 0.45),
-        M4((q() - 0.5) * 1.1, 1.35 + q() * 0.4, (q() - 0.5) * LEN, q() * 3, q() * 3, 0, 1.5, 0.5, 1.5),
-        b === 1 || b === 5 ? 0.35 : 0
+        rock(0.14 + q() * 0.16, 0.26, 950 + i, 0),
+        stone(0.85 + q() * 0.3),
+        M4((q() - 0.5) * 0.7, 1.5 + q() * 0.14, (q() - 0.5) * LEN, q(), q() * 6)
       )
     );
-  }
-  return merge(a);
+  const all = [settled(merge(a), b)];
+  if (GRASSY.includes(b))
+    for (let i = 0; i < 16; i++) {
+      const x = (q() - 0.5) * (i % 2 ? 1 : 2.1),
+        z = (q() - 0.5) * LEN,
+        y = i % 2 ? 1.5 : 0.02;
+      for (let k = 0; k < 6; k++)
+        all.push(
+          part(
+            new THREE.ConeGeometry(0.022, 0.3 + q() * 0.3, 3, 2).translate(0, 0.18, 0),
+            new THREE.Color(TOP[b]).multiplyScalar(0.8 + q() * 0.7),
+            M4(x + (q() - 0.5) * 0.12, y, z + (q() - 0.5) * 0.12, (q() - 0.5) * 1.1, 0, (q() - 0.5) * 1.1)
+          )
+        );
+    }
+  return merge(all);
 }
 /* the other wall of a cleft */
 const wall = (b) => part(cliff(5, 11, 9, 980 + b, { sx: 5, sy: 10, sz: 7, taper: 0.3 }), new THREE.Color(STONE[b]).multiplyScalar(0.9));
@@ -162,7 +219,7 @@ export const forks = {
   },
   /* one mesh per land, made the first time a fork stands there; never more than two are kept drawn */
   ridge(b) {
-    wearRock(stoneMat, b, STONE[b]);
+    wearRock(stoneMat, b, toned(b, STONE[b]));
     if (!ridges[b]) {
       const m = new THREE.InstancedMesh(ridge(b), stoneMat, MAX);
       m.castShadow = m.receiveShadow = true;
@@ -191,7 +248,7 @@ export const forks = {
     this.post.visible = water.visible = on;
   },
   warm(b) {
-    this.ridge(b % NB).visible = this.wall(b % NB).visible = false;
+    this.ridge(b % LANDS).visible = this.wall(b % LANDS).visible = false;
   },
   clear() {
     const q = this.cur;
@@ -217,7 +274,7 @@ export const forks = {
     const w = {
       trail: 3,
       vault: hoard.keys ? 2.4 : 0.7,
-      water: [1, 2, 4, 7, 8, 9, 10, 11].includes(b) ? 1.5 : 0,
+      water: [1, 2, 4, 7, 8, 9, 10, 11, 13, 14, 17].includes(b) ? 1.5 : 0,
       shelter: 1.4,
       secret: 1.1
     };

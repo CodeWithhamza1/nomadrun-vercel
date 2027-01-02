@@ -143,7 +143,7 @@ export const hudUi = {
   },
   foe(w) {
     const e = $('nrsw-foe'),
-      king = !!w && w.kind.id === 'cobra',
+      king = !!w && !!w.kind.king, // the King Cobra and the monsters of the outer realms
       /* asleep: only while there is something to know */
       asleep = king && w.st === 'far',
       on = w && w.kind && !!w && (asleep ? w.noise > 4 || w.seen < 6 : (w.on || w.st === 'wake') && w.st !== 'leave');
@@ -169,14 +169,14 @@ export const hudUi = {
     const e = $('nrsw-foe'),
       open = w.st === 'open' || w.st === 'down',
       v = asleep ? Math.round(w.noise / 4) / 25 : w.on ? Math.round((w.hp / w.hpMax) * 100) / 100 : 1,
-      k = 'king' + asleep + v + open + w.bites + w.guard + w.st;
+      k = w.kind.id + asleep + v + open + w.bites + w.guard + w.st;
     if (this.cache.foek === k) return;
     this.cache.foek = k;
     e.dataset.king = true;
     e.dataset.asleep = asleep;
     e.dataset.loud = asleep && v > 0.55;
     e.dataset.open = open;
-    $('nrsw-foename').textContent = asleep ? 'King Cobra, asleep' : 'King Cobra';
+    $('nrsw-foename').textContent = asleep ? 'King Cobra, asleep' : w.kind.name;
     $('nrsw-foehp').style.transform = `scaleX(${v.toFixed(3)})`;
     $('nrsw-foetip').textContent = asleep
       ? v > 0.55
@@ -185,7 +185,7 @@ export const hudUi = {
       : w.st === 'open'
         ? 'Dazed: strike or Dash'
         : w.bites
-          ? `Bitten ${w.bites} of ${w.limit}`
+          ? `${w.kind.id === 'cobra' ? 'Bitten' : 'Struck'} ${w.bites} of ${w.limit}`
           : SAVE.focus || !w.guard
             ? ''
             : `Dodge ${Math.min(w.guard, w.need)}/${w.need}`;
@@ -204,52 +204,61 @@ export const hudUi = {
     if (t) e.textContent = t;
     e.classList.toggle('nrsw-on', !!t);
   },
-  teach(type) {
+  teach(type, text) {
     if (!SAVE.tips || SAVE.taught[type] >= 2 || performance.now() < (this.hintEnd || 0)) return false;
     this.hintEnd = performance.now() + 1900;
     const touch = matchMedia('(pointer: coarse)').matches;
     SAVE.taught[type] = (SAVE.taught[type] || 0) + 1;
     this.hint(
-      {
-        low: touch ? 'Swipe up to jump' : 'Up to jump',
-        over: touch ? 'Swipe down to slide' : 'Down to slide',
-        block: SAVE.tilt && motion.live ? 'Tilt to dodge' : touch ? 'Swipe sideways to dodge' : 'Left or right to dodge',
-        tumble: 'Tumbleweed: jump it or dodge',
-        spore: 'Spore cloud: slide under or dodge',
-        shard: 'Drifting ice: dodge',
-        geyser: 'Geyser: dodge, or cross while it sleeps',
-        topple: 'Falling pillar: jump it or get clear',
-        slider: 'Slider: take the open lane',
-        boulder: 'Boulder: get out of its lane',
-        swing: 'Hammer: slide under it',
-        drop: 'Falling: stay off the marked spot',
-        beam: 'Beam: jump when low, slide when high',
-        twister: 'Whirlwind: stay clear or be thrown',
-        snap: 'Snapper: jump while it lies open',
-        gap: touch ? 'Gap: swipe up to jump it' : 'Gap: jump it',
-        broken: 'Broken road: take the solid lane',
-        spike: 'Spikes: take the clear lane, or jump',
-        log: touch ? 'Log: swipe up to jump it' : 'Log: jump it',
-        press: 'Closing wall: run to the open lane',
-        rotor: 'Blades: leave the middle and jump',
-        tentacle: 'Kraken: run to the clear lane, or jump the arm',
-        wave: touch ? 'Wave: swipe up to jump it' : 'Wave: jump it',
-        mire: 'Soft ground: go round, or jump it',
-        spire: 'Spires: change lane between them',
-        guard: 'Stone guard: it follows you. Change lane late',
-        satchel: touch ? 'Tap the power to use it' : 'Press 1 or 2 to use a power',
-        swap: touch ? 'Slots full: tap one to swap, or use it now' : 'Slots full: 1 or 2 swaps, G uses it now',
-        charm: touch ? 'Double tap: lucky charm' : 'Q: lucky charm',
-        foeBolt: 'Lightning: leave the marked lane',
-        foeLow: 'Low wave: jump it',
-        foeHigh: 'High wave: slide under',
-        foeOrb: 'It follows you: dodge late',
-        foeCharge: 'Charge: leave that lane, or Dash into it',
-        cobraBite: 'Bite: leave the marked lane',
-        cobraLow: touch ? 'Tail: swipe up to jump it' : 'Tail: jump it',
-        cobraHigh: touch ? 'Body above: swipe down to slide' : 'Body above: slide under it',
-        cobraSpit: 'Venom: take the clean lane, or jump it'
-      }[type]
+      text ||
+        {
+          low: touch ? 'Swipe up to jump' : 'Up to jump',
+          over: touch ? 'Swipe down to slide' : 'Down to slide',
+          block: SAVE.tilt && motion.live ? 'Tilt to dodge' : touch ? 'Swipe sideways to dodge' : 'Left or right to dodge',
+          tumble: 'Tumbleweed: jump it or dodge',
+          spore: 'Spore cloud: slide under or dodge',
+          shard: 'Drifting ice: dodge',
+          geyser: 'Geyser: dodge, or cross while it sleeps',
+          topple: 'Falling pillar: jump it or get clear',
+          slider: 'Slider: take the open lane',
+          boulder: 'Boulder: get out of its lane',
+          swing: 'Hammer: slide under it',
+          drop: 'Falling: stay off the marked spot',
+          beam: 'Beam: jump when low, slide when high',
+          twister: 'Whirlwind: stay clear or be thrown',
+          snap: 'Snapper: jump while it lies open',
+          gap: touch ? 'Gap: swipe up to jump it' : 'Gap: jump it',
+          broken: 'Broken road: take the solid lane',
+          spike: 'Spikes: take the clear lane, or jump',
+          log: touch ? 'Log: swipe up to jump it' : 'Log: jump it',
+          press: 'Closing wall: run to the open lane',
+          rotor: 'Blades: leave the middle and jump',
+          tentacle: 'Kraken: run to the clear lane, or jump the arm',
+          wave: touch ? 'Wave: swipe up to jump it' : 'Wave: jump it',
+          mire: 'Soft ground: go round, or jump it',
+          avalanche: 'Avalanche: run to the open lane',
+          bolt: 'Lightning: leave the marked lanes',
+          gale: 'Strong wind: keep to the side it blows from, or slide',
+          swoop: 'Young roc: slide under it or change lane',
+          darts: touch ? 'Darts: swipe down to slide' : 'Darts: slide under them',
+          timber: 'Bamboo falls: low, jump it. High, slide',
+          pounce: touch ? 'Panther: swipe down to slide' : 'Panther: slide under it',
+          flood: 'Rising water: stay on the slabs',
+          spire: 'Spires: change lane between them',
+          guard: 'Stone guard: it follows you. Change lane late',
+          satchel: touch ? 'Tap the power to use it' : 'Press 1 or 2 to use a power',
+          swap: touch ? 'Slots full: tap one to swap, or use it now' : 'Slots full: 1 or 2 swaps, G uses it now',
+          charm: touch ? 'Double tap: lucky charm' : 'Q: lucky charm',
+          foeBolt: 'Lightning: leave the marked lane',
+          foeLow: 'Low wave: jump it',
+          foeHigh: 'High wave: slide under',
+          foeOrb: 'It follows you: dodge late',
+          foeCharge: 'Charge: leave that lane, or Dash into it',
+          cobraBite: 'Bite: leave the marked lane',
+          cobraLow: touch ? 'Tail: swipe up to jump it' : 'Tail: jump it',
+          cobraHigh: touch ? 'Body above: swipe down to slide' : 'Body above: slide under it',
+          cobraSpit: 'Venom: take the clean lane, or jump it'
+        }[type]
     );
     clearTimeout(this.ht);
     this.ht = setTimeout(() => this.hint(''), 1900);

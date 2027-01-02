@@ -17,7 +17,7 @@ export const STONE = 0xa89f80;
 const PALE = 0xb9b090,
   DIM = 0x8b8469,
   MOSS = 0x5f7a30;
-const ROSE = [0.008, 0.008, 0.492, 0.492],
+export const ROSE = [0.008, 0.008, 0.492, 0.492],
   STAR = [0.508, 0.008, 0.992, 0.492],
   FRIEZE = [0.004, 0.506, 0.496, 0.744],
   PLAIN = [0.51, 0.51, 0.99, 0.99],
@@ -84,7 +84,7 @@ function pillar(seed, h, broken, k = 1, at = M4()) {
   return a;
 }
 /* a pointed arch of cut stones: inside half width r, springing at height y0. from..to in 0..1 leaves the rest of it fallen */
-function arch(seed, r, y0, w, d, from = 0, to = 1, field = ROSE) {
+export function arch(seed, r, y0, w, d, from = 0, to = 1, field = ROSE) {
   const q = seeded(seed * 17 + 3),
     a = [],
     R = r * 1.28, // each side is part of a wider circle, so that they meet in a point
@@ -173,7 +173,7 @@ function rubble(seed) {
 
 /* ---- what grows ---- */
 /* leaves as long as a man, bending under their own weight. The bark strip of the plant picture gives them their veins */
-function bigleaf(seed, h, n, c0, c1) {
+export function bigleaf(seed, h, n, c0, c1) {
   const P = new Plant(seed),
     q = P.q,
     U = UV.bark,
@@ -307,7 +307,7 @@ function kapok(seed, h, r) {
   ]);
 }
 /* lotus: leaves that lie on the water, and a flower or two */
-function lotus(seed) {
+export function lotus(seed) {
   const q = seeded(seed * 13 + 7),
     a = [];
   for (let i = 0; i < 8; i++) {

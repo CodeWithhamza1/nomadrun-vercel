@@ -3,6 +3,7 @@
    quicker, daggers hardly get through its scales, and a third bite ends the run. */
 export const COBRA = {
   id: 'cobra',
+  king: true,
   name: 'King Cobra',
   ar: 'ملك الكوبرا',
   core: 0x1a1a20,
@@ -11,7 +12,7 @@ export const COBRA = {
   foe: 0xffa83a,
   scale: 1,
   about:
-    'It wears the crown of a city that drowned long ago, and it does not share the jungle. It rises as soon as you set foot there, every run, until you beat it once. After that it only lies far off between the ruins, and leaves you alone as long as you are quiet.',
+    'It wears the crown of a city that drowned long ago, and it does not share the jungle. The way in leads through the Deodar Forest and is not often found. Until you beat it once, it rises as soon as you set foot there. After that it only lies far off between the ruins, and leaves you alone as long as you are quiet.',
   loud: 'Dash, breaking things, the thunder horn, hitting something, hard landings and long sprints wake it.'
 };
 export const ARMS = [

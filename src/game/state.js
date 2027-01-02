@@ -2,10 +2,14 @@ import { audio } from '../audio/audio.js';
 import { buzz } from '../core/helpers.js';
 import { SAVE } from '../core/save.js';
 import { FOREST, PASS, STEPPE, journey } from '../data/biomes.js';
+import { G, p } from './self.js';
 import { charm } from './charm.js';
 import { director } from './director.js';
 import { events } from './events.js';
 import { cobra } from './cobra.js';
+import { errands } from './errands.js';
+import { omens } from './omens.js';
+import { titan } from './titans.js';
 import { warden } from './jinn.js';
 import { blade } from './khanjar.js';
 import { powers } from './powerups.js';
@@ -17,6 +21,7 @@ import { quests } from './quests.js';
 import { setGoal } from './rules.js';
 import { tickets } from './tickets.js';
 import { track } from './track.js';
+import { mode } from '../race/mode.js';
 import { motion } from '../input/motion.js';
 import { profile } from '../player/profile.js';
 import { stage } from '../render/stage.js';
@@ -32,10 +37,7 @@ export const FLOW = {
   gameover: ['calibrating', 'menu', 'playing']
 };
 export let state = 'menu';
-export const p = {};
-// player
-export const G = { dist: 0, start: 0, score: 0, run: 0 };
-// run
+export { G, p };
 export function resetPlayer() {
   Object.assign(p, {
     lane: 1,
@@ -81,7 +83,11 @@ function first() {
 }
 /* the way of the next run is settled while this one still goes on, so that its first land can be fetched in good time */
 export let ahead = null;
-const plan = () => (ahead = journey(first(), profile.data.maps.biomes));
+export const plan = () => {
+  ahead = journey(first(), profile.data.maps.biomes, omens.snake());
+  ahead.omens = omens.titans(ahead);
+  return ahead;
+};
 export function resetRun(keep) {
   resetPlayer();
   const order = keep ? G.order : ahead || plan();
@@ -98,6 +104,10 @@ export function resetRun(keep) {
     gap: 60,
     /* the run starts in the land shown on the menu */
     order,
+    /* who is waiting along it (game/omens.js) */
+    omens: order.omens || [],
+    metSnake: false,
+    metTitan: '',
     coins: 0,
     revives: 0,
     gems: 0,
@@ -123,7 +133,25 @@ export function resetRun(keep) {
 }
 /* the points of this run as the player and the leaderboard see them */
 export const points = () => Math.floor(Math.max(G.score, Math.min(G.score * (G.boost || 1), mostPoints(G.run) * 0.97)));
+/* A race with friends (src/race) keeps its own books. It only tells the rest of the game which of these states is nearest to
+   what is going on, so that input, camera, light and sound do the right thing. Coming home puts everything back. */
+export function lend(next) {
+  state = next;
+  if (next !== 'menu') {
+    ui.show(next);
+    ui.cine(0);
+    return;
+  }
+  ui.wipe();
+  resetRun();
+  setBiome(G.order[0], true);
+  audio.ambient(G.order[0]);
+  track.clear(1e12);
+  stage.camT = 0;
+  ui.show('menu');
+}
 export function go(next, data) {
+  if (mode.on) return mode.go(next);
   if (!FLOW[state].includes(next)) return false;
   const from = state;
   /* given up from the pause menu: what was reached in the last moment still counts */
@@ -138,7 +166,10 @@ export function go(next, data) {
     stage.nomad.cloak.fresh = stage.nomad.scarf.fresh = true;
   }
   if (from === 'paused' && (next === 'calibrating' || next === 'menu')) profile.bank('quit');
-  if (next === 'calibrating' || next === 'menu') profile.begin();
+  if (next === 'calibrating' || next === 'menu') {
+    if (from !== 'menu') omens.close();
+    profile.begin();
+  }
   if (next === 'calibrating') {
     document.body.classList.remove('nrsw-cine');
     if (from !== 'menu') ui.wipe();
@@ -175,6 +206,9 @@ export function go(next, data) {
   if (next === 'gameover') endRun(data);
   if (next === 'calibrating' || next === 'menu') {
     cobra.reset();
+    titan.reset();
+    titan.ready();
+    errands.reset();
     warden.reset();
     blade.reset();
     powers.reset();

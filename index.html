@@ -24,7 +24,7 @@
     <meta name="theme-color" content="#11161c" />
     <meta
       name="description"
-      content="Outrun the storm through thirteen shifting lands. Jump, slide, dash, face the jinn and the King Cobra."
+      content="Outrun the storm through eighteen shifting lands. Jump, slide, dash, face the jinn and the King Cobra."
     />
     <meta name="application-name" content="Nomad's Run" />
     <meta name="apple-mobile-web-app-title" content="Nomad's Run" />
@@ -104,6 +104,24 @@
           stroke-width="2.2"
           stroke-linecap="round"
         />
+      </symbol>
+      <symbol id="nrrc-i-race" viewBox="0 0 24 24">
+        <path d="M5 21V4M5 5h14v9H5M9.7 5v9M14.3 5v9M5 9.5h14" />
+      </symbol>
+      <symbol id="nrrc-i-mic" viewBox="0 0 24 24">
+        <rect x="9" y="3.5" width="6" height="11" rx="3" />
+        <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3" />
+      </symbol>
+      <symbol id="nrrc-i-nomic" viewBox="0 0 24 24">
+        <path
+          d="M9 9.5V6.500a3 3 0 0 1 6 0v5M10 13.800a3 3 0 0 0 4 0M5.5 11.5a6.5 6.5 0 0 0 10.300 5.300M18.500 11.500c0 .9-.2 1.700-.5 2.500M12 18v3M4 4l16 16"
+        />
+      </symbol>
+      <symbol id="nrrc-i-loud" viewBox="0 0 24 24">
+        <path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500H4zM15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11" />
+      </symbol>
+      <symbol id="nrrc-i-quiet" viewBox="0 0 24 24">
+        <path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500H4zM16 9.500l5 5M21 9.500l-5 5" />
       </symbol>
       <symbol id="nrsw-i-dash" viewBox="0 0 24 24">
         <path d="M3.5 9h9.7a2.7 2.7 0 1 0-2.5-3.7M3.5 13h14.2a2.9 2.9 0 1 1-2.7 4M3.5 17h6.5" />
@@ -192,6 +210,40 @@
       <div class="nrsw-hint" id="nrsw-hint"></div>
     </div>
 
+    <!-- a race with friends: what is on the screen while it lasts (src/race/hud.js) -->
+    <div class="nrrc-hud" id="nrrc-hud" hidden>
+      <div class="nrrc-names" id="nrrc-names" aria-hidden="true"></div>
+      <div class="nrrc-top">
+        <b class="nrrc-place" id="nrrc-place" role="status"></b>
+        <span class="nrrc-time" id="nrrc-time">0:00.0</span>
+        <button class="nrrc-out" id="nrrc-out" type="button" aria-label="Leave the race">
+          <svg class="nrsw-ic" aria-hidden="true"><use href="#nrsw-i-close" /></svg>
+        </button>
+      </div>
+      <div class="nrrc-line" id="nrrc-line" aria-hidden="true"></div>
+      <div class="nrrc-part" id="nrrc-part" role="status"><b></b><span></span></div>
+      <div class="nrrc-row" id="nrrc-row" data-on="false" aria-hidden="true"></div>
+      <div class="nrrc-count" id="nrrc-count" role="status"></div>
+      <div class="nrrc-energy" id="nrrc-energy"><span>Hold to sprint</span><i id="nrrc-fill"></i></div>
+      <div class="nrrc-voice nrrc-voicehud" data-voice hidden>
+        <button class="nrrc-vbtn" type="button" data-mic aria-pressed="false" aria-label="Microphone">
+          <svg class="nrsw-ic" aria-hidden="true"><use href="#nrrc-i-nomic" /></svg>
+        </button>
+        <button class="nrrc-vbtn" type="button" data-speaker aria-pressed="true" aria-label="Speaker">
+          <svg class="nrsw-ic" aria-hidden="true"><use href="#nrrc-i-loud" /></svg>
+        </button>
+      </div>
+    </div>
+    <div class="nrrc-end" id="nrrc-end" data-on="false" role="dialog" aria-modal="true" aria-labelledby="nrrc-endtitle" inert>
+      <div class="nrrc-endcard nrsw-scroll">
+        <h2 class="nrrc-endtitle" id="nrrc-endtitle"></h2>
+        <ol class="nrrc-list" id="nrrc-list"></ol>
+        <p class="nrrc-endnote" id="nrrc-endnote" role="status"></p>
+        <button class="nrsw-btn nrsw-btn-main" id="nrrc-again" type="button">Back to the room</button>
+        <button class="nrsw-btn" id="nrrc-home" type="button">Leave the room</button>
+      </div>
+    </div>
+
     <div class="nrkc-card" id="nrkc-card" role="dialog" aria-modal="true" aria-labelledby="nrkc-title" data-on="false" inert>
       <div class="nrkc-box nrsw-scroll">
         <h2 class="nrkc-title" id="nrkc-title"></h2>
@@ -240,6 +292,9 @@
         <button class="nrsw-next" data-sheet="quests" id="nrsw-next" aria-label="Missions"></button>
         <button class="nrsw-btn nrsw-btn-main nrsw-go" id="nrsw-play">
           <svg class="nrsw-ic" aria-hidden="true"><use href="#nrsw-i-run" /></svg><span>Play</span><small id="nrsw-best"></small>
+        </button>
+        <button class="nrsw-btn nrrc-door" id="nrrc-door" data-sheet="race" hidden>
+          <svg class="nrsw-ic" aria-hidden="true"><use href="#nrrc-i-race" /></svg><span>Race with friends</span>
         </button>
         <nav class="nrsw-dock">
           <button data-sheet="cloaks">
@@ -466,6 +521,16 @@
           </div>
           <div data-pane="game">
             <div id="nrsw-pane-game"></div>
+            <div class="nrnt-box" id="nrnt-box" hidden>
+              <h3 class="nrnt-head">Notifications</h3>
+              <label class="nrsw-row nrsw-row-sw"
+                ><span>Reminders to play</span><input class="nrsw-switch" id="nrnt-reminders" type="checkbox"
+              /></label>
+              <label class="nrsw-row nrsw-row-sw"
+                ><span>Festivals and events</span><input class="nrsw-switch" id="nrnt-events" type="checkbox"
+              /></label>
+              <p class="nrsw-note" id="nrnt-note" role="status"></p>
+            </div>
             <div class="nrsw-syncrow" id="nrsw-syncrow" hidden>
               <span id="nrsw-syncnote" role="status"></span><button type="button" id="nrsw-syncnow">Sync now</button>
             </div>
@@ -564,6 +629,10 @@
             <svg class="nrsw-ic" aria-hidden="true"><use href="#nrsw-i-close" /></svg>
           </button>
         </div>
+        <div class="nrrc-kinds" role="group" aria-label="Leaderboard">
+          <button type="button" data-kind="run" aria-pressed="true">Distance</button
+          ><button type="button" data-kind="race" aria-pressed="false">Races</button>
+        </div>
         <div class="nrsw-tabs">
           <button data-board="world">World</button><button data-board="country">Country</button><button data-board="week">This week</button
           ><button data-board="countries">Countries</button>
@@ -574,6 +643,68 @@
           <ol class="nrsw-ranklist" id="nrsw-ranklist"></ol>
         </div>
         <div class="nrsw-rankme" id="nrsw-rankme"><span id="nrsw-rankline"></span><button type="button" id="nrsw-rankbtn"></button></div>
+      </div>
+    </section>
+
+    <!-- races with friends (src/ui/race-sheet.js) -->
+    <section class="nrsw-sheet nrrc-sheet" id="nrsw-sheet-race" aria-label="Race with friends" data-view="door" inert>
+      <div class="nrsw-setbox nrrc-box">
+        <div class="nrsw-wardhead">
+          <h2 id="nrrc-title">Race with friends</h2>
+          <button class="nrsw-round nrsw-x" data-close aria-label="Close">
+            <svg class="nrsw-ic" aria-hidden="true"><use href="#nrsw-i-close" /></svg>
+          </button>
+        </div>
+        <div class="nrrc-view nrsw-scroll" data-roomview="door">
+          <p class="nrrc-lead">
+            2 to 4 players on the same road, 2,000 metres. Each room has its own land, each race a new road. Every hero runs at the same
+            speed.
+          </p>
+          <button class="nrsw-btn nrsw-btn-main" id="nrrc-make" type="button">Create a room</button>
+          <form class="nrrc-enter" id="nrrc-enter" novalidate>
+            <label for="nrrc-code">Or enter the code of a friend's room</label>
+            <div class="nrrc-codeline">
+              <input
+                id="nrrc-code"
+                type="text"
+                inputmode="text"
+                autocapitalize="characters"
+                autocomplete="off"
+                autocorrect="off"
+                spellcheck="false"
+                maxlength="8"
+                placeholder="ABCDEF"
+              /><button class="nrsw-btn" id="nrrc-join" type="submit">Join</button>
+            </div>
+          </form>
+          <p class="nrrc-note" id="nrrc-doornote" role="status"></p>
+          <button class="nrsw-quiet nrrc-table" type="button" id="nrrc-table">
+            <svg class="nrsw-ic" aria-hidden="true"><use href="#nrsw-i-trophy" /></svg><span id="nrrc-mypoints">Race leaderboard</span>
+          </button>
+        </div>
+        <div class="nrrc-view nrsw-scroll" data-roomview="room">
+          <div class="nrrc-codebox">
+            <span class="nrrc-codelabel">Room code</span>
+            <b class="nrrc-bigcode" id="nrrc-bigcode"></b>
+            <button class="nrsw-btn nrrc-share" id="nrrc-share" type="button">Share</button>
+          </div>
+          <ul class="nrrc-people" id="nrrc-people"></ul>
+          <div class="nrrc-voice" data-voice hidden>
+            <button class="nrsw-btn nrrc-vwide" type="button" data-mic aria-pressed="false">
+              <svg class="nrsw-ic" aria-hidden="true"><use href="#nrrc-i-nomic" /></svg><span>Mic off</span>
+            </button>
+            <button class="nrsw-btn nrrc-vwide" type="button" data-speaker aria-pressed="true">
+              <svg class="nrsw-ic" aria-hidden="true"><use href="#nrrc-i-loud" /></svg><span>Speaker on</span>
+            </button>
+            <div class="nrrc-hearby" id="nrrc-hearby" role="group" aria-label="You listen with" hidden>
+              <span>You listen with</span>
+              <button type="button" data-way="ears" aria-pressed="false">Earphones</button>
+              <button type="button" data-way="loud" aria-pressed="false">Phone speaker</button>
+            </div>
+          </div>
+          <p class="nrrc-note" id="nrrc-roomnote" role="status"></p>
+          <button class="nrsw-btn nrsw-btn-main" id="nrrc-ready" type="button">Ready</button>
+        </div>
       </div>
     </section>
 

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { of } from '../data/realms.js';
 import { BIOMES, NB } from '../data/biomes.js';
 import { U, stage } from '../render/stage.js';
 import { TEX, silhouette } from '../render/textures.js';
@@ -66,10 +67,43 @@ export function buildSky() {
   stage.scene.add(stage.sky);
 }
 /* which range stands far off and which nearer; the fungal forest and the sea have horizons of their own */
-const FAR = ['alps', 0, 'alps', 'alps', 'hills', 'alps', 'alps', 0, 'alps', 'hills', 'alps', 'alps', 'hills'],
-  NEAR = ['dunes', 0, 'alps', 'hills', 'hills', 'alps', 'hills', 0, 'hills', 'hills', 'hills', 'hills', 'hills'],
+const RANGE = of('ridges'),
+  FAR = [
+    'alps',
+    0,
+    'alps',
+    'alps',
+    'hills',
+    'alps',
+    'alps',
+    0,
+    'alps',
+    'hills',
+    'alps',
+    'alps',
+    'hills',
+    ...RANGE.map((r) => r[0]),
+    'alps'
+  ],
+  NEAR = [
+    'dunes',
+    0,
+    'alps',
+    'hills',
+    'hills',
+    'alps',
+    'hills',
+    0,
+    'hills',
+    'hills',
+    'hills',
+    'hills',
+    'hills',
+    ...RANGE.map((r) => r[1]),
+    'alps'
+  ],
   /* how much snow lies on them */
-  SNOW = [0.35, 0, 1, 0, 0, 1, 0.25, 0, 0.7, 0.4, 1, 1.3, 0];
+  SNOW = [0.35, 0, 1, 0, 0, 1, 0.25, 0, 0.7, 0.4, 1, 1.3, 0, ...RANGE.map((r) => r[2]), 1.2];
 export function buildSilhouettes() {
   for (let b = 0; b < NB; b++)
     for (let l = 0; l < 2; l++) {

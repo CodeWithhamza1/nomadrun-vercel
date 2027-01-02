@@ -12,7 +12,12 @@ export const ARTEFACTS = [
   ["Horse archer's ring", 'Two sizes too big. He borrowed it from his brother.'],
   ["Mountain guide's bell", 'Hung on the last mule, so the first man knew they were all there.'],
   ["Snow leopard's collar", 'Red wool, chewed through from the inside.'],
-  ["King Cobra's diadem", 'Won, not found. The stone in it is still warm.']
+  ["King Cobra's diadem", 'Won, not found. The stone in it is still warm.'],
+  ['Ice-bound horn', 'Somebody blew it once to warn a village. The note is still inside, frozen.'],
+  ['Drowned king’s seal', 'The crabs had it for six hundred years and took good care of it.'],
+  ['Roc egg shard', 'Thick as a door. The inside is painted with clouds by nobody.'],
+  ['Gatekeeper’s ring of keys', 'Forty keys. The gate they belong to has never been locked.'],
+  ['Bamboo scroll', 'A map of every path in the forest. All of them are crossed out.']
 ].map(([name, about], land) => ({ k: 'art_' + land, land, name, about }));
 /* how many it takes, and what that opens for good */
 export const COLLECTION = [

@@ -3,6 +3,7 @@ import { BIOME_LEN } from '../core/constants.js';
 import { clamp, lerp, seeded, smooth } from '../core/helpers.js';
 import { BIOMES, biomeAt } from '../data/biomes.js';
 import { G } from '../game/state.js';
+import { mode } from '../race/mode.js';
 import { M4, boxUV, cyl, merge, part, rock } from '../render/geometry.js';
 import { BEND_GLSL, CINE_GLSL, TERRAIN_GLSL, WATER_GLSL, stdMat } from '../render/shaders.js';
 import { U, stage } from '../render/stage.js';
@@ -24,7 +25,7 @@ function plan(n) {
   if (n in cache) return cache[n];
   const b = biomeAt((n + 0.5) * BIOME_LEN),
     kinds = BIOMES[b].river;
-  if (n < 0 || !kinds) return (cache[n] = null);
+  if (n < 0 || !kinds || mode.on) return (cache[n] = null);
   const q = seeded(Math.floor(G.start * 7) + n * 977 + 13);
   q();
   return (cache[n] = {

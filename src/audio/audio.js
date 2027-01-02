@@ -1,9 +1,12 @@
+import { titanOf } from '../data/titans.js';
 import { SOUND } from './bank.js';
-import { decode, file, hurry } from './files.js';
+import { realm } from '../data/biomes.js';
+import { decode, file, forget, hurry } from './files.js';
 import { score } from './score.js';
 import { clamp, rand } from '../core/helpers.js';
 import { SAVE } from '../core/save.js';
 import { hero } from '../data/heroes.js';
+import { of } from '../data/realms.js';
 import { G, p } from '../game/state.js';
 import { biome } from '../world/look.js';
 
@@ -12,7 +15,23 @@ import { biome } from '../world/look.js';
    score.js looks after everything that sounds all the time: music, the land, the weather. */
 
 /* what lies under his feet, by land */
-const GROUND = ['Sand', 'Soil', 'Snow', 'Rock', 'Soil', 'Rock', 'Rock', 'Rock', 'Grass', 'Grass', 'Rock', 'Snow', 'Rock'];
+const GROUND = [
+  'Sand',
+  'Soil',
+  'Snow',
+  'Rock',
+  'Soil',
+  'Rock',
+  'Rock',
+  'Rock',
+  'Grass',
+  'Grass',
+  'Rock',
+  'Snow',
+  'Rock',
+  ...of('ground'),
+  'Rock'
+];
 /* the jinn share recordings; pitch and element make each one its own */
 /* none of them far below the recording: what is only deep is only felt, and a phone speaker plays nothing under 400 Hz */
 const VOICE = { ghul: 0.95, silat: 1.18, marid: 0.87, ifrit: 0.91, shiqq: 1.07, khinzab: 1.22, qareen: 1, ghawwas: 0.83 };
@@ -39,6 +58,9 @@ const PUNCH = {
   cb_hurt: 0.5,
   cb_die: 2.8
 };
+/* the same for the monsters of the outer realms: tt_<which>_<what> */
+const BEAST = { roar: 3, strike: 0.5, hurt: 0.5, land: 0.3, die: 2.8 };
+const beast = (name) => name.startsWith('tt_') && name.slice(name.lastIndexOf('_') + 1);
 /* never dropped when the phone is busy with other voices */
 const FIRST = new Set([
   'crash',
@@ -58,6 +80,8 @@ const FIRST = new Set([
   'cb_hurt',
   'cb_die',
   'zap',
+  'lightning',
+  'avalanche',
   'relic',
   'tap',
   'jump',
@@ -76,7 +100,7 @@ const ROOM_FOR = (small ? 14 : 34) * 1048576; // bytes of decoded sound to keep
 /* how late a sound may still come, in seconds: a step that is late is wrong, a jinn's roar that is late is still his roar */
 const STRICT = /^(step|slide[SRG]|gear|coin$|chime|swish|jump|land|whoosh|near|tap|toss|arrow|wings|pebble)/,
   PATIENT =
-    /^([jc][A-Z]|cb_|el_|foe|pw_|sp_|level|relic|coins|crash|horn|quake|dust|zap|power|shift|smash|thunder|blade|go$|gem|key|streak|treasure|vault|revive|fuse|mirror)/;
+    /^([jc][A-Z]|cb_|tt_|el_|foe|pw_|sp_|level|relic|coins|crash|horn|quake|dust|zap|power|shift|smash|thunder|blade|lightning|avalanche|gale|tide|go$|gem|key|streak|treasure|vault|revive|fuse|mirror)/;
 
 export const audio = {
   ctx: null,
@@ -292,7 +316,7 @@ export const audio = {
   ahead(b) {
     if (this.next === b) return;
     this.next = b;
-    this.want('ahead', ['step' + GROUND[b], 'slide' + GROUND[b]]);
+    this.want('ahead', ['step' + GROUND[b], 'slide' + GROUND[b], ...(realm(b) ? realm(b).sounds : [])]);
     for (const n of score.needs(b)) file(n);
   },
   /* the jinn is on its way. Its voice and its music are kept until it is gone, however long the road makes it wait.
@@ -311,6 +335,11 @@ export const audio = {
               ...['cb_hurt', 'cb_gem', 'cb_slash', 'cb_die', 'cb_crown', 'foeHit', 'foeOpen', 'blade', 'smash', 'relic', 'coins']
             ]
       );
+    if (titanOf(id))
+      return this.want('foe', [
+        ...['omen', 'roar', 'growl', 'cast', 'land', 'strike', 'hurt', 'die'].map((k) => 'tt_' + id + '_' + k),
+        ...['foeHit', 'foeMiss', 'foeOpen', 'blade', 'smash', 'relic', 'coins']
+      ]);
     this.want('foe', [
       ...[
         'jBoom',
@@ -332,7 +361,10 @@ export const audio = {
   },
   part() {
     clearTimeout(this.bye);
-    this.bye = setTimeout(() => delete this.pins.foe, 9000);
+    this.bye = setTimeout(() => {
+      delete this.pins.foe;
+      if (titanOf(this.foe)) forget('titan-' + this.foe);
+    }, 9000);
   },
   gear(h) {
     return h.armour || h.blades ? 'gearMetal' : h.dress ? 'gearCloth' : 'gearLeather';
@@ -346,7 +378,7 @@ export const audio = {
     this.menu.gain.setTargetAtTime(SAVE.sfxVol, t, 0.03);
     this.nature.gain.setTargetAtTime(SAVE.natureVol * SAVE.natureVol * 1.6, t, 0.1);
     this.duck(this.ducked);
-    this.master.gain.setTargetAtTime(on ? SAVE.volume * SAVE.volume * 1.3 : 0, t, 0.03);
+    this.master.gain.setTargetAtTime(on ? SAVE.volume * SAVE.volume * 1.3 * (this.spoken ? 0.34 : 1) : 0, t, 0.03);
     /* silence costs nothing: with the sound off the whole engine sleeps */
     clearTimeout(this.sleep);
     if (on) this.wake();
@@ -360,6 +392,13 @@ export const audio = {
     this.ducked = !!on;
     if (this.ctx)
       this.music.gain.setTargetAtTime((on ? 0.3 : 1) * SAVE.musicVol * SAVE.musicVol * 1.25, this.ctx.currentTime, on ? 0.08 : 0.5);
+  },
+  /* a friend is speaking (src/race/voice.js): everything the game plays steps back until he has finished */
+  talk(on) {
+    if (!!this.spoken === on) return;
+    this.spoken = on;
+    if (!this.ctx || SAVE.mute || !(SAVE.volume > 0)) return;
+    this.master.gain.setTargetAtTime(SAVE.volume * SAVE.volume * 1.3 * (on ? 0.34 : 1), this.ctx.currentTime, on ? 0.06 : 0.45);
   },
   /* pull the music down for a moment so big hits read clearly */
   punch(hold) {
@@ -410,7 +449,7 @@ export const audio = {
     if (vol < 0.004) return;
     /* a phone speaker cannot tell twenty voices apart, and each one costs battery */
     this.voices = this.voices.filter((v) => v.end > c.currentTime);
-    const first = FIRST.has(name);
+    const first = FIRST.has(name) || !!beast(name);
     if (this.voices.length >= (small ? 12 : 20)) {
       const k = this.voices.reduce((a, v) => (!v.first && (!a || v.vol < a.vol) ? v : a), null);
       if (!k || (k.vol > vol && !first)) return;
@@ -499,7 +538,8 @@ export const audio = {
       if (up) up.then(() => this.ctx.state === 'running' && performance.now() - t0 < 450 && this.play(name, k, o));
       return;
     }
-    if (PUNCH[name]) this.punch(PUNCH[name]);
+    const punch = PUNCH[name] || BEAST[beast(name)];
+    if (punch) this.punch(punch);
     const v = VOICE[this.foe] || 1;
     switch (name) {
       case 'tap':

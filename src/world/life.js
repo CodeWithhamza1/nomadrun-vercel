@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { rand } from '../core/helpers.js';
 import { SAVE } from '../core/save.js';
 import { audio } from '../audio/audio.js';
+import { of } from '../data/realms.js';
+import { HIGHLANDS } from '../data/biomes.js';
 import { G, state } from '../game/state.js';
 import { M4, cyl, lathe, merge, part } from '../render/geometry.js';
 import { U, stage } from '../render/stage.js';
@@ -111,7 +113,7 @@ function flush(dt) {
   covey.visible = b.t >= 0;
   if (b.t < 0) return;
   b.t += dt;
-  covey.material.uniforms.uC.value.setHex(zone.a === 2 || zone.a === 11 ? 0xdfe6ee : 0x4a3a2a);
+  covey.material.uniforms.uC.value.setHex(zone.a === 2 || zone.a === 11 || zone.a === HIGHLANDS ? 0xdfe6ee : 0x4a3a2a);
   covey.material.uniforms.uA.value = 1;
   b.p.forEach((q, i) => {
     const t = Math.max(0, b.t - q.at),
@@ -139,9 +141,22 @@ export function updateLife(wt, dt) {
   ju.uA.value = wt(1) * (SAVE.focus ? 0.45 : 1);
   if (flock.visible) {
     fu.uC.value.setHex(
-      [0x4a2f22, 0, 0x24425e, 0x120a0c, 0xf4f6ea, 0x1a0a30, 0x141a22, 0xffffff, 0x1c2620, 0x3a2c1c, 0x20262e, 0x2a3440, 0x16201a][
-        (zone.t < 0.5 && zone.a !== 1) || zone.b === 1 ? zone.a : zone.b
-      ]
+      [
+        0x4a2f22,
+        0,
+        0x24425e,
+        0x120a0c,
+        0xf4f6ea,
+        0x1a0a30,
+        0x141a22,
+        0xffffff,
+        0x1c2620,
+        0x3a2c1c,
+        0x20262e,
+        0x2a3440,
+        0x16201a,
+        ...of('birds')
+      ][(zone.t < 0.5 && zone.a !== 1) || zone.b === 1 ? zone.a : zone.b]
     );
     const cx = Math.sin(t * 0.09) * 26 + Math.sin(t * 0.031) * 14,
       hd = Math.cos(t * 0.09) * 0.5;

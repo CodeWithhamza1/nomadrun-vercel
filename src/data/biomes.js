@@ -1,5 +1,6 @@
 import { BIOME_LEN } from '../core/constants.js';
-import { G } from '../game/state.js';
+import { G } from '../game/self.js';
+import { REALMS } from './realms.js';
 
 /* Terrain: k = [amplitude, frequency, ramp width, ridge], o = [offset, slope],
    m = [height, start, width, frequency] of the ranges beyond, snowline = height above which snow lies.
@@ -51,9 +52,9 @@ export const BIOMES = [
   {
     name: 'Fungal Forest',
     tint: [
-      [0.72, 0.8, 0.82],
-      [0.5, 0.66, 0.56],
-      [0.8, 0.9, 0.9]
+      [1.1, 1.25, 1.3],
+      [0.7, 0.9, 0.8],
+      [0.9, 1.05, 1.1]
     ],
     air: 3,
     rip: [0, 0],
@@ -99,9 +100,9 @@ export const BIOMES = [
     name: 'Glacier Canyon',
     crag: 0.14,
     tint: [
-      [0.8, 0.85, 1],
+      [1.1, 1.16, 1.3],
       [0.92, 0.96, 1.02],
-      [0.36, 0.44, 0.6]
+      [0.5, 0.6, 0.8]
     ],
     air: 3,
     rip: [0.6, 0.2],
@@ -146,6 +147,11 @@ export const BIOMES = [
   },
   {
     name: 'Volcanic Ashland',
+    tint: [
+      [1.7, 1.75, 1.9],
+      [1.5, 1.5, 1.6],
+      [1.35, 1.35, 1.45]
+    ],
     crag: 0.06,
     air: 2,
     rip: [0.55, 0.28],
@@ -232,9 +238,9 @@ export const BIOMES = [
     name: 'Crystal Hollow',
     crag: 0.14,
     tint: [
-      [0.7, 0.7, 0.86],
-      [1.3, 1.2, 1.5],
-      [0.36, 0.34, 0.62]
+      [1, 1, 1.15],
+      [1.9, 1.75, 2.2],
+      [0.5, 0.47, 0.8]
     ],
     air: 1,
     dust: 0x8a78b0,
@@ -279,9 +285,9 @@ export const BIOMES = [
     name: 'Storm Plateau',
     crag: 0.08,
     tint: [
-      [1, 1, 1],
-      [0.6, 0.62, 0.66],
-      [1, 1, 1]
+      [1.55, 1.55, 1.5],
+      [0.85, 0.88, 0.88],
+      [1.2, 1.2, 1.25]
     ],
     air: 2,
     dust: 0x59646f,
@@ -375,6 +381,11 @@ export const BIOMES = [
   },
   {
     name: 'Deodar Forest',
+    tint: [
+      [2.35, 2.2, 1.95],
+      [1.4, 1.45, 1.25],
+      [1.15, 1.15, 1.1]
+    ],
     air: 3,
     shard: 'Cedar resin',
     jinn: 1,
@@ -423,6 +434,11 @@ export const BIOMES = [
   },
   {
     name: 'Golden Steppe',
+    tint: [
+      [2.1, 2, 1.8],
+      [1.2, 1.2, 1.1],
+      [1, 1, 1]
+    ],
     air: 0,
     shard: 'Amber bead',
     jinn: 0,
@@ -470,6 +486,11 @@ export const BIOMES = [
   },
   {
     name: 'Karakoram Pass',
+    tint: [
+      [2.2, 2.1, 2],
+      [1.15, 1.12, 1.08],
+      [1.1, 1.08, 1.05]
+    ],
     crag: 0.06,
     air: 3,
     shard: 'Garnet',
@@ -573,9 +594,9 @@ export const BIOMES = [
     name: 'Deep Jungle',
     jinn: 1, // none is met here: the King Cobra rules it
     tint: [
-      [1.22, 1.24, 1.14],
-      [0.54, 1.16, 0.44],
-      [0.86, 1.02, 0.78]
+      [2.1, 2.1, 1.85],
+      [0.7, 1.4, 0.58],
+      [1, 1.15, 0.9]
     ],
     air: 3,
     shard: 'Temple token',
@@ -616,17 +637,83 @@ export const BIOMES = [
     m: [52, 40, 90, 0.012],
     k: [2.6, 0.085, 3.2, 0.2],
     o: [-3.3, 0.13]
+  },
+  /* the five outer realms: src/data/realms.js */
+  ...REALMS.map((r) => r.look),
+  {
+    /* Only for races with friends (src/race): a causeway across a still lake at sunrise. No journey leads here.
+       level = where its water stands, haste = the mist that lies on it: how thick, how fast it thins out upwards */
+    name: 'Lake Saif ul Malook',
+    crag: 0.05,
+    tint: [
+      [1.75, 1.8, 1.95],
+      [0.62, 0.78, 0.52],
+      [0.62, 0.66, 0.72]
+    ],
+    air: 0,
+    airK: 0.5,
+    shard: '',
+    rip: [0, 0],
+    dust: 0xd8dee4,
+    sky: 0x1a5cb4,
+    haze: 0x9cbad2,
+    sun: 0xffc890,
+    sunI: 4.2,
+    sunDir: [-0.24, 0.27, -0.94],
+    hemiS: 0xa6c8f4,
+    hemiG: 0x6a6660,
+    hemiI: 1.15,
+    rim: 0xffdcb0,
+    rimI: 1.2,
+    fog: 0.0025,
+    glow: 0x000000,
+    path: 0xc8c2ba,
+    cloud: 0xffeede,
+    sil: 0x5f7fa8,
+    mote: 0x37d6ff,
+    refl: 0xd8d6d8,
+    p: [0.3, 0.06, 0, 0],
+    ice: 0,
+    lava: 1,
+    water: 1,
+    level: -0.34,
+    haste: [0.0014, 0.5],
+    wet: 0,
+    lift: 0x020812,
+    gain: 0xfffaf0,
+    sat: 1.16,
+    shaft: 0xffd9a8,
+    shaftA: 0.085,
+    glare: 0.4,
+    mist: 0xffe6d2,
+    mistA: 0.05,
+    strata: 0xa8a29a,
+    wild: 0,
+    snowline: 44,
+    m: [84, 66, 118, 0.0078],
+    k: [5.6, 0.042, 1.7, 0.25],
+    o: [-5.6, 0.05]
   }
 ];
 export const NB = BIOMES.length;
+/* the lands a run can lead through: all but the last */
+export const LANDS = NB - 1;
+export const LAKE = NB - 1;
 export const SEA = 7;
 /* which biome a distance falls in: the desert opens every run, the rest come in a fresh order each time */
-/* the five natural lands, built in world/nature.js */
+/* the five natural lands, built in world/nature.js, and the lake of the races, built in world/lake.js */
 export const FOREST = 8,
   STEPPE = 9,
   PASS = 10,
   SNOWS = 11,
-  JUNGLE = 12;
+  JUNGLE = 12,
+  HIGHLANDS = 13,
+  KINGDOM = 14,
+  PEAKS = 15,
+  CITADEL = 16,
+  BAMBOO = 17;
+/* the realm of a land, or undefined for the older ones */
+export const realm = (b) => REALMS[b - HIGHLANDS];
 export const natural = (b) => b >= FOREST;
 /* which lands border each other. A run is a walk over this map, so forest thins into grassland and a pass climbs into
    snow; no land follows one it has nothing to do with */
@@ -643,28 +730,26 @@ const LINKS = [
   [FOREST, 0, 4, PASS, 6],
   [FOREST, SNOWS, 6, 2],
   [PASS, 2, FOREST],
-  [FOREST, 1, 4]
+  [FOREST],
+  ...REALMS.map((r) => r.next)
 ];
-/* The King Cobra's jungle is no land like the others: it is twice as long, and the way always leads there early, through one of
-   the lands around it, where the runner can arm himself. first -> [land between ->] gate -> jungle, jungle */
-const GATES = LINKS[JUNGLE];
-function toJungle(first, visits) {
-  const open = (b) => GATES.filter((g) => g !== first && g !== b && (LINKS[b].includes(g) || LINKS[g].includes(b))),
-    any = (a) => a[Math.floor(Math.random() * a.length)],
-    /* whoever knows the jungle already gets there a land later now and then */
-    late = visits && visits[JUNGLE] && Math.random() < 0.35 ? LINKS[first].filter((b) => !GATES.includes(b) && open(b).length) : [];
-  if (late.length) {
-    const b = any(late);
-    return [first, b, any(open(b)), JUNGLE, JUNGLE];
-  }
-  if (open(first).length) return [first, any(open(first)), JUNGLE, JUNGLE];
-  const b = any(LINKS[first].filter((q) => open(q).length));
-  return [first, b, any(open(b)), JUNGLE, JUNGLE];
+/* a border has two sides */
+REALMS.forEach((r, i) => r.next.forEach((b) => LINKS[b].includes(HIGHLANDS + i) || LINKS[b].push(HIGHLANDS + i)));
+const any = (a) => a[Math.floor(Math.random() * a.length)];
+/* The Deep Jungle is the heart of the deodar forest and no land like the others: it is twice as long, there is no way into it but
+   through the forest, and most journeys pass it by (game/omens.js decides). In the forest before it the runner can arm himself.
+   first -> [land between ->] forest -> jungle, jungle */
+function toJungle(first) {
+  if (first === FOREST) return [FOREST, JUNGLE, JUNGLE];
+  const near = LINKS[first].includes(FOREST) || LINKS[FOREST].includes(first),
+    mid = LINKS[first].filter((b) => b !== FOREST && b !== JUNGLE && (LINKS[b].includes(FOREST) || LINKS[FOREST].includes(b)));
+  return near || !mid.length ? [first, FOREST, JUNGLE, JUNGLE] : [first, any(mid), FOREST, JUNGLE, JUNGLE];
 }
 /* a journey through every land once: the next is a neighbour not seen yet, or failing that the nearest one left */
-export function journey(first, visits) {
-  const o = toJungle(first, visits),
-    left = new Set(BIOMES.keys());
+export function journey(first, visits, jungle) {
+  const o = jungle ? toJungle(first) : [first],
+    left = new Set(LINKS.keys());
+  left.delete(JUNGLE);
   for (const b of o) left.delete(b);
   while (left.size) {
     const here = o[o.length - 1];
@@ -679,8 +764,8 @@ export function journey(first, visits) {
         next = ring.filter((b) => left.has(b));
       }
     }
-    /* lands he knows least come sooner, and neighbours with few ways out are not left stranded */
-    const w = next.map((b) => (visits && !visits[b] ? 3 : 1) / (1 + LINKS[b].filter((c) => left.has(c)).length));
+    /* lands he knows least come sooner, the outer realms first of all, and neighbours with few ways out are not left stranded */
+    const w = next.map((b) => (visits && !visits[b] ? (realm(b) ? 6 : 3) : 1) / (1 + LINKS[b].filter((c) => left.has(c)).length));
     let r = Math.random() * w.reduce((a, b) => a + b, 0),
       k = 0;
     while (k < w.length - 1 && (r -= w[k]) > 0) k++;
@@ -691,7 +776,15 @@ export function journey(first, visits) {
 }
 /* the land that lies right before the jungle: here the King Cobra's three powers are found (game/cobra.js) */
 export const beforeJungle = (run) => biomeAt(run) !== JUNGLE && biomeAt((Math.floor(run / BIOME_LEN) + 1.5) * BIOME_LEN) === JUNGLE;
+/* after the last land the journey begins again, but never with the jungle: its king is met once a run at most */
+let lap = { of: null, o: null };
 export const biomeAt = (run) => {
-  const o = G.order || BIOMES.map((_, i) => i);
-  return o[Math.max(0, Math.floor(run / BIOME_LEN)) % o.length];
+  const o = G.order || BIOMES.map((_, i) => i),
+    n = Math.max(0, Math.floor(run / BIOME_LEN));
+  if (n < o.length) return o[n];
+  if (lap.of !== o) {
+    const rest = o.filter((b) => b !== JUNGLE);
+    lap = { of: o, o: rest.length ? rest : o };
+  }
+  return lap.o[(n - o.length) % lap.o.length];
 };

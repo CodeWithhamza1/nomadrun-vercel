@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { U, stage } from '../render/stage.js';
 import { BEND_GLSL, bend } from './path.js';
-import { biomeAt } from '../data/biomes.js';
+import { LAKE, biomeAt } from '../data/biomes.js';
+import { of } from '../data/realms.js';
 import { G } from '../game/state.js';
 import { look } from './look.js';
 import { river } from './rivers.js';
@@ -12,7 +13,7 @@ const OWN = 24,
   OLD = 46,
   N = OWN + OLD,
   STRIDE = 0.86;
-const SOFT = [0.85, 0.5, 0.45, 0.55, 0.65, 0.12, 0.35, 0.4, 0.6, 0.55, 0.35, 1, 0.1];
+const SOFT = [0.85, 0.5, 0.45, 0.55, 0.65, 0.12, 0.35, 0.4, 0.6, 0.55, 0.35, 1, 0.1, ...of('soft'), 0];
 let mesh = null,
   next = 0;
 const old = Array.from({ length: OLD }, (_, i) => ({ s: -1e9, i }));
@@ -62,7 +63,13 @@ export const prints = {
     a.needsUpdate = true;
   },
   update(dist) {
-    const a = mesh.geometry.attributes.aP;
+    const a = mesh.geometry.attributes.aP,
+      stone = biomeAt(dist - G.start) === LAKE;
+    /* into the land of the races and out of it: nothing of the other land stays on the ground */
+    if (stone !== this.stone) {
+      this.stone = stone;
+      old.forEach((o) => (o.s = -1e9));
+    }
     for (const o of old) {
       if (o.s > dist - 6 && o.s < dist + 60) continue;
       o.s = o.s < dist - 60 || o.s > dist + 60 ? Math.floor(dist / STRIDE) * STRIDE + o.i * STRIDE : o.s + OLD * STRIDE;

@@ -712,13 +712,14 @@ export const shots = {
   rt: null,
   n: 0,
   cols: 5,
-  rows: 2,
+  rows: 3,
   mat: null,
   take(geo, h, w) {
     const r = stage.renderer;
     if (!this.rt) {
-      this.rt = new THREE.WebGLRenderTarget(1280, 1024, {
-        type: THREE.HalfFloatType,
+      /* eight bits a colour are enough for what stands sixty metres away, and take half the memory */
+      this.rt = new THREE.WebGLRenderTarget(1280, 1536, {
+        colorSpace: THREE.SRGBColorSpace,
         generateMipmaps: true,
         minFilter: THREE.LinearMipmapLinearFilter
       });
@@ -742,7 +743,7 @@ export const shots = {
       x = i % this.cols,
       y = Math.floor(i / this.cols),
       W = 1280 / this.cols,
-      H = 1024 / this.rows,
+      H = 1536 / this.rows,
       m = new THREE.Mesh(geo, this.flat);
     m.frustumCulled = false;
     this.scene.add(m);
@@ -762,7 +763,7 @@ export const shots = {
     this.rt.viewport.set(x * W, y * H, W, H);
     r.setRenderTarget(this.rt);
     r.render(this.scene, this.cam);
-    this.rt.viewport.set(0, 0, 1280, 1024);
+    this.rt.viewport.set(0, 0, 1280, 1536);
     r.setRenderTarget(null);
     r.toneMapping = tone;
     r.autoClear = auto;

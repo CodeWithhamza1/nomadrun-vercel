@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { bend } from './path.js';
 import { rand } from '../core/helpers.js';
+import { of } from '../data/realms.js';
 import { BEND_GLSL } from '../render/shaders.js';
 import { perf } from '../render/performance.js';
 import { U, stage } from '../render/stage.js';
@@ -23,7 +24,10 @@ export const WEATHER = [
   { n: 260, size: 0.05, asp: 1, col: 0xffffff, a: 0.6, vel: [5, -1.6, 2.5], sway: 1, add: 0 },
   { n: 900, size: 0.075, asp: 1, col: 0xffffff, a: 0.92, vel: [3.4, -2.8, 2], sway: 0.9, add: 0 },
   /* drops from the leaves and lit gnats */
-  { n: 340, size: 0.05, asp: 1.3, col: 0xffeba8, a: 0.8, vel: [0.5, -0.9, 0.4], sway: 1.7, add: 1 }
+  { n: 340, size: 0.05, asp: 1.3, col: 0xffeba8, a: 0.8, vel: [0.5, -0.9, 0.4], sway: 1.7, add: 1 },
+  ...of('weather'),
+  /* the lake: a little gold dust in the first sun */
+  { n: 90, size: 0.035, asp: 1, col: 0xffe2b0, a: 0.5, vel: [0.5, 0.12, 0.3], sway: 1.5, add: 1 }
 ];
 export const BOX = new THREE.Vector3(44, 17, 64);
 export function particleMesh(w) {

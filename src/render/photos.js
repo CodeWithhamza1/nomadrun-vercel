@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { stage } from './stage.js';
 import { TEX, bakeMore } from './textures.js';
+import { of } from '../data/realms.js';
 import { state } from '../game/state.js';
 
 /* Photographs of real ground, rock and bark (sources: src/assets/gfx/SOURCES.md). Each is a tile of a few metres: a colour
@@ -24,7 +25,10 @@ export const LAND = [
   ['g_stones', 'v_rock', 'r_cliff', 'b_pine'],
   ['g_snow', 'v_snow', 'r_granite', 'b_pine'],
   /* the jungle: the causeway, moss, mossy rock, bark, carved temple stone and the hide of its king */
-  ['g_temple', 'v_moss', 'r_moss', 'b_cedar', 'r_carve', 's_cobra']
+  ['g_temple', 'v_moss', 'r_moss', 'b_cedar', 'r_carve', 's_cobra'],
+  ...of('photos'),
+  /* the lake: cut stone, the meadows on its shore, its mountains */
+  ['r_granite', 'v_grass', 'r_cliff', 'b_pine']
 ];
 /* the rock of a land on something that turns up in many of them; base = the colour in its shape that stands for the bare photograph */
 const _k = new THREE.Color();
@@ -36,6 +40,13 @@ export function wearRock(mat, b, base) {
     _k.set(base);
     mat.color.setRGB(1 / _k.r, 1 / _k.g, 1 / _k.b);
   }
+}
+/* the same rock, but leaning towards a colour: the base that makes a thing painted `stone` come out halfway between it and the photograph */
+export function toned(b, stone, k = 0.5) {
+  const m = new THREE.Color().setRGB(...MEAN[LAND[b][2]].map((v) => v / 255), THREE.SRGBColorSpace),
+    s = new THREE.Color(stone),
+    f = (x) => (s[x] * m[x]) / (m[x] + (s[x] - m[x]) * k);
+  return new THREE.Color(f('r'), f('g'), f('b'));
 }
 const PAINT = {
   g_salt: ['salt', 3.2],
@@ -410,9 +421,9 @@ export const photos = {
     push();
     return Promise.all(all).then(() => (on = false));
   },
-  /* the lands in reach now; the rest goes */
-  want(lands) {
-    const names = new Set([...lands].flatMap((b) => LAND[b]));
+  /* the lands in reach now, and whatever else is needed by name; the rest goes */
+  want(lands, also = []) {
+    const names = new Set([...lands].flatMap((b) => LAND[b]).concat(also));
     for (const n of [...have.keys()]) if (!names.has(n)) drop(n);
     const jobs = [];
     for (const n of names) if (!have.has(n)) jobs.push(bring(n));

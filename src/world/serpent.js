@@ -147,6 +147,77 @@ export class Hide {
   }
 }
 
+/* ---- how a serpent stands ---- */
+/* fifteen points from the neck to where it is lost from sight: [x, y, z, up x, up y, up z] */
+export const bodyLine = () => Array.from({ length: 15 }, () => [0, 0, 0, 0, 1, 0]);
+export const point = (a, x, y, z, ux, uy, uz) => {
+  a[0] = x;
+  a[1] = y;
+  a[2] = z;
+  a[3] = ux;
+  a[4] = uy;
+  a[5] = uz;
+};
+const _q = new THREE.Quaternion(),
+  _f = new THREE.Vector3(),
+  _u = new THREE.Vector3();
+/* Reared beside the road, or stretched out in a blow. H head, B where the body leaves the ground, reach 0 reared .. 1 struck,
+   side -1 | 1 of the road, S how much larger it is drawn, dist how far the run has come */
+export function rearing(L, turn, H, B, reach, side, S, dist) {
+  _q.setFromEuler(turn);
+  _f.set(0, 0, 1).applyQuaternion(_q);
+  _u.set(0, 1, 0).applyQuaternion(_q);
+  const R = clamp(H.y / 4, 0.25, 1.4),
+    px = lerp;
+  point(L[0], H.x - _f.x * 0.3, H.y - 0.02 - _f.y * 0.3, H.z - _f.z * 0.3, _u.x, _u.y, _u.z);
+  point(L[1], H.x - _f.x * 1.3, H.y - 0.14 - _f.y * 1.1, H.z - _f.z * 1.3, _u.x, _u.y, _u.z);
+  /* reared: straight down behind the head. Striking: a long bow from the base to where the head has gone */
+  point(
+    L[2],
+    px(px(H.x, B.x, 0.08), px(B.x, H.x, 0.82), reach),
+    px(H.y - 0.95 * R, Math.max(H.y + 0.5, 1.6), reach),
+    px(H.z - 1.85, px(B.z, H.z, 0.72), reach),
+    0,
+    px(0.5, 1, reach),
+    px(-1, -0.15, reach)
+  );
+  point(
+    L[3],
+    px(px(H.x, B.x, 0.24), px(B.x, H.x, 0.5), reach),
+    px(H.y * 0.5 + 0.15, Math.max(2.6, H.y * 0.6 + 1.9), reach),
+    px(H.z - 2.05, px(B.z, H.z, 0.42), reach),
+    0,
+    px(0.15, 1, reach),
+    px(-1, -0.4, reach)
+  );
+  point(
+    L[4],
+    px(px(H.x, B.x, 0.62), px(B.x, H.x, 0.14), reach),
+    px(H.y * 0.14, 1.7, reach),
+    px(H.z - 2.5, B.z + 0.4, reach),
+    0,
+    px(0.55, 0.5, reach),
+    -1
+  );
+  point(L[5], B.x, -0.55, Math.min(H.z - 3.6, B.z - 1.2), 0, 1, -0.45);
+  /* from here on it lies in the water beside the road and swims: every place on it goes the way the head went */
+  for (let i = 6; i < L.length; i++) {
+    const z = L[5][2] - (i - 5) * 4.3,
+      s = dist - z * S,
+      k = smooth((i - 5) / 2),
+      o = side / S;
+    point(
+      L[i],
+      lerp(B.x, o * (7.6 + (S > 1 ? 9 : 0)) + Math.sin(s * 0.17) * 1.5 + side * (i - 6) * 0.35, k),
+      -0.95 / S + (Math.sin(s * 0.26 + i * 0.2) * 0.5 + 0.35) * 1.5 * (S > 1 ? 1.5 : 1),
+      z,
+      0,
+      1,
+      0
+    );
+  }
+}
+
 /* ---- the head ---- */
 /* a smooth line through [place, value] pairs */
 const line = (p) => (t) => {
@@ -198,7 +269,7 @@ function skull(t, a) {
     0.05 * bump(t, 0.6, 0.2) * bump(up, 1.57, 0.25);
   return [X * WIDE(t) * k, LIP(t) + Y * HIGH(t) * k, ALONG(t)];
 }
-function sheetOf(rows, cols, at, colour, flip) {
+export function sheetOf(rows, cols, at, colour, flip) {
   const pos = [],
     uv = [],
     col = [],

@@ -11,7 +11,11 @@ import { canvasOf } from '../render/textures.js';
    Every feather is a card that bends along its quill, cut from one drawn sheet: a flight feather, a plume, an eye. */
 const FIRE = [0xb8281a, 0xd9501c, 0xf08a22, 0xffc04a];
 const SHEET = { quill: [0, 0, 0.36, 1], plume: [0.36, 0, 0.74, 1], eye: [0.75, 0.5, 1, 1] };
-function sheet() {
+let drawn = null;
+export function sheet() {
+  return (drawn ||= draw());
+}
+function draw() {
   const c = canvasOf(512),
     g = c.getContext('2d'),
     q = seeded(77),
@@ -72,7 +76,7 @@ function sheet() {
   return t;
 }
 /* a feather of length L and width W lying along +z from the origin, its tip bending by `droop`; n = pieces it is cut into */
-function card(L, W, kind, col, m, o = {}) {
+export function card(L, W, kind, col, m, o = {}) {
   const n = o.n || 2,
     U0 = SHEET[kind],
     pos = [],

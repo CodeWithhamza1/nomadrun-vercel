@@ -131,6 +131,15 @@ body[data-lefty='true'] .nrsw-dash {
     serif;
   color: #ffd9d2;
 }
+/* the long names of the King Cobra and the monsters: below the line of numbers on a narrow screen */
+.nrsw-foe[data-king='true'] b {
+  font-size: 19px;
+}
+@media (max-width: 620px) {
+  .nrsw-foe[data-king='true'] {
+    top: calc(64px + env(safe-area-inset-top));
+  }
+}
 .nrsw-foebar {
   width: 108px;
   height: 5px;
@@ -362,5 +371,29 @@ body[data-lefty='true'] .nrsw-dash {
   }
   .nrsw-toast {
     top: 24%;
+  }
+}
+/* One thing at a time: what is said never lies over the bar of a monster, over its tip or over a hint */
+.nrsw-hud:has(.nrsw-foe[data-king='true'][data-on='true']) .nrsw-toast {
+  top: calc(142px + env(safe-area-inset-top));
+}
+.nrsw-hud:has(.nrsw-foe[data-king='true'][data-on='true']) .nrsw-card {
+  visibility: hidden;
+}
+@media (max-height: 430px) {
+  .nrsw-hud:has(.nrsw-foe[data-king='true'][data-on='true']) .nrsw-toast {
+    top: 24%;
+  }
+  .nrsw-hud:has(.nrsw-hint.nrsw-on) .nrsw-toast.nrsw-toast {
+    top: calc(19% + 50px);
+  }
+}
+/* between the powers on the left and the charm on the right, on two lines if it must be */
+@media (max-width: 480px) and (min-height: 431px) {
+  .nrsw-hint {
+    padding: 11px 80px;
+    font-size: 15px;
+    line-height: 1.35;
+    text-wrap: balance;
   }
 }

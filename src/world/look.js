@@ -8,7 +8,7 @@ import { bits } from './bits.js';
 import { herds } from './herds.js';
 import { landmarks } from './landmarks.js';
 import { reseed } from './scenery.js';
-import { groundMats, groundMesh, setGround, zone } from './terrain.js';
+import { setGround, zone } from './terrain.js';
 
 export const look = {};
 // current interpolated environment values
@@ -44,14 +44,21 @@ export function readLook(b) {
   o.stars = s.p[1];
   o.aurora = s.p[2];
   o.clouds = s.p[0];
-  o.air = new THREE.Vector4(0, 0, 0, 0).setComponent(s.air || 0, 1);
+  o.air = new THREE.Vector4(0, 0, 0, 0).setComponent(s.air || 0, s.airK === undefined ? 1 : s.airK);
   return o;
+}
+/* a race may have its own light (race/sky.js) */
+let over = null;
+export function dress(f) {
+  over = f;
+  lookT = -1;
 }
 export function mixLook(a, b, t) {
   for (const c of COLS) (look[c] || (look[c] = new THREE.Color())).lerpColors(a[c], b[c], t);
   for (const n of [...NUMS, 'stars', 'aurora', 'clouds']) look[n] = lerp(a[n], b[n], t);
   (look.air || (look.air = new THREE.Vector4())).lerpVectors(a.air, b.air, t);
   (look.dir || (look.dir = new THREE.Vector3())).lerpVectors(a.dir, b.dir, t).normalize();
+  if (over) over(look);
 }
 export const LOOKS = BIOMES.map((_, b) => readLook(b));
 /* read the road: which border is near, and how far through it we are */
@@ -60,7 +67,7 @@ export function syncZone(dist) {
   const r = dist - G.start,
     k = Math.max(0, Math.round((r - 75) / BIOME_LEN)),
     bd = k * BIOME_LEN,
-    on = k > 0 && r > bd - 285 && r < bd + 130,
+    on = G.order.length > 1 && k > 0 && r > bd - 285 && r < bd + 130,
     a = on ? biomeAt(bd - 1) : biomeAt(r),
     b = on ? biomeAt(bd + 1) : a,
     key = a + '|' + b + '|' + on + '|' + (state === 'menu' ? 0 : G.start.toFixed(1) + G.order);

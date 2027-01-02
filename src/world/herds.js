@@ -15,12 +15,12 @@ import { terrainAt } from './terrain.js';
    size  how many    x  how far from the middle    run  top speed when fleeing, 0 = does not flee    along  flees along the trail */
 const KINDS = {
   horse: { n: [4, 6], x: [5.8, 9], run: 24, along: 1, lands: [9, 6], stride: 4.6 },
-  gazelle: { n: [5, 8], x: [5.2, 8.6], run: 24, along: 0.85, lands: [0, 9], stride: 3.4 },
-  deer: { n: [3, 5], x: [5.2, 7.4], run: 22, along: 0.85, lands: [8, 4, 11], stride: 3.6 },
+  gazelle: { n: [5, 8], x: [5.2, 8.6], run: 24, along: 0.85, lands: [0, 9, 16], stride: 3.4 },
+  deer: { n: [3, 5], x: [5.2, 7.4], run: 22, along: 0.85, lands: [8, 4, 11, 17], stride: 3.6 },
   oryx: { n: [2, 4], x: [5.6, 9], run: 20, along: 0.75, lands: [0, 7], stride: 3.6 },
-  ibex: { n: [3, 5], x: [5.2, 8], run: 18, along: 0.7, lands: [10, 2, 3], stride: 2.8 },
-  fox: { n: [1, 2], x: [4.8, 6.4], run: 18, along: 0.9, lands: [11, 2, 5], stride: 1.7 },
-  camel: { n: [2, 4], x: [5.1, 5.7], run: 0, lands: [0, 7, 4, 9, 10], stride: 2.1, file: 4.4 }
+  ibex: { n: [3, 5], x: [5.2, 8], run: 18, along: 0.7, lands: [10, 2, 3, 13, 15], stride: 2.8 },
+  fox: { n: [1, 2], x: [4.8, 6.4], run: 18, along: 0.9, lands: [11, 2, 5, 13], stride: 1.7 },
+  camel: { n: [2, 4], x: [5.1, 5.7], run: 0, lands: [0, 7, 4, 9, 10, 16], stride: 2.1, file: 4.4 }
 };
 const PACE = 1.25; // a caravan on foot, m/s
 const MAX = 8;

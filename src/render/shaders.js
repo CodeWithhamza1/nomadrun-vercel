@@ -7,9 +7,12 @@ import { TEX } from './textures.js';
 export { BEND_GLSL };
 /* analytic sky, reused for reflections and for sun-lit fog so every surface agrees with the horizon */
 export const CINE_GLSL = `
-uniform vec3 uSunW,uSunC,uTopC,uHazeC; uniform float uFogD,uRefK;
+uniform vec3 uSunW,uSunC,uTopC,uHazeC; uniform float uFogD,uRefK; uniform vec2 uHaste;
 vec3 envSky(vec3 d){ float y=max(d.y,0.0); vec3 c=mix(uHazeC,uTopC,pow(smoothstep(0.0,0.62,y),0.7)); float s=max(dot(d,uSunW),0.0); return c+uSunC*(pow(s,420.0)*5.0+pow(s,90.0)*0.45+pow(s,7.0)*0.2); }
-vec3 airFog(vec3 col,vec3 vp,float depth){ float f=1.0-exp(-uFogD*uFogD*depth*depth); vec3 d=inverseTransformDirection(normalize(vp),viewMatrix); float s=max(dot(d,uSunW),0.0); float hy=pow(smoothstep(0.0,0.62,d.y),0.7); return mix(col,mix(uHazeC,uTopC,hy*0.92)+uSunC*(pow(s,90.0)*0.45+pow(s,7.0)*0.2),f); }`;
+vec3 airFog(vec3 col,vec3 vp,float depth){ float f=1.0-exp(-uFogD*uFogD*depth*depth); vec3 d=inverseTransformDirection(normalize(vp),viewMatrix); float s=max(dot(d,uSunW),0.0); float hy=pow(smoothstep(0.0,0.62,d.y),0.7);
+  /* mist that lies on water: thick at the surface, gone a few metres up, and lit by the sun behind it */
+  if(uHaste.x>0.0){ /* at the very edge of the horizon a distance can come out negative: that is far, not near */ if(depth<0.0||depth>4000.0) depth=4000.0; float k=max(uHaste.y*d.y*depth,-8.0); k=abs(k)<0.01?0.01:k; f=1.0-(1.0-f)*exp(-uHaste.x*exp(-uHaste.y*max(cameraPosition.y,0.0))*depth*(1.0-exp(-k))/k); }
+  return mix(col,mix(uHazeC,uTopC,hy*0.92)+uSunC*(pow(s,90.0)*0.45+pow(s,7.0)*0.2),f); }`;
 /* what water shows: the last frame upside down where it reaches, the sky where it does not */
 export const WATER_GLSL = `
 uniform sampler2D uScr; uniform float uScrK; uniform vec2 uScrS; uniform mat4 projectionMatrix;
@@ -115,7 +118,7 @@ export function patch(mat, o = {}) {
       `
       float gm=vGlow; ${o.mask ? `gm=max(gm,texture2D(roughnessMap,vRoughnessMapUv).${o.pk ? 'a' : 'r'});` : ''}
       totalEmissiveRadiance+=${o.glow || o.glowRef ? 'uGlowCol' : 'vColor.rgb'}*gm*uGlowK*(0.85+0.15*sin(uTime*2.3))${o.far ? '*uCalm' : ''};
-      ${o.ice ? 'vec3 iv2=normalize(vViewPosition); float fr=pow(1.0-saturate(dot(normal,iv2)),4.0); vec3 rw=inverseTransformDirection(reflect(-iv2,normal),viewMatrix); float thru=pow(saturate(dot(inverseTransformDirection(-iv2,viewMatrix),uSunW)*0.5+0.5),4.0); float edge=pow(1.0-saturate(dot(normal,iv2)),1.6); totalEmissiveRadiance+=min(envSky(normalize(rw+vec3(0.0,0.12,0.0))),vec3(1.15))*(0.07+0.75*fr)*uRefK+diffuseColor.rgb*((uTopC+uHazeC)*(0.3+0.7*crk)+uSunC*(thru*1.1+crk*0.5)+edge*0.35);' : 'float fr=pow(1.0-saturate(dot(normal,normalize(vViewPosition))),3.0); totalEmissiveRadiance+=uRim*fr*0.1*smoothstep(0.0,1.5,vHt);'}`.replace(
+      ${o.ice ? 'vec3 iv2=normalize(vViewPosition); float fr=pow(1.0-saturate(dot(normal,iv2)),4.0); vec3 rw=inverseTransformDirection(reflect(-iv2,normal),viewMatrix); float thru=pow(saturate(dot(inverseTransformDirection(-iv2,viewMatrix),uSunW)*0.5+0.5),4.0); float edge=pow(1.0-saturate(dot(normal,iv2)),1.6); totalEmissiveRadiance+=min(envSky(normalize(rw+vec3(0.0,0.12,0.0))),vec3(1.15))*(0.07+0.75*fr)*uRefK+diffuseColor.rgb*((mix(uTopC,vec3(dot(uTopC,vec3(0.3,0.5,0.35))),0.55)*1.2+uHazeC)*(0.3+0.7*crk)+uSunC*(thru*1.1+crk*0.5)+edge*0.35);' : 'float fr=pow(1.0-saturate(dot(normal,normalize(vViewPosition))),3.0); totalEmissiveRadiance+=uRim*fr*0.1*smoothstep(0.0,1.5,vHt);'}`.replace(
         o.plain ? /float fr=[^]*$/ : '~',
         ''
       )

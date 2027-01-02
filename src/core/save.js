@@ -71,7 +71,8 @@ export const DEFAULTS = {
   daily: {},
   week: {},
   streak: {},
-  trove: {}
+  trove: {},
+  omen: {} // how many runs have gone by without a meeting (game/omens.js)
 };
 /* old, damaged or hand-edited saves must never break the game: keep a stored value only if it is sane */
 export const LIMITS = {

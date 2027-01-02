@@ -4,6 +4,7 @@ import { buzz, rand } from '../core/helpers.js';
 import { SAVE } from '../core/save.js';
 import { hero } from '../data/heroes.js';
 import { cobra } from './cobra.js';
+import { warden } from './jinn.js';
 import { fighting, foe } from './foes.js';
 import { OBMAT, shatter } from './obstacles.js';
 import { powers } from './powerups.js';
@@ -150,7 +151,7 @@ export const blade = {
     audio.play(light ? 'cb_slash' : b.more ? 'arrow' : 'toss', 0, { pan: 0.15 });
     buzz(12);
     /* a jinn that is not busy casting may slip aside, more often on Hard */
-    if (T && T.jinn) b.miss = F !== cobra && F.st === 'stalk' && !(F.cast > 0) && Math.random() < [0, 0, 0.1, 0.26][SAVE.jinn];
+    if (T && T.jinn) b.miss = F === warden && F.st === 'stalk' && !(F.cast > 0) && Math.random() < [0, 0, 0.1, 0.26][SAVE.jinn];
   },
   update(dt) {
     this.cool = Math.max(0, this.cool - dt);

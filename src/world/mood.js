@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { bend } from './path.js';
 import { damp } from '../core/helpers.js';
 import { SAVE } from '../core/save.js';
+import { of } from '../data/realms.js';
 import { events } from '../game/events.js';
 import { OBMAT } from '../game/obstacles.js';
 import { powers } from '../game/powerups.js';
@@ -39,7 +40,8 @@ export function buildMood() {
       }`
     })
   );
-  glow = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.6), OBMAT.soft(0xffc47a, 0.5, true));
+  /* the air round the lantern. It stands behind him, so that it does not lie on his clothes, and has gone before it meets the ground */
+  glow = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 3.4), OBMAT.soft(0xffc47a, 0.5, true));
   stage.lamps = [lamp, glow];
   for (const m of stage.lamps) {
     m.frustumCulled = false;
@@ -52,7 +54,7 @@ export function buildMood() {
 const night = (c, k) => c.multiplyScalar(1 - 0.84 * k).lerp(MOON, 0.16 * k);
 /* The hours of the day. A run begins in full light; the sun sinks, turns the land gold, goes, and comes up again, once in
    every six kilometres. Lands under a strange sky feel it less. */
-const NATURAL = [1, 0.3, 0.8, 0.35, 0.9, 0.3, 0.6, 1, 1, 1, 1, 1, 0.55],
+const NATURAL = [1, 0.3, 0.8, 0.35, 0.9, 0.3, 0.6, 1, 1, 1, 1, 1, 0.55, ...of('sun'), 0],
   GOLD = new THREE.Color(0xff9a4a),
   GLOW = new THREE.Color(0xffb27a),
   VIOLET = new THREE.Color(0x54609c);
@@ -147,7 +149,7 @@ export function updateMood(dt, dz) {
     lamp.position.set(p.x * 0.7, 0, 0);
     lamp.material.uniforms.uA.value = (0.34 * n + 0.3 * hour.lamp) * f;
     lamp.material.uniforms.uDist.value = ((G.dist % 512) + 512) % 512;
-    glow.position.set(p.x, p.y + 1, 0.3);
+    glow.position.set(p.x, p.y + 1.72, -0.95);
     glow.material.opacity = (0.2 * n + 0.16 * hour.lamp) * f;
   }
   const w = stage.rain.userData,

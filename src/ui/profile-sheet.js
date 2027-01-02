@@ -2,9 +2,10 @@ import * as THREE from 'three';
 import { audio } from '../audio/audio.js';
 import { $, clamp } from '../core/helpers.js';
 import { SAVE } from '../core/save.js';
-import { BIOMES } from '../data/biomes.js';
+import { BIOMES, LANDS } from '../data/biomes.js';
 import { HEROES } from '../data/heroes.js';
 import { COBRA } from '../data/cobra.js';
+import { TITANS } from '../data/titans.js';
 import { JINN } from '../data/jinn.js';
 import { powerOf } from '../data/powers.js';
 import { TITLES } from '../data/rewards.js';
@@ -172,16 +173,20 @@ export const profileUi = {
     if (this.card === 'world') {
       const mx = Math.max(1, ...Object.values(D.maps.biomes));
       head('Distance in each land');
-      BIOMES.forEach((b, i) => bar(b.name, D.maps.biomes[i], mx, km(D.maps.biomes[i]), hex(new THREE.Color(b.rim).lerp(_white, 0.15))));
+      BIOMES.slice(0, LANDS).forEach((b, i) =>
+        bar(b.name, D.maps.biomes[i], mx, km(D.maps.biomes[i]), hex(new THREE.Color(b.rim).lerp(_white, 0.15)))
+      );
       head('Enemies');
       JINN.forEach((j) => {
         const a = D.maps.beaten[j.id],
           m = D.maps.met[j.id];
         bar(j.name, a, Math.max(1, m), m ? `${a} of ${m} driven off` : 'Not met yet', hex(new THREE.Color(j.hot).lerp(_white, 0.15)));
       });
-      const c = D.maps.beaten.cobra,
-        m = D.maps.met.cobra;
-      bar(COBRA.name, c, Math.max(1, m), m ? `${c} of ${m} defeated` : 'Not met yet', hex(new THREE.Color(COBRA.hot).lerp(_white, 0.15)));
+      for (const q of [COBRA, ...TITANS]) {
+        const c = D.maps.beaten[q.id],
+          m = D.maps.met[q.id];
+        bar(q.name, c, Math.max(1, m), m ? `${c} of ${m} defeated` : 'Not met yet', hex(new THREE.Color(q.hot).lerp(_white, 0.15)));
+      }
     }
     if (this.card === 'badges') {
       head('Ranks');

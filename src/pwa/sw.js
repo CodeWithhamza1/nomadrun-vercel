@@ -5,7 +5,7 @@
    What is stored on the phone, and nothing else:
    - for everybody: the page, its code, fonts and icons (under 2 MB), and the privacy and account deletion pages
    - for an installed game: the photographs the lands are made of and the recordings of effects, landscapes and weather (about
-     12 MB together), and each tune once it has been played
+     17 MB together), and each tune once it has been played
    __VERSION__, __FILES__ and __MEDIA__ are filled in by vite.config.js on every build. */
 const VERSION = 'nomadsrun-__VERSION__';
 const FILES = __FILES__;
@@ -53,6 +53,54 @@ self.addEventListener('fetch', (e) => {
   if (MEDIA.includes(u.pathname)) return e.respondWith(media(e, u.pathname));
   if (!FILES.includes(u.pathname) && !u.pathname.startsWith('/assets/')) return;
   e.respondWith(caches.match(u.pathname).then((hit) => hit || fetch(r)));
+});
+/* a notification from the game's server. While he is playing there is nothing to remind him of */
+self.addEventListener('push', (e) => {
+  let m = {};
+  try {
+    m = e.data.json();
+  } catch {
+    /* an empty one still has to be shown: browsers insist on it */
+  }
+  e.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((open) => {
+      if (m.tag !== 'hello' && open.some((c) => c.visibilityState === 'visible')) return;
+      return self.registration.showNotification(m.title || "Nomad's Run", {
+        body: m.body || 'The road is waiting.',
+        icon: '/icon-192.png',
+        badge: '/badge-96.png',
+        tag: m.tag || 'nomad',
+        lang: 'en'
+      });
+    })
+  );
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  e.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((open) => {
+      const game = open.find((c) => ['/', '/index.html'].includes(new URL(c.url).pathname));
+      return game ? game.focus() : self.clients.openWindow('/');
+    })
+  );
+});
+/* the browser gave this device a new address: the game says so to the server at its next start, and until then the worker does */
+self.addEventListener('pushsubscriptionchange', (e) => {
+  const old = e.oldSubscription;
+  if (!old) return;
+  e.waitUntil(
+    (async () => {
+      const s = e.newSubscription || (await self.registration.pushManager.subscribe(old.options)),
+        k = s.toJSON().keys,
+        tell = (body) =>
+          fetch('/api/push', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(
+            () => {}
+          ),
+        zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      await tell({ do: 'on', endpoint: s.endpoint, p256dh: k.p256dh, auth: k.auth, zone, land: zone === 'Asia/Karachi' ? 'PK' : '' });
+      await tell({ do: 'off', endpoint: old.endpoint });
+    })()
+  );
 });
 /* messages from the page (ui/install.js) */
 self.addEventListener('message', (e) => {

@@ -1,3 +1,4 @@
+import { of } from '../data/realms.js';
 import * as THREE from 'three';
 import { bend } from '../world/path.js';
 import { M4 } from '../render/geometry.js';
@@ -9,7 +10,20 @@ import { crackMesh } from './traps.js';
    shaft underneath, with a lit edge front and back so the jump reads from far away. */
 const DEPTH = 9;
 const EDGE = [
-  0xff5a24, 0xffc23a, 0xff8a3a, 0x58dcff, 0xff5f92, 0xffd83a, 0xffa62a, 0xff5a24, 0xffb12e, 0xff4a2a, 0xff6a24, 0xff5a2a, 0xff7a24
+  0xff5a24,
+  0xffc23a,
+  0xff8a3a,
+  0x58dcff,
+  0xff5f92,
+  0xffd83a,
+  0xffa62a,
+  0xff5a24,
+  0xffb12e,
+  0xff4a2a,
+  0xff6a24,
+  0xff5a2a,
+  0xff7a24,
+  ...of('edge')
 ];
 let shaft = null;
 let wall = null;
